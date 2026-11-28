@@ -1,0 +1,48 @@
+import { useMemo } from "react";
+import { KIT } from "@core/kit";
+import type { HouseState, VillageViewModel } from "@core/view";
+import type { Tile } from "@core/types";
+import { ModelGroup } from "./Houses";
+import { useKit } from "./kit";
+import { houseNightTints } from "./tint";
+
+/** Pure: kit model index for a non-normal house state, or null for "normal". */
+export function modelForHouseState(state: HouseState, seed: number): number | null {
+  switch (state) {
+    case "scaffold":
+      return KIT.SCAFFOLDING;
+    case "halfBuilt":
+      return seed % 2 === 0 ? KIT.HALF_BUILT_A : KIT.HALF_BUILT_B;
+    case "broken":
+      return KIT.DESTROYED;
+    default:
+      return null;
+  }
+}
+
+/** Pure: kit index -> tiles for every Citizen whose house is not normal. */
+export function buildHouseStateGroups(view: Pick<VillageViewModel, "citizens">): Map<number, Tile[]> {
+  const groups = new Map<number, Tile[]>();
+  for (const c of view.citizens) {
+    const model = modelForHouseState(c.houseState ?? "normal", c.seed);
+    if (model === null) continue;
+    const list = groups.get(model) ?? [];
+    list.push(c.tile);
+    groups.set(model, list);
+  }
+  return groups;
+}
+
+/** Scaffolding, half-built and destroyed houses. Reads only the VillageViewModel. */
+export function HouseStates({ view }: { view: VillageViewModel }) {
+  const kit = useKit();
+  const groups = useMemo(() => buildHouseStateGroups(view), [view.citizens]);
+  const tints = useMemo(() => houseNightTints(view), [view.ambience, view.districts, view.citizens]);
+  return (
+    <group>
+      {[...groups].map(([model, tiles]) => (
+        <ModelGroup key={model} kit={kit} model={model} tiles={tiles} tints={tints.size > 0 ? tints : undefined} />
+      ))}
+    </group>
+  );
+}

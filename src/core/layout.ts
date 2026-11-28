@@ -65,9 +65,32 @@ function ring(radius: number): Tile[] {
   return out;
 }
 
-/** Ring radius for `folders` districts and `files` houses; grows so large projects fit. */
+/** Share of island tiles that hold a house (the prototype fits 136 files on a 271 tile island). */
+export const HOUSE_DENSITY = 0.5;
+/** Smallest island, in tiles from the centre, so a tiny project still gets a village. */
+export const MIN_ISLAND_RADIUS = 5;
+
+/** Island radius in tiles for `files` houses so about HOUSE_DENSITY of the land tiles are houses. */
+export function islandRadiusForFiles(files: number): number {
+  const tiles = Math.max(1, files) / HOUSE_DENSITY; // a hex island of radius R has 3R(R+1)+1 tiles
+  const r = Math.round((-3 + Math.sqrt(9 + 12 * (tiles - 1))) / 6);
+  return Math.max(MIN_ISLAND_RADIUS, r);
+}
+
+/**
+ * Ring radius for `folders` districts and `files` houses. Districts sit just outside the
+ * Castle (one free tile between the Castle and the nearest district edge, as in the prototype where
+ * 9 districts of about 15 houses sit about 5 tiles out) and the ring is only as wide as the
+ * districts need, so they cluster with small gaps.
+ */
 export function anchorRingRadius(folders: number, files: number): number {
-  return Math.max(ANCHOR_RING_RADIUS, Math.ceil(folders / 2), Math.ceil(Math.sqrt(files) / 2) + 3);
+  const n = Math.max(1, folders);
+  // A hex blob of k tiles has radius about sqrt(k / 3) - 0.5.
+  const blob = Math.max(1, Math.round(Math.sqrt(files / n / 3) - 0.5));
+  const nearCastle = CASTLE_RADIUS + 1 + blob;
+  // The ring (6R tiles) must give each district about blob + 1 tiles of arc.
+  const roomy = Math.ceil((n * blob) / 6);
+  return Math.max(ANCHOR_RING_RADIUS, nearCastle, roomy);
 }
 
 /** One distinct anchor per folder, spread evenly around the ring by sorted position. */

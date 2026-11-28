@@ -1,0 +1,65 @@
+import { useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import type * as THREE from "three";
+import { CASTLE_TILE } from "@core/layout";
+import type { VillageViewModel } from "@core/view";
+import { useReducedMotion } from "../state/reducedMotion";
+import { tileToWorld } from "./tiles";
+
+export const ORB_HEIGHT = 5.2;
+export const ORB_RADIUS = 0.55;
+
+/** Eye scale-y at time t (seconds). Constant 1 under reduced motion; otherwise a short blink every ~4s. */
+export function eyeOpenness(t: number, reducedMotion: boolean): number {
+  if (reducedMotion) return 1;
+  const phase = t % 4;
+  return phase > 3.85 ? 0.08 : 1;
+}
+
+/** Ring emissive intensity at time t. Constant under reduced motion; otherwise pulses. */
+export function ringIntensity(t: number, reducedMotion: boolean): number {
+  if (reducedMotion) return 1.4;
+  return 1.4 + Math.sin(t * 2.4) * 0.8;
+}
+
+/** Dark orb with a red ring and blinking eyes above the Castle; rendered only when the view's `chronicler` flag is set. */
+export function ChroniclerOrb({ view, reducedMotion }: { view: VillageViewModel; reducedMotion?: boolean }) {
+  const system = useReducedMotion();
+  const reduced = reducedMotion ?? system;
+  const group = useRef<THREE.Group>(null);
+  const eyeL = useRef<THREE.Mesh>(null);
+  const eyeR = useRef<THREE.Mesh>(null);
+  const ring = useRef<THREE.MeshStandardMaterial>(null);
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    if (group.current) group.current.position.y = ORB_HEIGHT + (reduced ? 0 : Math.sin(t * 0.8) * 0.15);
+    const open = eyeOpenness(t, reduced);
+    if (eyeL.current) eyeL.current.scale.y = open;
+    if (eyeR.current) eyeR.current.scale.y = open;
+    if (ring.current) ring.current.emissiveIntensity = ringIntensity(t, reduced);
+  });
+
+  if (!view.chronicler) return null;
+  const [x, z] = tileToWorld(CASTLE_TILE);
+  return (
+    <group ref={group} position={[x, ORB_HEIGHT, z]} name="chronicler-orb">
+      <mesh>
+        <sphereGeometry args={[ORB_RADIUS, 24, 18]} />
+        <meshStandardMaterial color="#120a18" roughness={0.35} metalness={0.4} />
+      </mesh>
+      <mesh rotation={[Math.PI / 2.4, 0, 0]}>
+        <torusGeometry args={[ORB_RADIUS * 1.5, 0.05, 12, 48]} />
+        <meshStandardMaterial ref={ring} color="#4a0a0a" emissive="#ff2a2a" emissiveIntensity={1.4} />
+      </mesh>
+      <mesh ref={eyeL} position={[-0.18, 0.08, ORB_RADIUS * 0.9]}>
+        <sphereGeometry args={[0.08, 10, 8]} />
+        <meshBasicMaterial color="#ffffff" />
+      </mesh>
+      <mesh ref={eyeR} position={[0.18, 0.08, ORB_RADIUS * 0.9]}>
+        <sphereGeometry args={[0.08, 10, 8]} />
+        <meshBasicMaterial color="#ffffff" />
+      </mesh>
+    </group>
+  );
+}

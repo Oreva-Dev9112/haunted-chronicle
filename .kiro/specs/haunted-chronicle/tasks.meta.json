@@ -623,6 +623,217 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1795900705605
       }
+    ],
+    "8. Checkpoint - Main loop works (scan, derive, render, JINX)": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795900808484
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795900835235
+      }
+    ],
+    "9.1 Implement the kit catalogue and folder-type model mapper": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795900850102
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795900926036
+      }
+    ],
+    "9.5 Implement deterministic scenery placement": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795900850346
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795900926317
+      }
+    ],
+    "9.7 Create the minimal Reduced_Motion store": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795900850514
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795900926594
+      }
+    ],
+    "9.8 Implement the render quality controller": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795900850664
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795900927377
+      }
+    ],
+    "9.3 Extend the view projections with look-and-feel state": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795900931184
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795901953528
+      }
+    ],
+    "9.10 Render houses and landmarks from the kit mapping": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795901957261
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902262586
+      }
+    ],
+    "9.13 Render trees, hills, rocks, fences, and the water ring": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795901957418
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902263294
+      }
+    ],
+    "9.14 Add sky, lighting, and drifting clouds": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795901957844
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902264111
+      }
+    ],
+    "9.15 Add bats in the cursed view": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795901958372
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902264791
+      }
+    ],
+    "9.16 Add bubbly face expressions and hopping": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795901958864
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902265480
+      }
+    ],
+    "9.17 Add the Chronicler orb above the castle": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902272011
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902364169
+      }
+    ],
+    "9.18 Implement the postprocessing pipeline": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902272229
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902365395
+      }
+    ],
+    "9.11 Render scaffolding and broken houses": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902367762
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902418751
+      }
+    ],
+    "9.12 Render lanterns and jack-o'-lanterns in Freed Districts": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902368357
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902419435
+      }
+    ],
+    "9.19 Compose the look-and-feel components in the scene": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795902422048
+      },
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795903218322
+      }
+    ],
+    "9.21 Add the visual check list": [
+      {
+        "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795903220573
+      },
+      {
+        "executionId": "a610d9c4-fb68-4c0c-9605-13aae8736088",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795906515936
+      }
+    ],
+    "9. Look and feel": [
+      {
+        "executionId": "a610d9c4-fb68-4c0c-9605-13aae8736088",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795906516290
+      }
     ]
   }
 }

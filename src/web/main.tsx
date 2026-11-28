@@ -7,20 +7,22 @@ import { useReducedMotion } from "./state/reducedMotion";
 import { JinxOverlay } from "./ui/JinxOverlay";
 import { IntroOverlay } from "./ui/IntroOverlay";
 import { Toggles } from "./ui/Toggles";
+import { useQuality } from "./state/quality";
 
 function App() {
   const { views, phase, jinxSeq } = useWorldStream();
   const { mode, setMode } = useViewMode(phase);
   const reduced = useReducedMotion();
+  const quality = useQuality(views?.cursed.citizens.length ?? 0);
   const reveal = useJinxReveal(views !== null, jinxSeq, reduced, () => setMode("cursed"));
   // Until the swap, keep the cozy projection; then show cursedView of the current state.
   const view = views ? (reveal.swapped ? views[mode] : views.cozy) : null;
   return (
     <>
-      <VillageScene view={view} />
+      <VillageScene view={view} quality={quality.tier} />
       {view && <IntroOverlay view={view} phase={phase} />}
       {reveal.playing && <JinxOverlay reducedMotion={reduced} durationMs={revealTiming(reduced).endMs} />}
-      <Toggles mode={mode} phase={phase} onMode={setMode} onSendFirstPrompt={() => void sendFirstPrompt()} />
+      <Toggles mode={mode} phase={phase} onMode={setMode} onSendFirstPrompt={() => void sendFirstPrompt()} quality={quality.tier} onQuality={quality.setCap} />
     </>
   );
 }

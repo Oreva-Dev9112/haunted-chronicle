@@ -1,7 +1,15 @@
+import { citizenSeed } from "./hash";
 import type { ChronicleEntry, Tile, Tombstone, WorldState } from "./types";
 
 export type ViewMode = "cozy" | "cursed";
 export type Face = "happy" | "sick";
+export type Expression = "happy" | "scared" | "sick" | "praying";
+export type HouseState = "normal" | "broken" | "scaffold" | "halfBuilt";
+export type Decor = "lantern" | "jackOLantern" | "candles";
+export type Ambience = "day" | "night";
+export type CloudStyle = "white" | "dark";
+
+const DECORS: readonly Decor[] = ["lantern", "jackOLantern", "candles"];
 
 export interface CitizenView {
   path: string;
@@ -15,6 +23,8 @@ export interface CitizenView {
   face: Face;
   redTint: boolean;
   gravestone: boolean;
+  expression: Expression;
+  houseState: HouseState;
 }
 
 export interface DistrictView {
@@ -24,6 +34,8 @@ export interface DistrictView {
   dark: boolean;
   redGlow: boolean;
   lanterns: boolean;
+  /** Decoration of a Freed District, chosen by folder-path hash; null otherwise. */
+  decor: Decor | null;
 }
 
 export interface CastleView {
@@ -48,6 +60,12 @@ export interface VillageViewModel {
   /** Entries shown in the Chronicle panel; null when the panel is not shown. */
   chronicle: ChronicleEntry[] | null;
   stats: StatsCard;
+  ambience: Ambience;
+  clouds: CloudStyle;
+  bats: boolean;
+  /** Dark orb with a red ring above the Castle. */
+  chronicler: boolean;
+  deadTrees: boolean;
 }
 
 /**
@@ -70,6 +88,8 @@ export function cozyView(ws: WorldState, projectName: string | null = null): Vil
       face: "happy",
       redTint: false,
       gravestone: false,
+      expression: "happy",
+      houseState: "normal",
     })),
     districts: ws.districts.map((d) => ({
       id: d.id,
@@ -78,6 +98,7 @@ export function cozyView(ws: WorldState, projectName: string | null = null): Vil
       dark: false,
       redGlow: false,
       lanterns: false,
+      decor: null,
     })),
     castle: { dark: false, whiteEyes: false },
     tombstones: [],
@@ -87,14 +108,32 @@ export function cozyView(ws: WorldState, projectName: string | null = null): Vil
       fileCount: ws.citizens.length,
       districtCount: ws.districts.length,
     },
+    ambience: "day",
+    clouds: "white",
+    bats: false,
+    chronicler: false,
+    deadTrees: false,
   };
 }
 
 export function cursedView(ws: WorldState, projectName: string | null = null): VillageViewModel {
   const jinx = ws.jinxSeq;
+  // When finished, no Dark or Sick styling is shown (req 13.7).
+  const styled = !ws.finished;
+  const districts = new Map(ws.districts.map((d) => [d.id, d]));
   return {
     mode: "cursed",
-    citizens: ws.citizens.map((c) => ({
+    citizens: ws.citizens.map((c) => {
+      const d = districts.get(c.districtId);
+      const sick = styled && c.sick;
+      let expression: Expression = "happy";
+      if (sick) expression = "sick";
+      else if (styled && d?.sick) expression = "scared";
+      else if (styled && d?.dark) expression = "praying";
+      let houseState: HouseState = "normal";
+      if (sick) houseState = "broken";
+      else if (styled && d?.dark && c.seed % 3 === 0) houseState = c.seed % 2 === 0 ? "scaffold" : "halfBuilt";
+      return {
       path: c.path,
       seed: c.seed,
       name: c.name,
@@ -103,19 +142,23 @@ export function cursedView(ws: WorldState, projectName: string | null = null): V
       houseColor: c.houseColor,
       districtId: c.districtId,
       tile: c.tile,
-      face: c.sick ? "sick" : "happy",
-      redTint: c.sick,
+      face: sick ? "sick" : "happy",
+      redTint: sick,
       gravestone: c.hasGravestone,
-    })),
+      expression,
+      houseState,
+      };
+    }),
     districts: ws.districts.map((d) => ({
       id: d.id,
       citizenPaths: d.citizenPaths,
       seedAnchor: d.seedAnchor,
-      dark: d.dark,
-      redGlow: d.sick,
+      dark: styled && d.dark,
+      redGlow: styled && d.sick,
       lanterns: d.freed,
+      decor: d.freed ? DECORS[citizenSeed(d.id) % DECORS.length]! : null,
     })),
-    castle: { dark: ws.castle.dark, whiteEyes: ws.castle.dark },
+    castle: { dark: styled && ws.castle.dark, whiteEyes: styled && ws.castle.dark },
     tombstones: ws.tombstones,
     chronicle: jinx === null ? [] : ws.chronicle.filter((e) => e.seq >= jinx),
     stats: {
@@ -124,5 +167,10 @@ export function cursedView(ws: WorldState, projectName: string | null = null): V
       districtCount: ws.districts.length,
       freedCount: ws.districts.filter((d) => d.freed).length,
     },
+    ambience: "night",
+    clouds: "dark",
+    bats: true,
+    chronicler: true,
+    deadTrees: true,
   };
 }

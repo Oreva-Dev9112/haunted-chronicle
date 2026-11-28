@@ -228,15 +228,15 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Create `tests/web/cozy.test.tsx` (jsdom): welcome text, toggle preview leaves Phase unchanged, Reveal swap
     - _Requirements: 7.1, 8.14, 8.15, 8.10_
 
-- [ ] 8. Checkpoint - Main loop works (scan, derive, render, JINX)
+- [x] 8. Checkpoint - Main loop works (scan, derive, render, JINX)
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 9. Look and feel
+- [x] 9. Look and feel
   - Visual targets: `reference/look/Big3.tsx` (ideas only, write fresh code), the model index in `reference/README.md`, and the screenshots in `reference/screenshots/` (`v4-cozy.png` bright yellow hex island with clouds; `v4-cursed.png` night, red glowing sick districts, warm lantern-lit freed districts, dark clouds, castle with red-eyed Chronicler; `intro-*.png` and `film-*.png` for close-ups of red-tinted broken houses with dead-eyed, scared, and neutral faces)
   - Pure pieces live in `src/core` and are testable in Node. Visual pieces in `src/web/scene` read only the `VillageViewModel` from `cozyView` or `cursedView`, never `WorldState` directly, so concealment holds by construction
   - Task 7.3 (basic instancing), 7.4 (basic face sprite), and 7.6 (Reveal) are extended here by reference; task 10 keeps only the tint, glow, gravestone, tombstone, and dark-castle visuals
 
-  - [ ] 9.1 Implement the kit catalogue and folder-type model mapper
+  - [x] 9.1 Implement the kit catalogue and folder-type model mapper
     - Create `src/core/kit.ts`: named constants for the kit indices in `reference/README.md` and a pure `classifyFolder(folderPath)` that maps the last path segment to a folder type (for example `tests`/`__tests__` to watchtower, `server`/`api`/`routes` to blacksmith, `scripts`/`build`/`tools` to lumber mill, `components`/`ui`/`web`/`pages` to market, `data`/`db`/`models` to tavern, `lib`/`utils`/`shared` to well, `config` to windmill, `docs` to church, anything else to homes)
     - Add pure `modelFor(folderPath, citizen)`: the lowest-seed Citizen of a District uses the landmark model of its folder type, every other Citizen uses a home model (6 to 13) chosen from the Citizen's existing seed-derived `houseModel`; the Castle always uses model 22; the result depends only on folder path and Citizen, never on file contents or sickness
     - Document the folder type to model table in a comment at the top of the file
@@ -249,7 +249,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - **Property 2: Citizen identity from path only** (extended to the mapped model)
     - **Validates: Requirements 4.1, 4.2, 4.3, 4.4**
 
-  - [ ] 9.3 Extend the view projections with look-and-feel state
+  - [x] 9.3 Extend the view projections with look-and-feel state
     - In `src/core/view.ts` extend `VillageViewModel` with: per-citizen `expression` (`happy`, `scared`, `sick`, `praying`); per-citizen `houseState` (`normal`, `broken`, `scaffold`, `halfBuilt`); per-district `decor` (`lantern`, `jackOLantern`, `candles`, or none) for Freed Districts; `ambience` (`day` or `night`) with cloud style (`white` or `dark`); `bats` flag; `chronicler` flag (dark orb with red ring above the Castle); `deadTrees` flag
     - `cursedView` rules: expression is `sick` for a Sick Citizen, `scared` for a healthy Citizen in a Sick District, `praying` for a healthy Citizen in a Dark District, else `happy` (first match wins); houses of Sick Citizens are `broken`; in a Dark District Citizens whose seed is divisible by 3 are `scaffold` or `halfBuilt` (by seed parity); Freed Districts get decor chosen by folder-path hash; `ambience` is `night`, `bats` and `chronicler` are true, `deadTrees` is true
     - `cozyView` rules: every expression `happy`, every `houseState` `normal`, no decor, `ambience` `day`, `bats`, `chronicler`, and `deadTrees` false; the view model reads only `WorldState` fields it already has, so no new world data is needed
@@ -263,10 +263,11 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - **Property 25: Reveal equals end state, independent of history** (extended to the new fields)
     - **Validates: Requirements 7.10, 7.11, 7.12, 7.13, 7.14, 7.17, 8.10, 8.11, 8.12**
 
-  - [ ] 9.5 Implement deterministic scenery placement
+  - [x] 9.5 Implement deterministic scenery placement
     - Create `src/core/scenery.ts`: pure `deriveScenery(layout, tombstones)` returning tree, hill, rock, and fence placements on free tiles around the Districts (models 3, 4, 5, 27 to 30, 33, 34, dead variants 35 and 36), and a water ring of water tiles (model 1) around the outside of all land
     - Placement is seeded by folder-path hash and tile coordinates only, uses tiles not claimed by houses, the Castle, or Tombstones, never changes any house tile (layout stability, Property 4, stays intact), and ignores Phase and View_Mode; the view model flag `deadTrees` selects the dead variants at render time
     - _Requirements: 5.2, 5.3, 5.4, 5.6, 6.1_
+    - Tighter layout: district anchors sit closer to the castle so districts cluster around it with 1-2 tile gaps; the island (water ring) radius is the farthest house plus 2 tiles; scenery fills the remaining free tiles. Keep layout validity, stability under addition, and order independence (Properties 3, 4) intact and update existing layout tests if the numbers change
 
   - [ ]* 9.6 Write property tests for scenery
     - Create `tests/core/look-scenery.test.ts`
@@ -275,12 +276,12 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - **Property 4: Layout stability under addition** (extended to scenery)
     - **Validates: Requirements 5.3, 5.4, 5.6, 24.7**
 
-  - [ ] 9.7 Create the minimal Reduced_Motion store
+  - [x] 9.7 Create the minimal Reduced_Motion store
     - Create `src/web/state/reducedMotion.ts`: a small store with a `useReducedMotion()` hook and a setter; default from `prefers-reduced-motion`; look-and-feel components read it
     - Task 21.1 extends this same file with persistence and the settings control instead of creating it
     - _Requirements: 18.1, 18.2_
 
-  - [ ] 9.8 Implement the render quality controller
+  - [x] 9.8 Implement the render quality controller
     - Create `src/web/state/quality.ts`: pure `nextQuality(current, fpsSamples, fileCount, nowMs)` over tiers `high`, `medium`, `low`, `off` (postprocessing and effects), downgrading when the average of recent frame rates stays under 30 for 2 seconds, upgrading only after 10 seconds above 50, never upgrading past a manual cap, starting at `low` when `fileCount` is above 150; plus `qualityFlags(tier)` naming which effects are on (SSAO, bloom, tilt-shift, grain, vignette, outline mode `post` or `hull`)
     - Expose a `?quality=` URL override and a small quality switch in `ui/Toggles.tsx`
     - _Requirements: 6.5_
@@ -289,51 +290,54 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Create `tests/web/quality.test.ts`: downgrade after sustained low frame rate, no flapping, manual cap respected, 300-file start tier
     - _Requirements: 6.5_
 
-  - [ ] 9.10 Render houses and landmarks from the kit mapping
+  - [x] 9.10 Render houses and landmarks from the kit mapping
     - Create `src/web/scene/Houses.tsx`: one `InstancedMesh` per kit index using `modelFor` from task 9.1 (replaces the home-only mapping of task 7.3), Castle at the centre; load the kit once through a shared `GLTFLoader` helper
     - _Requirements: 6.1, 6.2_
 
-  - [ ] 9.11 Render scaffolding and broken houses
+  - [x] 9.11 Render scaffolding and broken houses
     - Create `src/web/scene/HouseStates.tsx`: swap a house to scaffolding (model 23), half-built (models 24 or 25), or destroyed building (model 26) according to `houseState` in the view model; red tint stays in task 10.1
     - _Requirements: 9.5, 10.12, 10.13_
 
-  - [ ] 9.12 Render lanterns and jack-o'-lanterns in Freed Districts
+  - [x] 9.12 Render lanterns and jack-o'-lanterns in Freed Districts
     - Create `src/web/scene/FreedDecor.tsx`: lantern (42), jack-o'-lantern (43), and candles (44) instances with a warm point glow per Freed District according to `decor`; this replaces the lantern item in task 10.1
     - _Requirements: 12.3, 12.4_
 
-  - [ ] 9.13 Render trees, hills, rocks, fences, and the water ring
+  - [x] 9.13 Render trees, hills, rocks, fences, and the water ring
     - Create `src/web/scene/Scenery.tsx`: instanced scenery from `deriveScenery` and a gently moving water ring; dead trees when `deadTrees` is true; water motion is static when reduced motion is on
     - _Requirements: 6.1, 18.1_
 
-  - [ ] 9.14 Add sky, lighting, and drifting clouds
+  - [x] 9.14 Add sky, lighting, and drifting clouds
     - Create `src/web/scene/Sky.tsx`: bright yellow-lit day for `ambience: 'day'`, night lighting with dark clouds for `'night'`, cloud models 31 and 32 drifting slowly; with reduced motion the clouds are static and no light changes flash
     - _Requirements: 7.10, 8.5, 18.1, 18.2_
+    - Lighting: a warm sun (directional light) with soft shadows, a hemisphere light, a sky gradient background, and light fog starting at the island edge; night values for `night` ambience
 
-  - [ ] 9.15 Add bats in the cursed view
+  - [x] 9.15 Add bats in the cursed view
     - Create `src/web/scene/Bats.tsx`: a small flock circling above the island, rendered only when `bats` is true; with reduced motion the flock is slower, smaller, and has no flapping faster than 3 times per second
     - _Requirements: 7.10, 18.1, 18.2_
 
-  - [ ] 9.16 Add bubbly face expressions and hopping
+  - [x] 9.16 Add bubbly face expressions and hopping
     - In `src/web/scene/Citizen.tsx` (from task 7.4): draw face sprites for `happy`, `scared`, `sick`, and `praying` (bubbly eyes and mouth, dead eyes for `sick`) from the view model; citizens hop on a seed-based phase; with reduced motion hops are small and slow and the praying and scared expressions are static
     - _Requirements: 6.3, 7.10, 10.12, 18.1_
+    - Faces: smaller (about half a house height), placed beside the house door, bubbly with a soft outline and a small shadow blob under them
 
-  - [ ] 9.17 Add the Chronicler orb above the castle
+  - [x] 9.17 Add the Chronicler orb above the castle
     - Create `src/web/scene/ChroniclerOrb.tsx`: a dark orb with a red ring and blinking eyes above the Castle, rendered only when `chronicler` is true (Cursed view); with reduced motion the eyes do not blink and the ring does not pulse
     - _Requirements: 7.10, 15.5, 18.1, 18.2_
 
-  - [ ] 9.18 Implement the postprocessing pipeline
+  - [x] 9.18 Implement the postprocessing pipeline
     - Create `src/web/scene/PostFx.tsx`: tilt-shift, bloom, SSAO, vignette, film grain, and ink outline, with each effect switched by `qualityFlags` from task 9.8; tier `low` falls back to an inverted-hull outline on the instanced meshes with no composer, tier `off` renders plain; film grain is static when reduced motion is on; bloom intensity is capped so no flashing occurs
     - _Requirements: 6.4, 6.5, 18.2_
 
-  - [ ] 9.19 Compose the look-and-feel components in the scene
+  - [x] 9.19 Compose the look-and-feel components in the scene
     - In `src/web/scene/VillageScene.tsx` mount `Houses`, `HouseStates`, `FreedDecor`, `Scenery`, `Sky`, `Bats`, `ChroniclerOrb`, and `PostFx`; every component receives the active projection (`cozyView` or `cursedView`) selected by `View_Mode`
     - _Requirements: 6.1, 6.4, 7.15, 7.16, 8.14, 8.15_
+    - Camera: a higher god-view angle (about 50 degrees down) that auto-fits the whole island on load (and when the island size changes), based on the layout bounds
 
   - [ ]* 9.20 Write smoke tests for the scene builders
     - Create `tests/web/look-smoke.test.tsx`: for a fixed World_State, each scene component builds its instance list without WebGL (builders are pure functions that return instance descriptors); the Cozy projection yields no scaffold, broken, decor, bat, or orb instances; the Cursed projection yields them; the reduced-motion flag lowers the animation amplitude values
     - _Requirements: 7.10, 7.11, 7.12, 7.13, 18.1_
 
-  - [ ] 9.21 Add the visual check list
+  - [x] 9.21 Add the visual check list
     - Create `tests/visual/CHECKLIST.md`: for each screenshot in `reference/screenshots/` the elements to compare (cozy bright island with clouds and water ring; night with red glowing sick districts; lantern-lit freed districts; castle with the red-eyed orb; red-tinted broken houses with dead-eyed, scared, and neutral faces), the `?quality=` tiers to try, and the 300-file 30 fps check from requirement 6.5
     - The check itself is done by a person looking at the running Village; it is not an automated task
     - _Requirements: 6.4, 6.5_
