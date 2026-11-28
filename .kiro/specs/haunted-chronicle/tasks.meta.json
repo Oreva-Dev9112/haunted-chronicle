@@ -86,6 +86,37 @@
         "chatSessionId": "sess_ebc4ee82-f72a-44dc-8cb4-e1b5d399f616",
         "timestamp": 1795789907808
       }
+    ],
+    "1.2 Create core purity enforcement": [
+      {
+        "executionId": "f05d877a-0b47-45b3-8f60-c1f5d6bf735c",
+        "chatSessionId": "sess_df75a5fd-9020-442b-87b2-8ab82cc4fe86",
+        "timestamp": 1795790549515
+      },
+      {
+        "executionId": "f05d877a-0b47-45b3-8f60-c1f5d6bf735c",
+        "chatSessionId": "sess_df75a5fd-9020-442b-87b2-8ab82cc4fe86",
+        "timestamp": 1795793836970
+      }
+    ],
+    "1. Project scaffold": [
+      {
+        "executionId": "f05d877a-0b47-45b3-8f60-c1f5d6bf735c",
+        "chatSessionId": "sess_df75a5fd-9020-442b-87b2-8ab82cc4fe86",
+        "timestamp": 1795793837235
+      }
+    ],
+    "1.4 Remove ESLint mentions from docs": [
+      {
+        "executionId": "bd9d1611-c31f-4d9a-a064-a283ac3eb6e2",
+        "chatSessionId": "sess_df75a5fd-9020-442b-87b2-8ab82cc4fe86",
+        "timestamp": 1795844124976
+      },
+      {
+        "executionId": "bd9d1611-c31f-4d9a-a064-a283ac3eb6e2",
+        "chatSessionId": "sess_df75a5fd-9020-442b-87b2-8ab82cc4fe86",
+        "timestamp": 1795844192239
+      }
     ]
   }
 }

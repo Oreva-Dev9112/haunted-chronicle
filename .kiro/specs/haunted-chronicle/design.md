@@ -184,7 +184,7 @@ Both `config` snippets embed the command in the form that works for how the tool
 
 ### Core purity
 
-`src/core` may import only from `src/core` and from type-only or pure packages. A Vitest test (`tests/core-purity.test.ts`) scans every file under `src/core` and fails on any import of `node:*`, a bare Node builtin (`fs`, `path`, `child_process`, ...), `react`, `three`, or `@react-three/*`, and on any use of `Date.now`, `new Date(`, `performance.now`, `Math.random`, or `process.`. An ESLint `no-restricted-imports` / `no-restricted-globals` override for `src/core/**` enforces the same rules in the editor and in `npm run lint`.
+`src/core` may import only from `src/core` and from type-only or pure packages. A Vitest test (`tests/core-purity.test.ts`) scans every file under `src/core` and fails on any import of `node:*`, a bare Node builtin (`fs`, `path`, `child_process`, ...), `react`, `three`, or `@react-three/*`, and on any use of `Date.now`, `new Date(`, `performance.now`, `Math.random`, or `process.`. `tests/core-purity.test.ts` is the only enforcement. ESLint overrides are skipped because `@typescript-eslint` does not support TypeScript 7 yet.
 
 ## Components and Interfaces
 

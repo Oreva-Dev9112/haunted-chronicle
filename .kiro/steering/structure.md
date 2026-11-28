@@ -27,7 +27,7 @@ Build outputs go to `dist/` (`dist/cli.js`, `dist/web`, `dist/demo`). Config fil
 | `src/cli/{index,start,mcp,hook,record,config}.ts` | present (stub handlers) |
 | `src/server/start.ts`, `src/mcp/index.ts` | present (stubs) |
 | `src/web/{index.html,main.tsx}`, `src/demo/{index.html,main.tsx}` | present (stubs) |
-| `tests/smoke.test.ts` | present |
+| `tests/smoke.test.ts`, `tests/core-purity.test.ts` | present |
 | `package.json`, `tsconfig.json`, `tsup.config.ts`, `vite.config.{web,demo}.ts`, `vitest.config.ts` | present |
 
 ### Planned
@@ -37,7 +37,7 @@ Build outputs go to `dist/` (`dist/cli.js`, `dist/web`, `dist/demo`). Config fil
 - `src/mcp/`: `client.ts`, `tools.ts`, `prompt.ts`
 - `src/web/`: `scene/` (VillageScene, Houses, HouseStates, FreedDecor, Scenery, Sky, Bats, ChroniclerOrb, PostFx, Citizen, camera/DirectorMode), `ui/` (StatsCard, ChroniclePanel, Toggles, IntroOverlay), `state/` (useWorldStream, viewMode, reducedMotion, quality)
 - `src/demo/`: `recordingPlayer.ts`, `recording.json`
-- `tests/`: `core/`, `server/`, `mcp/`, `cli/`, `web/`, `visual/CHECKLIST.md`, `core-purity.test.ts`
+- `tests/`: `core/`, `server/`, `mcp/`, `cli/`, `web/`, `visual/CHECKLIST.md`
 
 ## Who may import what
 
@@ -60,7 +60,7 @@ Build outputs go to `dist/` (`dist/cli.js`, `dist/web`, `dist/demo`). Config fil
 - import `node:*`, a bare Node builtin (`fs`, `path`, `child_process`, ...), `react`, `three`, or `@react-three/*`
 - use `Date.now`, `new Date(`, `performance.now`, `Math.random`, or `process.`
 
-Time comes in as `ctx.nowMs`. Core is deterministic: equal inputs give equal outputs. `tests/core-purity.test.ts` (planned, task 1.2) and an ESLint override on `src/core/**` enforce this.
+Time comes in as `ctx.nowMs`. Core is deterministic: equal inputs give equal outputs. `tests/core-purity.test.ts` alone enforces this. ESLint is skipped because `@typescript-eslint` does not support TypeScript 7 yet.
 
 ## Test file naming
 

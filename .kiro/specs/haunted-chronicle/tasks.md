@@ -6,7 +6,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
 
 ## Tasks
 
-- [ ] 1. Project scaffold
+- [x] 1. Project scaffold
   - [x] 1.1 Create the single npm package and build configuration
     - Create `package.json` (name `haunted-chronicle`, `type: module`, bin `haunted-chronicle` to `dist/cli.js`, `files`, scripts `build:node`, `build:web`, `build:demo`, `build`, `test`, `lint`, `prepare`), `tsconfig.json` (alias `@core/*`), `tsup.config.ts`, `vite.config.web.ts`, `vite.config.demo.ts`, `vitest.config.ts` with the same alias
     - Create `src/cli/index.ts` with a shebang and a subcommand dispatcher (`start`, `mcp`, `hook`, `record`, `config`) that lazily imports each handler, with stub handlers that print "not implemented"
@@ -14,16 +14,21 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Add a trivial Vitest test and confirm `npm test` and `npm run build:node` pass
     - _Requirements: 1.1, 1.5_
 
-  - [ ] 1.2 Create core purity enforcement
+  - [x] 1.2 Create core purity enforcement
     - Create `src/core/types.ts` with the data model types from the design
     - Add `tests/core-purity.test.ts` that scans `src/core` and fails on `node:*` or Node builtin imports, `react`, `three`, `@react-three/*`, `Date.now`, `new Date(`, `performance.now`, `Math.random`, `process.`
-    - Add ESLint `no-restricted-imports` and `no-restricted-globals` overrides for `src/core/**`
+    - ESLint overrides skipped: `@typescript-eslint` does not support TypeScript 7 yet, so `tests/core-purity.test.ts` is the only enforcement
     - _Requirements: 5.2, 21.9_
 
   - [x] 1.3 Test config and steering touch-ups
     - In `vitest.config.ts`, also include `src/**/*.test.tsx` and `tests/**/*.test.tsx`, then run `npm test` and confirm it still passes
     - In `.kiro/steering/tech.md`, add the planned `init` subcommand to the subcommand list (`start`, `mcp`, `hook`, `record`, `config`, `init`)
     - _Requirements: 1.1_
+
+  - [x] 1.4 Remove ESLint mentions from docs
+    - Update `.kiro/specs/haunted-chronicle/design.md` (Core purity section), `.kiro/steering/tech.md` and `.kiro/steering/structure.md` to say core purity is enforced by `tests/core-purity.test.ts` only, with ESLint skipped because `@typescript-eslint` does not support TypeScript 7 yet
+    - Confirm no remaining ESLint override claims with a search of `.kiro`
+    - _Requirements: 5.2, 21.9_
 
 - [x] 2. Snapshot codec
   - [x] 2.1 Implement `src/core/snapshot.ts`

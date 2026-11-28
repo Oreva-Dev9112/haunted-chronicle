@@ -6,7 +6,7 @@
 
 - **Language:** TypeScript, ESM (`"type": "module"`), Node >= 20.
 - **Packaging:** one npm package, `haunted-chronicle`, with one bin (`haunted-chronicle` -> `dist/cli.js`). Subcommands: `start`, `mcp`, `hook`, `record`, `config`, `init` (planned).
-- **Core:** `src/core` is pure and isomorphic. No `node:*`, DOM, react, three, or R3F imports. No `Date.now`, `new Date(`, `performance.now`, `Math.random`, or `process.`. Time comes from an injected clock (`ctx.nowMs`). Imported via the `@core/*` alias.
+- **Core:** `src/core` is pure and isomorphic. No `node:*`, DOM, react, three, or R3F imports. No `Date.now`, `new Date(`, `performance.now`, `Math.random`, or `process.`. Time comes from an injected clock (`ctx.nowMs`). Imported via the `@core/*` alias. Purity is enforced by `tests/core-purity.test.ts` only. ESLint is skipped because `@typescript-eslint` does not support TypeScript 7 yet.
 - **Village (browser):** React 19 and React Three Fiber with drei and three. Models load from `/models/kit.glb`. Built with Vite.
 - **Scanner:** chokidar for watching, `ignore` for `.gitignore`, es-module-lexer for imports.
 - **MCP:** `@modelcontextprotocol/sdk` over stdio. Log to stderr only. The MCP server is a thin HTTP client of the village server.
