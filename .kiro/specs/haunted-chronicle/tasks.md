@@ -209,22 +209,22 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Show title "Nevermerge" in the cursed Phase with Cursed view (night lighting, dark clouds, and bats come from `cursedView` through tasks 9.14 and 9.15); use the non-flashing fade path when reduced motion is on (store from task 9.7, settings control in task 21.1)
     - _Requirements: 8.5, 8.6, 8.8, 8.10, 8.11, 8.13_
 
-  - [x]* 7.7 Write property test for concealment invariance
+  - [x] 7.7 Write property test for concealment invariance
     - Create `tests/core/p24-concealment.test.ts`
     - **Property 24: Concealment invariance**
     - **Validates: Requirements 7.10, 7.11, 7.12, 7.13, 7.14, 7.15, 7.16, 7.17, 21.9, 21.10**
 
-  - [ ]* 7.8 Write property test for Reveal equals end state
+  - [x] 7.8 Write property test for Reveal equals end state
     - Create `tests/core/p25-reveal.test.ts`
     - **Property 25: Reveal equals end state, independent of history**
     - **Validates: Requirements 8.10, 8.11, 8.12, 7.10, 7.11, 7.12, 15.8**
 
-  - [ ]* 7.9 Write property test for Dark and Sick independence
+  - [x] 7.9 Write property test for Dark and Sick independence
     - Create `tests/core/p20-dark-sick.test.ts`
     - **Property 20: Dark and Sick vary independently**
     - **Validates: Requirements 9.5, 9.9, 10.13, 10.14, 12.8, 12.9**
 
-  - [ ]* 7.10 Write component tests for the cozy flow
+  - [x] 7.10 Write component tests for the cozy flow
     - Create `tests/web/cozy.test.tsx` (jsdom): welcome text, toggle preview leaves Phase unchanged, Reveal swap
     - _Requirements: 7.1, 8.14, 8.15, 8.10_
 

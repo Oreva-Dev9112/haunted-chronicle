@@ -13,19 +13,19 @@ export const KIT_URL = "/models/kit.glb";
 
 let cached: Promise<Kit> | null = null;
 
-/** Loads the kit once. Each root child is one model; its parts are baked relative to the child. */
+/** Loads the kit once. Each glTF scene is one model; its parts are baked relative to that scene. */
 export function loadKit(): Promise<Kit> {
   cached ??= new GLTFLoader()
     .loadAsync(KIT_URL)
     .then((gltf): Kit => {
-      const root = gltf.scene;
-      root.updateMatrixWorld(true);
+      const scenes = gltf.scenes;
+      for (const sc of scenes) sc.updateMatrixWorld(true);
       const cache = new Map<number, KitPart[]>();
       return {
         parts(index) {
           const hit = cache.get(index);
           if (hit) return hit;
-          const child = root.children[index];
+          const child = scenes[index];
           const out: KitPart[] = [];
           if (child) {
             const inv = child.matrixWorld.clone().invert();
