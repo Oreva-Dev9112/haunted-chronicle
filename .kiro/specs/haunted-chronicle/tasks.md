@@ -94,34 +94,41 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Add unit tests: `@/*` mapped to `./src/*`, `@core/*` mapped to `src/core/*`, a tsconfig with comments, no tsconfig, and an alias to a file that does not exist
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
 
-- [ ] 4. Checkpoint - Scanner complete
+- [x] 4. Checkpoint - Scanner complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 5. World_Engine core
-  - [ ] 5.1 Implement hash and citizen appearance
+- [x] 5. World_Engine core
+  - [x] 5.1 Implement hash and citizen appearance
     - Create `src/core/hash.ts` (FNV-1a `citizenSeed`) and derive name, face variant, house model, house colour from the seed only
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5_
 
-  - [ ] 5.2 Implement deterministic layout
+  - [x] 5.2 Implement deterministic layout
     - Create `src/core/layout.ts`: Castle at centre, district anchors by folder-path hash, BFS flood fill in fixed sort order, skip Tombstone tiles, replay previous tiles and place only new paths
     - _Requirements: 5.1, 5.3, 5.4, 5.5, 5.6, 24.7_
 
-  - [ ] 5.3 Implement task assignment
+  - [x] 5.3 Implement task assignment
     - Create `src/core/tasks.ts`: longest-path-first substring match, multiple Districts allowed, Castle when no existing path matches, ignore non-existent paths
     - _Requirements: 9.2, 9.3, 9.4, 9.7_
 
-  - [ ] 5.4 Implement sickness
+  - [x] 5.4 Implement sickness
     - Create `src/core/sickness.ts`: Sickness_Source selection from stack frames (skip `node_modules`, outside Project, Test_File, unknown paths), one-hop import fallback, failing Test_Files sick, reverse-BFS spread with a visited set, record failure location
     - _Requirements: 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 10.11, 12.1_
 
-  - [ ] 5.5 Implement `deriveWorldState`
+  - [x] 5.5 Implement `deriveWorldState`
     - Create `src/core/world.ts`: citizens, districts, castle, dark/sick/freed flags, gravestones, Tombstone set carried from `previous`, `everSeenPaths`, `omittedFileCount`; `EngineCtx { nowMs }` injected, never read from a clock
     - Carry forward `phase`, `jinxSeq`, `finished`, `nextSeq`
     - _Requirements: 5.2, 9.5, 9.6, 12.1, 12.3, 12.5, 12.6, 21.1, 21.2, 21.3, 21.4, 21.7_
 
-  - [ ] 5.6 Implement `applyPromptSignal`
+  - [x] 5.6 Implement `applyPromptSignal`
     - In `src/core/world.ts`: move `cozy` to `cursed` once, set `jinxSeq` to the `first_prompt` event seq, no-op when already cursed
     - _Requirements: 8.4, 8.7, 8.9_
+
+  - [x] 5.16 Fix district layout
+    - In `src/core/layout.ts`, give every folder its own anchor, spaced evenly around the Castle by its position in the sorted folder list (no hash collisions); the ring radius grows with the number of files so 300 files still fit
+    - Grow all districts together (round-robin, one tile per district per step from each anchor) so each district becomes one compact, connected blob; where possible leave a one-tile gap between different districts
+    - Keep replaying previous tiles so existing houses never move (req 5.6), and keep the layout deterministic
+    - Add unit tests: every district's tiles are connected, no two districts share an anchor, and a repeat run changes nothing
+    - _Requirements: 5.1, 5.3, 5.4, 5.5, 5.6, 24.7_
 
   - [ ]* 5.7 Write property test for citizen identity
     - Create `tests/core/p02-identity.test.ts`
@@ -133,12 +140,12 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - **Property 1: Determinism of World_Engine**
     - **Validates: Requirements 2.6, 5.1, 5.2**
 
-  - [ ]* 5.9 Write property test for layout validity
+  - [x]* 5.9 Write property test for layout validity
     - Create `tests/core/p03-layout-validity.test.ts`
     - **Property 3: Layout validity**
     - **Validates: Requirements 5.3, 5.4, 24.7**
 
-  - [ ]* 5.10 Write property test for layout stability
+  - [x]* 5.10 Write property test for layout stability
     - Create `tests/core/p04-layout-stability.test.ts`
     - **Property 4: Layout stability under addition**
     - **Validates: Requirements 5.6**
@@ -148,7 +155,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - **Property 8: Task assignment correctness**
     - **Validates: Requirements 9.2, 9.3, 9.4, 9.7**
 
-  - [ ]* 5.12 Write property test for sickness against a reference model
+  - [x]* 5.12 Write property test for sickness against a reference model
     - Create `tests/core/p05-sickness.test.ts` with cyclic graphs and frames in `node_modules`, the Test_File, or outside the Snapshot
     - **Property 5: Sickness source and spread equals the reference model**
     - **Validates: Requirements 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10**
@@ -163,46 +170,46 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - **Property 9: Freed District iff fully clean**
     - **Validates: Requirements 12.3, 12.5**
 
-  - [ ]* 5.15 Write property test for JINX once
+  - [x]* 5.15 Write property test for JINX once
     - Create `tests/core/p14-jinx-once.test.ts`
     - **Property 14: JINX happens exactly once**
     - **Validates: Requirements 8.4, 8.7**
 
-- [ ] 6. Checkpoint - World_Engine complete
+- [x] 6. Checkpoint - World_Engine complete
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 7. Village: minimal server, cozy view, concealment, JINX and Reveal
-  - [ ] 7.1 Implement view projections
+- [x] 7. Village: minimal server, cozy view, concealment, JINX and Reveal
+  - [x] 7.1 Implement view projections
     - Create `src/core/view.ts` with pure `cozyView(ws)` and `cursedView(ws)` returning a `VillageViewModel`
     - Cozy: happy faces, no red tint, gravestones, tombstones, lanterns, dark or glow styling, Chronicle, and a stats card of only project name, file count, district count
     - Cursed: full truth, Chronicle entries filtered to `seq >= jinxSeq` and none when `jinxSeq` is null, Freed count on the stats card
     - _Requirements: 6.8, 7.10, 7.11, 7.12, 7.13, 7.14, 7.17, 15.8_
 
-  - [ ] 7.2 Implement the minimal village server
+  - [x] 7.2 Implement the minimal village server
     - Create `src/server/start.ts` and `src/server/http.ts`: bind 127.0.0.1 only, next free port when busy, print URL, serve `dist/web`, SSE `GET /api/events` (full `world` first, then updates) from Scanner to `deriveWorldState`, and `POST /api/prompt-signal`
     - Wire the `start` subcommand to `start.ts` with `--no-open`
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 8.4, 8.7, 8.9_
 
-  - [ ] 7.3 Create the web app and island scene
+  - [x] 7.3 Create the web app and island scene
     - Create `src/web/main.tsx`, `state/useWorldStream.ts`, `scene/VillageScene.tsx`: hex island with `InstancedMesh` per model index from `/models/kit.glb` (basic home models from `houseModel` only, Castle at centre, Districts adjacent and visually separate)
     - Folder-type model selection, scenery, sky, and the ink-outline and other postprocessing are done in task 9; do not implement them here
     - _Requirements: 6.1, 6.2_
 
-  - [ ] 7.4 Add faces, hover, zoom, and stats card
+  - [x] 7.4 Add faces, hover, zoom, and stats card
     - Create `scene/Citizen.tsx` (plain happy or neutral face sprite beside house; expressions and hopping come from task 9.16), hover and select tooltip with path and Citizen name, zoom in and out buttons, `ui/StatsCard.tsx` driven by the active view model
     - _Requirements: 6.3, 6.6, 6.7, 6.8_
 
-  - [ ] 7.5 Add cozy welcome, toggle, and send first prompt
+  - [x] 7.5 Add cozy welcome, toggle, and send first prompt
     - Create `ui/IntroOverlay.tsx` (title "Welcome to <project name>", subtitle "<N> files. <N> happy little lives."), `ui/Toggles.tsx` (Cozy and Cursed `View_Mode`, client-only, defaults to Phase on load), "Send first prompt" button that calls `POST /api/prompt-signal`
     - Render only the projection selected by `View_Mode`; toggle never changes Phase or World_State; hide Chronicle and Chronicler in Cozy
     - _Requirements: 6.9, 7.1, 7.2, 7.3, 7.4, 7.15, 7.16, 8.14, 8.15, 8.16, 21.10_
 
-  - [ ] 7.6 Add JINX and Reveal
+  - [x] 7.6 Add JINX and Reveal
     - Detect `jinxSeq` going from null to a number, play the flash and the word JINX, then swap the active projection to `cursedView(ws)` of the current state with no history replay; set `View_Mode` to Cursed
     - Show title "Nevermerge" in the cursed Phase with Cursed view (night lighting, dark clouds, and bats come from `cursedView` through tasks 9.14 and 9.15); use the non-flashing fade path when reduced motion is on (store from task 9.7, settings control in task 21.1)
     - _Requirements: 8.5, 8.6, 8.8, 8.10, 8.11, 8.13_
 
-  - [ ]* 7.7 Write property test for concealment invariance
+  - [x]* 7.7 Write property test for concealment invariance
     - Create `tests/core/p24-concealment.test.ts`
     - **Property 24: Concealment invariance**
     - **Validates: Requirements 7.10, 7.11, 7.12, 7.13, 7.14, 7.15, 7.16, 7.17, 21.9, 21.10**
@@ -647,7 +654,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 7, "tasks": ["4"] },
     { "id": 8, "tasks": ["5.1"] },
     { "id": 9, "tasks": ["5.2", "5.3", "5.4", "5.7"] },
-    { "id": 10, "tasks": ["5.5"] },
+    { "id": 10, "tasks": ["5.5", "5.16"] },
     { "id": 11, "tasks": ["5.6", "5.8", "5.9", "5.10", "5.11", "5.12", "5.13", "5.14"] },
     { "id": 12, "tasks": ["5.15"] },
     { "id": 13, "tasks": ["6"] },

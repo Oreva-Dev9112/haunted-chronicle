@@ -15,6 +15,26 @@
     "3.8 Write property test for secret redaction": {
       "status": "passed",
       "lastRunTimestamp": 1795898044090
+    },
+    "5.9 Write property test for layout validity": {
+      "status": "passed",
+      "lastRunTimestamp": 1795898734152
+    },
+    "5.10 Write property test for layout stability": {
+      "status": "passed",
+      "lastRunTimestamp": 1795898761267
+    },
+    "5.12 Write property test for sickness against a reference model": {
+      "status": "passed",
+      "lastRunTimestamp": 1795898804072
+    },
+    "5.15 Write property test for JINX once": {
+      "status": "passed",
+      "lastRunTimestamp": 1795898840848
+    },
+    "7.7 Write property test for concealment invariance": {
+      "status": "passed",
+      "lastRunTimestamp": 1795899702987
     }
   },
   "executionHistory": {
@@ -284,6 +304,260 @@
         "executionId": "51f178b8-965e-4fad-8c44-30e06a6ad963",
         "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
         "timestamp": 1795898172694
+      }
+    ],
+    "4. Checkpoint - Scanner complete": [
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898292483
+      },
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898308236
+      }
+    ],
+    "5.1 Implement hash and citizen appearance": [
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898310651
+      },
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898349183
+      }
+    ],
+    "5.2 Implement deterministic layout": [
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898351299
+      },
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898406479
+      }
+    ],
+    "5.3 Implement task assignment": [
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898408493
+      },
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898450984
+      }
+    ],
+    "5.4 Implement sickness": [
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898453179
+      },
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898486729
+      }
+    ],
+    "5.5 Implement `deriveWorldState`": [
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898488866
+      },
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898538912
+      }
+    ],
+    "5.6 Implement `applyPromptSignal`": [
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898541190
+      },
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898562407
+      }
+    ],
+    "5. World_Engine core": [
+      {
+        "executionId": "7ac2e725-708a-48e5-bb1d-994b6197da7e",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898562626
+      }
+    ],
+    "5.16 Fix district layout": [
+      {
+        "executionId": "635a545a-548b-42c4-b0b3-475b106933e2",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898648748
+      },
+      {
+        "executionId": "635a545a-548b-42c4-b0b3-475b106933e2",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898706734
+      }
+    ],
+    "5.9 Write property test for layout validity": [
+      {
+        "executionId": "635a545a-548b-42c4-b0b3-475b106933e2",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898707441
+      },
+      {
+        "executionId": "635a545a-548b-42c4-b0b3-475b106933e2",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898741083
+      }
+    ],
+    "5.10 Write property test for layout stability": [
+      {
+        "executionId": "635a545a-548b-42c4-b0b3-475b106933e2",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898743430
+      },
+      {
+        "executionId": "635a545a-548b-42c4-b0b3-475b106933e2",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898771900
+      }
+    ],
+    "5.12 Write property test for sickness against a reference model": [
+      {
+        "executionId": "635a545a-548b-42c4-b0b3-475b106933e2",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898772430
+      },
+      {
+        "executionId": "635a545a-548b-42c4-b0b3-475b106933e2",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898816501
+      }
+    ],
+    "5.15 Write property test for JINX once": [
+      {
+        "executionId": "635a545a-548b-42c4-b0b3-475b106933e2",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898816972
+      },
+      {
+        "executionId": "635a545a-548b-42c4-b0b3-475b106933e2",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898850976
+      }
+    ],
+    "6. Checkpoint - World_Engine complete": [
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898938358
+      },
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898954493
+      }
+    ],
+    "7.1 Implement view projections": [
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898957034
+      },
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898995231
+      }
+    ],
+    "7.2 Implement the minimal village server": [
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795898997599
+      },
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795899084972
+      }
+    ],
+    "7.3 Create the web app and island scene": [
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795899087447
+      },
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795899391391
+      }
+    ],
+    "7.4 Add faces, hover, zoom, and stats card": [
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795899393810
+      },
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795899470165
+      }
+    ],
+    "7.5 Add cozy welcome, toggle, and send first prompt": [
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795899472540
+      },
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795899561225
+      }
+    ],
+    "7.6 Add JINX and Reveal": [
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795899561943
+      },
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795899664445
+      }
+    ],
+    "7. Village: minimal server, cozy view, concealment, JINX and Reveal": [
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795899664591
+      }
+    ],
+    "7.7 Write property test for concealment invariance": [
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795899664919
+      },
+      {
+        "executionId": "82168b9f-6f11-4353-91fb-4e8ed04f5a95",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795899717185
       }
     ]
   }
