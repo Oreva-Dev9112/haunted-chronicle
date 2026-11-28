@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -6,7 +6,10 @@ import type { CitizenView, Expression } from "@core/view";
 import { tileToWorld } from "./tiles";
 import { useReducedMotion } from "../state/reducedMotion";
 
-const SKIN = ["#ffd9a8", "#f5c28b", "#e8b07a", "#ffe3bd"];
+/** Layer that holds faces. They are drawn by FaceOverlay after the postprocessing passes. */
+export const FACE_LAYER = 1;
+const HUE_STEPS = 24;
+const SICK_SKIN = "#c9d8a0";
 const INK = "#3a2218";
 const OUTLINE = "#b9825a";
 const textures = new Map<string, THREE.CanvasTexture>();
@@ -76,9 +79,26 @@ function mouth(g: CanvasRenderingContext2D, expression: Expression): void {
   }
 }
 
-/** Bubbly round face with a soft outline. One texture per skin tone and expression. */
-function faceTexture(variant: number, expression: Expression): THREE.CanvasTexture {
-  const skin = SKIN[Math.abs(variant) % SKIN.length]!;
+export interface Pastel {
+  /** Hue in degrees, snapped to one of 24 steps so textures can be shared. */
+  hue: number;
+  saturation: number;
+  lightness: number;
+  css: string;
+}
+
+/** Soft pastel colour for a citizen seed. Pure: the same seed always gives the same colour. */
+export function pastelColor(seed: number): Pastel {
+  const raw = (Math.abs(Math.trunc(seed)) * 137.508) % 360; // golden-angle spread
+  const hue = (Math.round(raw / (360 / HUE_STEPS)) * (360 / HUE_STEPS)) % 360;
+  const saturation = 55;
+  const lightness = 75;
+  return { hue, saturation, lightness, css: `hsl(${hue}, ${saturation}%, ${lightness}%)` };
+}
+
+/** Bubbly round face with a soft outline. One texture per pastel hue and expression (at most 24 x 5). */
+function faceTexture(seed: number, expression: Expression): THREE.CanvasTexture {
+  const skin = expression === "sick" ? SICK_SKIN : pastelColor(seed).css;
   const key = `${skin}|${expression}`;
   const hit = textures.get(key);
   if (hit) return hit;
@@ -90,7 +110,7 @@ function faceTexture(variant: number, expression: Expression): THREE.CanvasTextu
     // soft outline: wide translucent ring under the skin disc
     disc(g, 64, 64, 60, "rgba(185,130,90,0.35)");
     disc(g, 64, 64, 55, OUTLINE);
-    disc(g, 64, 64, 51, expression === "sick" ? "#c9d8a0" : skin);
+    disc(g, 64, 64, 51, skin);
     if (expression !== "sick") {
       disc(g, 30, 80, 9, "rgba(255,120,120,0.35)");
       disc(g, 98, 80, 9, "rgba(255,120,120,0.35)");
@@ -149,7 +169,7 @@ export interface CitizenProps {
 /** A small bubbly face beside the house door. Hover and click reveal the tooltip. */
 export function Citizen({ citizen, active, onHover, onSelect, scale = 1 }: CitizenProps) {
   const reduced = useReducedMotion();
-  const map = useMemo(() => faceTexture(citizen.faceVariant, citizen.expression), [citizen.faceVariant, citizen.expression]);
+  const map = useMemo(() => faceTexture(citizen.seed, citizen.expression), [citizen.seed, citizen.expression]);
   const shadow = useMemo(shadowTexture, []);
   const face = useRef<THREE.Sprite>(null);
   const blob = useRef<THREE.Mesh>(null);
@@ -158,6 +178,10 @@ export function Citizen({ citizen, active, onHover, onSelect, scale = 1 }: Citiz
   const base = faceSize / 2 + 0.05;
   // Scared and praying are static with reduced motion; otherwise they tremble or sway.
   const lively = !reduced && (citizen.expression === "scared" || citizen.expression === "praying");
+
+  useEffect(() => {
+    face.current?.layers.set(FACE_LAYER);
+  }, []);
 
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
@@ -190,7 +214,7 @@ export function Citizen({ citizen, active, onHover, onSelect, scale = 1 }: Citiz
           onSelect(citizen.path);
         }}
       >
-        <spriteMaterial map={map} transparent />
+        <spriteMaterial map={map} transparent toneMapped={false} fog={false} />
       </sprite>
       {active && (
         <Html center position={[0, faceSize + 0.3, 0]} style={{ pointerEvents: "none" }}>

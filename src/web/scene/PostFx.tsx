@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { EffectComposer, Bloom, SSAO, TiltShift2, Vignette } from "@react-three/postprocessing";
 import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
+import { FACE_LAYER } from "./Citizen";
 import { qualityFlags, type QualityTier } from "../state/quality";
 import { useReducedMotion } from "../state/reducedMotion";
 
@@ -139,6 +140,57 @@ export function HullOutline({ thickness = 0.03 }: { thickness?: number }) {
   return null;
 }
 
+/**
+ * Draws the face layer after everything else, straight to the screen, so the ink outline, SSAO,
+ * grain and tone mapping never touch faces. Occlusion: the main scene is first drawn depth-only
+ * (no colour) into the screen depth buffer, so houses still hide faces behind them.
+ * Without a composer (low and off) this also draws the main scene, because any useFrame with a
+ * priority above 0 turns off React Three Fiber's own render.
+ */
+export function FaceOverlay({ composer }: { composer: boolean }) {
+  const depthOnly = useMemo(() => new THREE.MeshBasicMaterial({ colorWrite: false }), []);
+  const raycaster = useThree((s) => s.raycaster);
+  useEffect(() => {
+    raycaster.layers.enable(FACE_LAYER);
+    return () => {
+      raycaster.layers.disable(FACE_LAYER);
+    };
+  }, [raycaster]);
+  useEffect(() => () => depthOnly.dispose(), [depthOnly]);
+
+  useFrame(({ gl, scene, camera }) => {
+    const mask = camera.layers.mask;
+    const autoClear = gl.autoClear;
+    const shadowAuto = gl.shadowMap.autoUpdate;
+    const background = scene.background;
+    try {
+      if (!composer) {
+        camera.layers.set(0);
+        gl.render(scene, camera);
+      }
+      gl.autoClear = false;
+      gl.shadowMap.autoUpdate = false;
+      scene.background = null;
+      // Depth of everything that is not a face.
+      camera.layers.set(0);
+      scene.overrideMaterial = depthOnly;
+      gl.clearDepth();
+      gl.render(scene, camera);
+      scene.overrideMaterial = null;
+      // Faces on top, depth-tested against that.
+      camera.layers.set(FACE_LAYER);
+      gl.render(scene, camera);
+    } finally {
+      scene.overrideMaterial = null;
+      scene.background = background;
+      camera.layers.mask = mask;
+      gl.autoClear = autoClear;
+      gl.shadowMap.autoUpdate = shadowAuto;
+    }
+  }, 2);
+  return null;
+}
+
 export interface PostFxProps {
   tier: QualityTier;
   /** Requested bloom intensity. Always capped. */
@@ -165,11 +217,19 @@ export function PostFx({ tier, bloomIntensity = 0.5 }: PostFxProps) {
     [grain, ink],
   );
 
-  if (flags.outline === "hull") return <HullOutline />;
-  if (flags.outline === "none") return null;
+  if (flags.outline === "hull")
+    return (
+      <>
+        <HullOutline />
+        <FaceOverlay composer={false} />
+      </>
+    );
+  if (flags.outline === "none") return <FaceOverlay composer={false} />;
 
   // Children of EffectComposer must be elements, so effects are listed conditionally.
   return (
+    <>
+    <FaceOverlay composer />
     <EffectComposer multisampling={0} enableNormalPass={flags.ssao}>
       {flags.ssao ? <SSAO samples={16} radius={0.08} intensity={12} luminanceInfluence={0.6} /> : <></>}
       {flags.outline === "post" ? <primitive object={ink} /> : <></>}
@@ -182,5 +242,6 @@ export function PostFx({ tier, bloomIntensity = 0.5 }: PostFxProps) {
       {flags.vignette ? <Vignette eskil={false} offset={0.25} darkness={0.6} /> : <></>}
       {flags.grain ? <primitive object={grain} /> : <></>}
     </EffectComposer>
+    </>
   );
 }
