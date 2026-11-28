@@ -1,5 +1,14 @@
 {
-  "pbtResults": {},
+  "pbtResults": {
+    "2.2 Write property test for Snapshot round trip": {
+      "status": "passed",
+      "lastRunTimestamp": 1795896989714
+    },
+    "2.3 Write property test for invalid input handling": {
+      "status": "passed",
+      "lastRunTimestamp": 1795897066913
+    }
+  },
   "executionHistory": {
     "2.1 Implement `src/core/snapshot.ts`": [
       {
@@ -116,6 +125,30 @@
         "executionId": "bd9d1611-c31f-4d9a-a064-a283ac3eb6e2",
         "chatSessionId": "sess_df75a5fd-9020-442b-87b2-8ab82cc4fe86",
         "timestamp": 1795844192239
+      }
+    ],
+    "2.2 Write property test for Snapshot round trip": [
+      {
+        "executionId": "9628dba6-b3e1-4009-82c9-8721dd791f9e",
+        "chatSessionId": "sess_b202e5ee-7c65-42d6-b1bb-079d822913f6",
+        "timestamp": 1795896957556
+      },
+      {
+        "executionId": "9628dba6-b3e1-4009-82c9-8721dd791f9e",
+        "chatSessionId": "sess_b202e5ee-7c65-42d6-b1bb-079d822913f6",
+        "timestamp": 1795896994733
+      }
+    ],
+    "2.3 Write property test for invalid input handling": [
+      {
+        "executionId": "57430ebb-bc38-40ca-8f70-8a9622737b23",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795897018723
+      },
+      {
+        "executionId": "57430ebb-bc38-40ca-8f70-8a9622737b23",
+        "chatSessionId": "sess_3f2229d3-175f-41f7-8f1d-c4ec883f1776",
+        "timestamp": 1795897072770
       }
     ]
   }

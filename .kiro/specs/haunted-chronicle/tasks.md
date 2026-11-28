@@ -35,12 +35,12 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Export `Snapshot` and `printSnapshot` (canonical, key-sorted JSON) and `parseSnapshot` returning `{ error }` that names the invalid field and never throws
     - _Requirements: 20.1, 20.2, 20.4_
 
-  - [ ]* 2.2 Write property test for Snapshot round trip
+  - [x] 2.2 Write property test for Snapshot round trip
     - Create `tests/core/p15-snapshot-roundtrip.test.ts`
     - **Property 15: Snapshot round trip**
     - **Validates: Requirements 20.3**
 
-  - [ ]* 2.3 Write property test for invalid input handling
+  - [x] 2.3 Write property test for invalid input handling
     - Create `tests/core/p17-invalid-json.test.ts`
     - **Property 17: Invalid Snapshot JSON never throws**
     - **Validates: Requirements 20.4, 10.15**
