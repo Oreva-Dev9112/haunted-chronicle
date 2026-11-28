@@ -45,47 +45,54 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - **Property 17: Invalid Snapshot JSON never throws**
     - **Validates: Requirements 20.4, 10.15**
 
-- [ ] 3. Scanner
-  - [ ] 3.1 Implement file walk and ignore rules
+- [x] 3. Scanner
+  - [x] 3.1 Implement file walk and ignore rules
     - Create `src/server/scanner/walk.ts` and `gitignore.ts`: respect `.gitignore`, `.git`, `node_modules`, `.haunted`; sort paths; cap at 300 with `omittedFileCount`; group by parent folder
     - Produce identical Snapshots regardless of listing order; create no Citizens, Tasks, or findings from `.haunted`
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.6, 2.7_
 
-  - [ ] 3.2 Implement import graph extraction
+  - [x] 3.2 Implement import graph extraction
     - Create `src/server/scanner/imports.ts` using `es-module-lexer` for static imports and re-exports of `.js/.jsx/.ts/.tsx`
     - Resolve relative specifiers to File_Nodes, drop unresolved edges, keep unparseable files with no edges, sort edges
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
 
-  - [ ] 3.3 Implement spec task extraction
+  - [x] 3.3 Implement spec task extraction
     - Create `src/server/scanner/tasks.ts`: parse `.kiro/specs/*/tasks.md` checkbox lines into `{ specName, line, text, done }`
     - _Requirements: 9.1_
 
-  - [ ] 3.4 Implement secret detection
+  - [x] 3.4 Implement secret detection
     - Create `src/core/secrets.ts` (pure patterns: API key, private key header, token assignment) and use it from the Scanner; skip binary files and files over 1 MB; store only pattern name, path, and line
     - _Requirements: 11.1, 11.2, 11.5_
 
-  - [ ] 3.5 Implement test results reader
+  - [x] 3.5 Implement test results reader
     - Create `src/server/scanner/test-results.ts`: read `.haunted/test-results.json` (Vitest JSON) into `TestFailure[]` with stack frames; treat missing or invalid JSON as no results; discard failures naming unknown Test_Files
     - _Requirements: 10.1, 10.15, 10.16_
 
-  - [ ] 3.6 Implement watching and Snapshot publishing
+  - [x] 3.6 Implement watching and Snapshot publishing
     - Create `src/server/scanner/watch.ts` with chokidar, debounced so an updated Snapshot is published within 1 second of file, `tasks.md`, or test report changes
     - Expose `scanProject(root)` and `watchProject(root, onSnapshot)`
     - _Requirements: 2.3, 9.8, 10.2_
 
-  - [ ]* 3.7 Write property test for import extraction
+  - [x]* 3.7 Write property test for import extraction
     - Create `tests/server/p19-imports.test.ts`
     - **Property 19: Import edge extraction correctness**
     - **Validates: Requirements 3.2, 3.3, 3.5**
 
-  - [ ]* 3.8 Write property test for secret redaction
+  - [x]* 3.8 Write property test for secret redaction
     - Create `tests/core/p18-secret-redaction.test.ts`
     - **Property 18: Secret value redaction**
     - **Validates: Requirements 11.2**
 
-  - [ ]* 3.9 Write unit tests for the Scanner
+  - [x]* 3.9 Write unit tests for the Scanner
     - Create `tests/server/scanner.test.ts` with a temp directory: ignore rules including `.haunted`, 300-file cap, unparseable file, task extraction, test report edge cases, update latency under 1 second
     - _Requirements: 2.2, 2.3, 2.5, 2.7, 3.4, 9.1, 10.15, 10.16_
+
+  - [x] 3.10 Resolve path-alias imports
+    - In `src/server/scanner/imports.ts`, read `compilerOptions.paths` (and `baseUrl` if present) from `tsconfig.json` or `jsconfig.json` in the project root, parsed tolerantly (comments and trailing commas allowed); if the file cannot be read or parsed, carry on with no aliases
+    - Resolve specifiers matching an alias (for example `@/components/Button`, `@core/types`) to project files using the same extension and index rules as relative imports; bare package imports such as `react` still give no edge; an alias pointing to a missing file gives no edge
+    - Keep edges sorted and keep working when there is no tsconfig
+    - Add unit tests: `@/*` mapped to `./src/*`, `@core/*` mapped to `src/core/*`, a tsconfig with comments, no tsconfig, and an alias to a file that does not exist
+    - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
 
 - [ ] 4. Checkpoint - Scanner complete
   - Ensure all tests pass, ask the user if questions arise.
@@ -636,7 +643,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 3, "tasks": ["2.2", "2.3", "3.1"] },
     { "id": 4, "tasks": ["3.2", "3.3", "3.4", "3.5"] },
     { "id": 5, "tasks": ["3.6"] },
-    { "id": 6, "tasks": ["3.7", "3.8", "3.9"] },
+    { "id": 6, "tasks": ["3.7", "3.8", "3.9", "3.10"] },
     { "id": 7, "tasks": ["4"] },
     { "id": 8, "tasks": ["5.1"] },
     { "id": 9, "tasks": ["5.2", "5.3", "5.4", "5.7"] },
