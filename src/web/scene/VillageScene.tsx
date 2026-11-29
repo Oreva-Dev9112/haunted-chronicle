@@ -116,7 +116,6 @@ function Island({
   // God view: fit the whole island on load and whenever the island size changes.
   const fitted = useRef(0);
   const fit = fitCamera(radius, (camera as THREE.PerspectiveCamera).fov ?? REFERENCE_FOV, aspect);
-  const faceScale = Math.min(1.6, Math.max(1, Math.sqrt(fit.scale)));
   useLayoutEffect(() => {
     const c = controls.current;
     if (!c || fitted.current === radius) return;
@@ -144,13 +143,12 @@ function Island({
         <Citizen
           key={c.path}
           citizen={c}
-          scale={faceScale}
           active={c.path === hovered || c.path === selected}
           onHover={setHovered}
           onSelect={(p) => setSelected((cur) => (cur === p ? null : p))}
         />
       ))}
-      <PostFx tier={quality} ambience={view.ambience} />
+      <PostFx tier={quality} ambience={view.ambience} fitDistance={fit.distance} controls={controls} />
       <OrbitControls ref={controls} target={[0, 0, 0]} minDistance={4} maxDistance={fit.distance * 2} maxPolarAngle={Math.PI / 2.1} />
     </group>
   );

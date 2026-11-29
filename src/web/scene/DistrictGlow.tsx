@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import type { VillageViewModel } from "@core/view";
 import { tileToWorld } from "./tiles";
+import { glowLightFor } from "./sceneMath";
 
 /** Point lights are limited so the shader stays cheap; glow discs cover every district. */
 export const MAX_GLOW_LIGHTS = 12;
@@ -67,15 +68,18 @@ export function DistrictGlow({ view }: { view: VillageViewModel }) {
   const map = useMemo(discTexture, []);
   return (
     <group name="district-glow">
-      {glows.map((g, i) => (
+      {glows.map((g, i) => {
+        // Capped so the nearest roof never gets more light than the moon gives; falls off by distance squared.
+        const light = glowLightFor(g.kind, g.radius);
+        return (
         <group key={g.id} position={[g.x, 0, g.z]}>
           {i < MAX_GLOW_LIGHTS && (
             <pointLight
-              position={[0, g.kind === "sick" ? 2.5 : 2.8, 0]}
+              position={[0, light.height, 0]}
               color={g.kind === "sick" ? RED : WARM}
-              intensity={g.kind === "sick" ? 30 : 16}
-              distance={g.kind === "sick" ? 9 : 8}
-              decay={1.5}
+              intensity={light.intensity}
+              distance={light.distance}
+              decay={light.decay}
             />
           )}
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]} renderOrder={1}>
@@ -91,7 +95,8 @@ export function DistrictGlow({ view }: { view: VillageViewModel }) {
             />
           </mesh>
         </group>
-      ))}
+        );
+      })}
     </group>
   );
 }

@@ -161,3 +161,87 @@ export const GRAIN_NIGHT = 0.02;
 export function grainAmountFor(ambience: Ambience): number {
   return ambience === "night" ? GRAIN_NIGHT : GRAIN_DAY;
 }
+
+// ---- Faces --------------------------------------------------------------------------------
+
+/** Lowest house in the kit (the well, model 19, measured 0.83 high). Homes are 0.93 and 1.28 high. */
+export const MIN_HOUSE_HEIGHT = 0.83;
+/** A face is never taller than this share of a house. */
+export const FACE_MAX_HOUSE_FRACTION = 0.4;
+/** Face height in world units (sprites shrink with distance, so this is the true size). */
+export const FACE_SIZE = 0.3;
+/** Hover or select grows the face by this factor, still within the cap. */
+export const FACE_ACTIVE_SCALE = 1.1;
+/** Gap between the ground and the bottom of the face. */
+export const FACE_LIFT = 0.05;
+/** Front (+z) extent of every normal house and landmark model (lumber mill, model 16, measured). */
+export const HOUSE_FRONT_MAX_Z = 0.73;
+/** Front extent of the scaffolding model (23), which is deeper than the houses. */
+export const SCAFFOLD_FRONT_MAX_Z = 1.02;
+
+/** Face offset from its house tile centre: beside the door, in front of the house's front wall. */
+export function faceOffsetFor(houseState: string): [number, number] {
+  return houseState === "scaffold" ? [0.35, 1.2] : [0.35, 0.95];
+}
+
+/**
+ * A camera-facing sprite leans back toward the house by sin(pitch) of its half height, where pitch
+ * is how far the camera looks down (0 = level, PI/2 = straight down). Returns the z of its top edge
+ * relative to the tile centre, so callers can check it never enters the house.
+ */
+export function faceTopZ(offsetZ: number, size: number, pitch: number): number {
+  return offsetZ - (size / 2) * Math.sin(Math.min(Math.max(pitch, 0), Math.PI / 2));
+}
+
+// ---- Tilt-shift ---------------------------------------------------------------------------
+
+/** Tilt-shift blur at the fitted default distance (and farther). */
+export const TILT_BLUR_WIDE = 0.25;
+/** Blur when zoomed in close (almost none). */
+export const TILT_BLUR_CLOSE = 0.01;
+/** Distance ratio (camera distance / fitted distance) at and below which the close blur applies. */
+export const TILT_CLOSE_RATIO = 0.35;
+
+/** Tilt-shift blur for a camera distance, relative to the fitted default distance. Smooth and monotonic. */
+export function tiltShiftBlurFor(cameraDistance: number, fittedDistance: number): number {
+  if (!Number.isFinite(cameraDistance) || !Number.isFinite(fittedDistance) || fittedDistance <= 0) return TILT_BLUR_WIDE;
+  const r = cameraDistance / fittedDistance;
+  const t = Math.min(1, Math.max(0, (r - TILT_CLOSE_RATIO) / (1 - TILT_CLOSE_RATIO)));
+  const s = t * t * (3 - 2 * t);
+  return TILT_BLUR_CLOSE + (TILT_BLUR_WIDE - TILT_BLUR_CLOSE) * s;
+}
+
+// ---- District glow lights -----------------------------------------------------------------
+
+/** Tallest house a glow light can sit over (the watchtower, model 14, measured 2.19 high). */
+export const TALLEST_HOUSE_HEIGHT = 2.19;
+/** Most light (intensity / distance^decay) a glow may put on the nearest roof, about the night moonlight (2.8). */
+export const MAX_GLOW_IRRADIANCE = 3;
+export const GLOW_DECAY = 2;
+
+export interface GlowLight {
+  height: number;
+  intensity: number;
+  /** Cut-off distance, so the light falls to zero just past the district. */
+  distance: number;
+  decay: number;
+}
+
+/** Highest intensity whose light on the nearest roof stays within MAX_GLOW_IRRADIANCE. */
+export function cappedGlowIntensity(requested: number, lightHeight: number, roofHeight = TALLEST_HOUSE_HEIGHT, decay = GLOW_DECAY): number {
+  if (!Number.isFinite(requested) || requested <= 0) return 0;
+  const gap = Math.max(lightHeight - roofHeight, 0.25);
+  return Math.min(requested, MAX_GLOW_IRRADIANCE * gap ** decay);
+}
+
+/** Point light over a sick (red) or freed (warm) district of the given world radius. */
+export function glowLightFor(kind: "sick" | "freed", radius: number): GlowLight {
+  const height = kind === "sick" ? 3.6 : 3.4;
+  const requested = kind === "sick" ? 30 : 16;
+  return {
+    height,
+    intensity: cappedGlowIntensity(requested, height),
+    distance: Math.max(radius, 2.4) + 4,
+    decay: GLOW_DECAY,
+  };
+}

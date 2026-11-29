@@ -5,17 +5,23 @@ import * as THREE from "three";
 import type { CitizenView, Expression } from "@core/view";
 import { tileToWorld } from "./tiles";
 import { useReducedMotion } from "../state/reducedMotion";
+import { FACE_ACTIVE_SCALE, FACE_LIFT, FACE_SIZE, faceOffsetFor } from "./sceneMath";
 
-/** Layer that holds faces. They are drawn by FaceOverlay after the postprocessing passes. */
+/**
+ * Layer that holds faces. With the composer, the camera leaves this layer out, so the main render,
+ * the normal pass (SSAO) and the depth texture (ink outline) never see faces; PostFx's FacePass draws
+ * them into the composer after SSAO and the ink outline. Without the composer the camera sees it.
+ */
 export const FACE_LAYER = 1;
+/** Faces draw after the other transparent things (glow discs), so nothing is added on top of them. */
+export const FACE_RENDER_ORDER = 10;
 const HUE_STEPS = 24;
 const SICK_SKIN = "#c9d8a0";
 const INK = "#3a2218";
 const OUTLINE = "#b9825a";
 const textures = new Map<string, THREE.CanvasTexture>();
 
-/** Face height in world units: about half a house. */
-export const FACE_SIZE = 0.7;
+export { FACE_SIZE };
 
 function disc(g: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string): void {
   g.fillStyle = fill;
@@ -118,12 +124,15 @@ function faceTexture(seed: number, expression: Expression): THREE.CanvasTexture 
     eyes(g, expression);
     mouth(g, expression);
     if (expression === "scared") {
-      g.strokeStyle = "#6fb4e8";
-      g.lineWidth = 5;
+      // Sweat drop: a small filled tear inside the rim (a stroke here crossed the outline).
+      g.fillStyle = "#6fb4e8";
       g.beginPath();
-      g.moveTo(106, 24);
-      g.quadraticCurveTo(114, 34, 106, 40);
-      g.stroke();
+      g.moveTo(96, 26);
+      g.quadraticCurveTo(103, 36, 101, 40);
+      g.arc(96, 40, 5, 0, Math.PI, false);
+      g.quadraticCurveTo(89, 36, 96, 26);
+      g.closePath();
+      g.fill();
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -162,20 +171,19 @@ export interface CitizenProps {
   active: boolean;
   onHover: (path: string | null) => void;
   onSelect: (path: string) => void;
-  /** Grows faces on big islands, where the camera is farther away. */
-  scale?: number;
 }
 
-/** A small bubbly face beside the house door. Hover and click reveal the tooltip. */
-export function Citizen({ citizen, active, onHover, onSelect, scale = 1 }: CitizenProps) {
+/** A small bubbly face in front of the house door. Hover and click reveal the tooltip. */
+export function Citizen({ citizen, active, onHover, onSelect }: CitizenProps) {
   const reduced = useReducedMotion();
   const map = useMemo(() => faceTexture(citizen.seed, citizen.expression), [citizen.seed, citizen.expression]);
   const shadow = useMemo(shadowTexture, []);
   const face = useRef<THREE.Sprite>(null);
   const blob = useRef<THREE.Mesh>(null);
   const [x, z] = tileToWorld(citizen.tile);
-  const faceSize = FACE_SIZE * scale;
-  const base = faceSize / 2 + 0.05;
+  const [ox, oz] = faceOffsetFor(citizen.houseState ?? "normal");
+  const faceSize = FACE_SIZE;
+  const base = faceSize / 2 + FACE_LIFT;
   // Scared and praying are static with reduced motion; otherwise they tremble or sway.
   const lively = !reduced && (citizen.expression === "scared" || citizen.expression === "praying");
 
@@ -193,9 +201,9 @@ export function Citizen({ citizen, active, onHover, onSelect, scale = 1 }: Citiz
     if (blob.current) blob.current.scale.setScalar(1 - h * 3);
   });
 
-  const size = active ? faceSize * 1.3 : faceSize;
+  const size = active ? faceSize * FACE_ACTIVE_SCALE : faceSize;
   return (
-    <group position={[x + 0.35, 0, z + 0.8]}>
+    <group position={[x + ox, 0, z + oz]}>
       <mesh ref={blob} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <planeGeometry args={[faceSize * 0.9, faceSize * 0.9]} />
         <meshBasicMaterial map={shadow} transparent depthWrite={false} />
@@ -204,6 +212,7 @@ export function Citizen({ citizen, active, onHover, onSelect, scale = 1 }: Citiz
         ref={face}
         position={[0, base, 0]}
         scale={[size, size, size]}
+        renderOrder={FACE_RENDER_ORDER}
         onPointerOver={(e) => {
           e.stopPropagation();
           onHover(citizen.path);
@@ -214,7 +223,8 @@ export function Citizen({ citizen, active, onHover, onSelect, scale = 1 }: Citiz
           onSelect(citizen.path);
         }}
       >
-        <spriteMaterial map={map} transparent toneMapped={false} fog={false} />
+        {/* World-space sprite: shrinks with distance, fogged like its house, hidden by houses in front (depthTest) but writes no depth. */}
+        <spriteMaterial map={map} transparent depthTest depthWrite={false} toneMapped={false} fog />
       </sprite>
       {active && (
         <Html center position={[0, faceSize + 0.3, 0]} style={{ pointerEvents: "none" }}>

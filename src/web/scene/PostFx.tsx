@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { EffectComposer, Bloom, SSAO, TiltShift2, Vignette } from "@react-three/postprocessing";
-import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
+import { EffectComposer, Bloom, SSAO, TiltShiftEffect, Vignette } from "@react-three/postprocessing";
+import { BlendFunction, Effect, EffectAttribute, Pass } from "postprocessing";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { FACE_LAYER } from "./Citizen";
 import { qualityFlags, type QualityTier } from "../state/quality";
 import { useReducedMotion } from "../state/reducedMotion";
 import type { Ambience } from "@core/view";
-import { grainAmountFor } from "./sceneMath";
+import { TILT_BLUR_WIDE, grainAmountFor, tiltShiftBlurFor } from "./sceneMath";
 
 /** Bloom never goes above this intensity or below this threshold, so nothing can flash. */
 export const MAX_BLOOM_INTENSITY = 0.6;
@@ -148,54 +149,105 @@ export function HullOutline({ thickness = 0.03 }: { thickness?: number }) {
   return null;
 }
 
+const DEPTH_COPY_VERT = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = position.xy * 0.5 + 0.5;
+  gl_Position = vec4(position.xy, 1.0, 1.0);
+}`;
+const DEPTH_COPY_FRAG = /* glsl */ `
+uniform sampler2D tDepth;
+varying vec2 vUv;
+void main() {
+  gl_FragDepth = texture2D(tDepth, vUv).r;
+  gl_FragColor = vec4(0.0);
+}`;
+
 /**
- * Draws the face layer after everything else, straight to the screen, so the ink outline, SSAO,
- * grain and tone mapping never touch faces. Occlusion: the main scene is first drawn depth-only
- * (no colour) into the screen depth buffer, so houses still hide faces behind them.
- * Without a composer (low and off) this also draws the main scene, because any useFrame with a
- * priority above 0 turns off React Three Fiber's own render.
+ * Composer pass that draws the face layer. It sits after SSAO and the ink outline and before bloom,
+ * tilt-shift, vignette and grain, so faces are never hatched or outlined but are blurred and graded
+ * with the rest of the scene. Scene fog applies because faces are drawn with the real scene.
+ *
+ * Occlusion: the main render's depth (the composer's depth texture, which never contains faces) is
+ * first written into the current buffer's depth with a full-screen triangle, then faces are drawn
+ * with depthTest on and depthWrite off. Colour is drawn into the input buffer in place (no swap).
  */
-export function FaceOverlay({ composer }: { composer: boolean }) {
-  const depthOnly = useMemo(() => new THREE.MeshBasicMaterial({ colorWrite: false }), []);
+export class FacePass extends Pass {
+  private readonly copy: THREE.ShaderMaterial;
+  constructor(
+    private faceScene: THREE.Scene,
+    private faceCamera: THREE.Camera,
+  ) {
+    super("FacePass");
+    this.needsSwap = false;
+    this.needsDepthTexture = true;
+    this.copy = new THREE.ShaderMaterial({
+      uniforms: { tDepth: new THREE.Uniform(null) },
+      vertexShader: DEPTH_COPY_VERT,
+      fragmentShader: DEPTH_COPY_FRAG,
+      depthTest: true,
+      depthFunc: THREE.AlwaysDepth,
+      depthWrite: true,
+      colorWrite: false,
+    });
+    this.fullscreenMaterial = this.copy;
+  }
+  override set mainScene(scene: THREE.Scene) {
+    this.faceScene = scene;
+  }
+  override set mainCamera(camera: THREE.Camera) {
+    this.faceCamera = camera;
+  }
+  override setDepthTexture(depthTexture: THREE.Texture | null): void {
+    this.copy.uniforms.tDepth!.value = depthTexture;
+  }
+  override render(renderer: THREE.WebGLRenderer, inputBuffer: THREE.WebGLRenderTarget | null): void {
+    const scene = this.faceScene;
+    const camera = this.faceCamera;
+    if (!this.copy.uniforms.tDepth!.value) return;
+    const mask = camera.layers.mask;
+    const autoClear = renderer.autoClear;
+    const shadowAuto = renderer.shadowMap.autoUpdate;
+    const background = scene.background;
+    try {
+      renderer.autoClear = false;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.setRenderTarget(this.renderToScreen ? null : inputBuffer);
+      // Main-scene depth into this buffer (the ping-pong buffer's own depth is stale).
+      renderer.render(this.scene, this.camera);
+      scene.background = null;
+      camera.layers.set(FACE_LAYER);
+      renderer.render(scene, camera);
+    } finally {
+      scene.background = background;
+      camera.layers.mask = mask;
+      renderer.autoClear = autoClear;
+      renderer.shadowMap.autoUpdate = shadowAuto;
+    }
+  }
+  override dispose(): void {
+    this.copy.dispose();
+    super.dispose();
+  }
+}
+
+/**
+ * Who sees the face layer. The raycaster always does (hover and select). The camera does only
+ * without the composer (low and off tiers, where R3F renders the scene directly); with the
+ * composer, FacePass draws faces and the main render, normal pass and depth texture leave them out.
+ */
+export function FaceLayers({ composer }: { composer: boolean }) {
+  const camera = useThree((s) => s.camera);
   const raycaster = useThree((s) => s.raycaster);
   useEffect(() => {
     raycaster.layers.enable(FACE_LAYER);
-    return () => {
-      raycaster.layers.disable(FACE_LAYER);
-    };
+    return () => raycaster.layers.disable(FACE_LAYER);
   }, [raycaster]);
-  useEffect(() => () => depthOnly.dispose(), [depthOnly]);
-
-  useFrame(({ gl, scene, camera }) => {
-    const mask = camera.layers.mask;
-    const autoClear = gl.autoClear;
-    const shadowAuto = gl.shadowMap.autoUpdate;
-    const background = scene.background;
-    try {
-      if (!composer) {
-        camera.layers.set(0);
-        gl.render(scene, camera);
-      }
-      gl.autoClear = false;
-      gl.shadowMap.autoUpdate = false;
-      scene.background = null;
-      // Depth of everything that is not a face.
-      camera.layers.set(0);
-      scene.overrideMaterial = depthOnly;
-      gl.clearDepth();
-      gl.render(scene, camera);
-      scene.overrideMaterial = null;
-      // Faces on top, depth-tested against that.
-      camera.layers.set(FACE_LAYER);
-      gl.render(scene, camera);
-    } finally {
-      scene.overrideMaterial = null;
-      scene.background = background;
-      camera.layers.mask = mask;
-      gl.autoClear = autoClear;
-      gl.shadowMap.autoUpdate = shadowAuto;
-    }
-  }, 2);
+  useEffect(() => {
+    if (composer) camera.layers.disable(FACE_LAYER);
+    else camera.layers.enable(FACE_LAYER);
+    return () => camera.layers.disable(FACE_LAYER);
+  }, [camera, composer]);
   return null;
 }
 
@@ -205,17 +257,35 @@ export interface PostFxProps {
   ambience?: Ambience;
   /** Requested bloom intensity. Always capped. */
   bloomIntensity?: number;
+  /** Fitted default camera distance; tilt-shift blur scales with the camera distance relative to it. */
+  fitDistance?: number;
+  /** Orbit controls, for the orbit target (camera distance is measured to it). */
+  controls?: React.RefObject<OrbitControlsImpl | null>;
 }
 
 /**
  * Postprocessing for the Village. Effects follow `qualityFlags(tier)`.
  * `low` uses the hull outline and no composer; `off` renders plain.
  */
-export function PostFx({ tier, ambience = "day", bloomIntensity = 0.5 }: PostFxProps) {
+export function PostFx({ tier, ambience = "day", bloomIntensity = 0.5, fitDistance, controls }: PostFxProps) {
   const flags = qualityFlags(tier);
   const reduced = useReducedMotion();
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
   const grain = useMemo(() => new GrainEffect(), []);
   const ink = useMemo(() => new InkOutlineEffect(), []);
+  const facePass = useMemo(() => new FacePass(scene, camera), [scene, camera]);
+  const tilt = useMemo(() => new TiltShiftEffect({ blur: TILT_BLUR_WIDE }), []);
+  useEffect(() => () => facePass.dispose(), [facePass]);
+  // Blur follows the camera distance each frame by changing a uniform; the composer is never rebuilt.
+  const target = useMemo(() => new THREE.Vector3(), []);
+  useFrame(() => {
+    if (!flags.tiltShift || !fitDistance) return;
+    const orbit = controls?.current?.target;
+    if (orbit) target.copy(orbit);
+    else target.set(0, 0, 0);
+    tilt.blur = tiltShiftBlurFor(camera.position.distanceTo(target), fitDistance);
+  });
   useEffect(() => {
     grain.animated = !reduced;
   }, [grain, reduced]);
@@ -226,32 +296,34 @@ export function PostFx({ tier, ambience = "day", bloomIntensity = 0.5 }: PostFxP
     () => () => {
       grain.dispose();
       ink.dispose();
+      tilt.dispose();
     },
-    [grain, ink],
+    [grain, ink, tilt],
   );
 
   if (flags.outline === "hull")
     return (
       <>
         <HullOutline />
-        <FaceOverlay composer={false} />
+        <FaceLayers composer={false} />
       </>
     );
-  if (flags.outline === "none") return <FaceOverlay composer={false} />;
+  if (flags.outline === "none") return <FaceLayers composer={false} />;
 
   // Children of EffectComposer must be elements, so effects are listed conditionally.
   return (
     <>
-    <FaceOverlay composer />
+    <FaceLayers composer />
     <EffectComposer multisampling={0} enableNormalPass={flags.ssao}>
       {flags.ssao ? <SSAO samples={16} radius={0.08} intensity={12} luminanceInfluence={0.6} /> : <></>}
       {flags.outline === "post" ? <primitive object={ink} /> : <></>}
+      <primitive object={facePass} />
       {flags.bloom ? (
         <Bloom intensity={cappedBloom(bloomIntensity)} luminanceThreshold={MIN_BLOOM_THRESHOLD} luminanceSmoothing={0.2} mipmapBlur />
       ) : (
         <></>
       )}
-      {flags.tiltShift ? <TiltShift2 blur={0.25} /> : <></>}
+      {flags.tiltShift ? <primitive object={tilt} /> : <></>}
       {flags.vignette ? <Vignette eskil={false} offset={0.25} darkness={0.6} /> : <></>}
       {flags.grain ? <primitive object={grain} /> : <></>}
     </EffectComposer>

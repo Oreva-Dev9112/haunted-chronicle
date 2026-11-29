@@ -11,8 +11,13 @@ import { tileToWorld } from "./tiles";
 export const GRAVESTONE_OFFSET: readonly [number, number] = [-0.55, 0.5];
 export const GRAVESTONE_SCALE = 0.45;
 export const TOMBSTONE_SCALE = 0.6;
-/** Castle eyes: height above ground, sideways spacing, and distance in front of the centre. */
-export const CASTLE_EYE = { y: 2.5, dx: 0.45, z: 1.0, radius: 0.16 } as const;
+/**
+ * Castle eye slits, placed from the measured castle model (22): the upper keep spans y 2.25 to 3.4
+ * with its front face at z of about 0.41 to 0.46 and half width about 0.45. The slits sit on that
+ * front face at window height, slightly proud of the wall so they never z-fight.
+ * `glow` is the colour multiplier: well above the bloom threshold (0.85) because toneMapped is off.
+ */
+export const CASTLE_EYE = { y: 2.72, dx: 0.14, z: 0.5, width: 0.15, height: 0.035, depth: 0.03, tilt: 0.22, glow: 6 } as const;
 
 /** Pure: tiles of Citizens whose yard holds a Gravestone (secret finding). Empty in the cozy view. */
 export function gravestoneTiles(view: Pick<VillageViewModel, "citizens">): Tile[] {
@@ -53,18 +58,20 @@ function Markers({ kit, model, tiles, offset, scale }: { kit: Kit; model: number
   );
 }
 
-/** Glowing white eyes on the dark Castle. Static: no blinking or flashing. */
+const EYE_COLOR = new THREE.Color(1, 1, 1).multiplyScalar(CASTLE_EYE.glow);
+
+/** Two thin glowing white slits in the dark Castle's upper windows. Static: no blinking or flashing. */
 function CastleEyes() {
   const [x, z] = tileToWorld(CASTLE_TILE);
   return (
     <group name="castle-eyes" position={[x, CASTLE_EYE.y, z + CASTLE_EYE.z]}>
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * CASTLE_EYE.dx, 0, 0]}>
-          <sphereGeometry args={[CASTLE_EYE.radius, 12, 10]} />
-          <meshBasicMaterial color="#ffffff" toneMapped={false} />
+        // Slanted inward and down toward the middle, like a frown.
+        <mesh key={s} position={[s * CASTLE_EYE.dx, 0, 0]} rotation={[0, 0, s * CASTLE_EYE.tilt]}>
+          <boxGeometry args={[CASTLE_EYE.width, CASTLE_EYE.height, CASTLE_EYE.depth]} />
+          <meshBasicMaterial color={EYE_COLOR} toneMapped={false} />
         </mesh>
       ))}
-      <pointLight color="#ffffff" intensity={2} distance={3} decay={2} position={[0, 0, 0.3]} />
     </group>
   );
 }
