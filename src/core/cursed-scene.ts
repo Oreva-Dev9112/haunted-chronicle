@@ -1,6 +1,6 @@
 import { citizenSeed } from "./hash";
 import { CASTLE_RADIUS, CASTLE_TILE, hexDistance } from "./layout";
-import { deriveScenery } from "./scenery";
+import { deriveScenery, deriveVillagePaths, pathDistance, type VillagePath } from "./scenery";
 import type { Tile } from "./types";
 import type { VillageViewModel } from "./view";
 
@@ -28,7 +28,8 @@ export interface CursedDistrictInput {
   sick: boolean;
   freed: boolean;
 }
-export interface CursedPath { districtId: string; from: Tile; to: Tile; width: number; bend: number }
+/** Cursed paths are the same lanes and roads as the cozy view, drawn dark. */
+export type CursedPath = VillagePath;
 export interface GroundPatch { tile: Tile; kind: "deadGrass" | "mud"; rotation: number; scale: number }
 export interface GraveyardProp { districtId: string; tile: Tile; model: (typeof GRAVE_MODELS)[number]; rotation: number; scale: number; candle: boolean }
 export interface MistPatch { districtId: string; x: number; z: number; radius: number; density: number }
@@ -49,23 +50,9 @@ export function pointSegmentDistance(tile: Tile, from: Tile, to: Tile): number {
   return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 }
 
-/**
- * Internal paths form a deterministic nearest-neighbour tree inside each district. They never emit
- * Castle spokes. A slight seed-derived bend keeps the rendered strips from looking ruler-straight.
- */
+/** Internal lanes only (a nearest-neighbour tree inside each district), no Castle spokes. */
 export function deriveCursedPaths(districts: readonly CursedDistrictInput[]): CursedPath[] {
-  const out: CursedPath[] = [];
-  for (const district of [...districts].sort((a, b) => a.id.localeCompare(b.id))) {
-    const tiles = [...district.citizenTiles].sort(tileCmp);
-    const joined: Tile[] = tiles.length > 0 ? [tiles[0]!] : [];
-    for (const tile of tiles.slice(1)) {
-      const to = [...joined].sort((a, b) => hexDistance(a, tile) - hexDistance(b, tile) || tileCmp(a, b))[0]!;
-      const h = hash3(citizenSeed(district.id), tile.q, tile.r);
-      out.push({ districtId: district.id, from: tile, to, width: 0.18, bend: ((h % 401) - 200) / 1000 });
-      joined.push(tile);
-    }
-  }
-  return out;
+  return deriveVillagePaths(districts).filter((path) => path.kind === "lane");
 }
 
 /** Sparse cursed-only ground variation. Occupied, tombstone and Castle courtyard tiles stay clear. */
@@ -98,7 +85,7 @@ export function deriveGraveyardProps(
     const candidates = district.citizenTiles.flatMap((tile) => DIRS.map((d) => ({ q: tile.q + d.q, r: tile.r + d.r })))
       .filter((tile, index, all) => all.findIndex((other) => key(other) === key(tile)) === index)
       .filter((tile) => !blocked.has(key(tile)) && hexDistance(tile, CASTLE_TILE) > CASTLE_RADIUS + 1)
-      .filter((tile) => paths.every((path) => pointSegmentDistance(tile, path.from, path.to) > 0.9))
+      .filter((tile) => paths.every((path) => pointSegmentDistance(tile, path.from, path.to) > 0.9 && pathDistance(tile, path) > 0.9))
       .sort((a, b) => hash3(seed, a.q, a.r) - hash3(seed, b.q, b.r) || tileCmp(a, b));
     const limit = Math.min(6, Math.max(2, Math.ceil(Math.sqrt(Math.max(1, district.citizenTiles.length)))));
     for (const tile of candidates.slice(0, limit)) {
@@ -149,7 +136,7 @@ export function buildCursedSceneDescriptors(
   }));
   const houses = view.citizens.map((citizen) => citizen.tile);
   const tombstones = view.tombstones.map((tombstone) => tombstone.tile);
-  const paths = deriveCursedPaths(districts);
+  const paths = deriveVillagePaths(districts);
   const layout = {
     anchors: new Map(districts.map((district) => [district.id, district.seedAnchor])),
     tiles: new Map(view.citizens.map((citizen) => [citizen.path, citizen.tile])),

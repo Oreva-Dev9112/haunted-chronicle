@@ -2,8 +2,9 @@ import type { ChronicleEntry, Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { focusTileFor } from "../state/cameraFocus";
 
-/** Local/system handwriting faces only; no web fonts are fetched. */
-export const HANDWRITTEN_FONT = '"Bradley Hand", "Segoe Print", "Chalkboard SE", "Comic Sans MS", "Apple Chancery", cursive';
+import { HANDWRITTEN_FONT } from "./theme";
+/** Caveat is bundled locally (see theme.ts); no web fonts are fetched from a remote service. */
+export { HANDWRITTEN_FONT };
 export const MONO_FONT = 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace';
 
 /** Evidence_Line text: path, then line number, then detail when known. */

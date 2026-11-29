@@ -1,16 +1,7 @@
 import type { Phase } from "@core/types";
 import type { ViewMode } from "@core/view";
 import { QUALITY_TIERS, isQualityTier, type QualityTier } from "../state/quality";
-
-const btn = (active: boolean): React.CSSProperties => ({
-  padding: "6px 12px",
-  borderRadius: 8,
-  border: "1px solid #2a1a12",
-  background: active ? "#2a1a12" : "rgba(255,255,255,0.9)",
-  color: active ? "#fff" : "#2a1a12",
-  cursor: "pointer",
-});
-
+import { HANDWRITTEN_FONT, UI_BUTTON_CLASS, parchmentCard } from "./theme";
 export interface TogglesProps {
   mode: ViewMode;
   phase: Phase;
@@ -20,25 +11,25 @@ export interface TogglesProps {
   quality?: QualityTier;
   onQuality?: (q: QualityTier) => void;
 }
-
 /** Cozy/Cursed switch (View_Mode, never touches Phase) and the first-prompt button. */
 export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQuality }: TogglesProps) {
   return (
     <nav
       aria-label="View controls"
-      style={{ position: "fixed", top: 12, right: 12, display: "flex", gap: 6, font: "13px system-ui, sans-serif" }}
+      style={{ position: "fixed", top: 12, right: 12, display: "flex", alignItems: "center", gap: 6, font: `700 19px ${HANDWRITTEN_FONT}` }}
     >
-      <button type="button" aria-pressed={mode === "cozy"} style={btn(mode === "cozy")} onClick={() => onMode("cozy")}>
+      <button type="button" className={UI_BUTTON_CLASS} aria-pressed={mode === "cozy"} onClick={() => onMode("cozy")}>
         Cozy
       </button>
-      <button type="button" aria-pressed={mode === "cursed"} style={btn(mode === "cursed")} onClick={() => onMode("cursed")}>
+      <button type="button" className={UI_BUTTON_CLASS} aria-pressed={mode === "cursed"} onClick={() => onMode("cursed")}>
         Cursed
       </button>
       {onQuality && (
-        <label style={{ ...btn(false), display: "flex", alignItems: "center", gap: 6, cursor: "default" }}>
+        <label style={{ ...parchmentCard, display: "flex", alignItems: "center", gap: 6, padding: "2px 4px 2px 10px" }}>
           Quality
           <select
             aria-label="Render quality"
+            className={UI_BUTTON_CLASS}
             value={quality ?? "high"}
             onChange={(e) => {
               if (isQualityTier(e.target.value)) onQuality(e.target.value);
@@ -53,7 +44,7 @@ export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQua
         </label>
       )}
       {phase === "cozy" && (
-        <button type="button" style={btn(false)} onClick={onSendFirstPrompt}>
+        <button type="button" className={UI_BUTTON_CLASS} onClick={onSendFirstPrompt}>
           Send first prompt
         </button>
       )}

@@ -1,5 +1,5 @@
 import type { VillageViewModel } from "@core/view";
-
+import { HANDWRITTEN_FONT, parchmentCard } from "./theme";
 /** Stats from the active view model only: cozy shows name, files, districts; cursed adds Freed. */
 export function StatsCard({ view }: { view: VillageViewModel }) {
   const s = view.stats;
@@ -7,17 +7,15 @@ export function StatsCard({ view }: { view: VillageViewModel }) {
     <aside
       aria-label="Village stats"
       style={{
+        ...parchmentCard,
         position: "fixed",
         top: 12,
         left: 12,
-        background: "rgba(255,255,255,0.85)",
-        color: "#2a1a12",
-        padding: "8px 12px",
-        borderRadius: 8,
-        font: "13px system-ui, sans-serif",
+        padding: "8px 14px",
+        font: `18px/1.25 ${HANDWRITTEN_FONT}`,
       }}
     >
-      <div style={{ fontWeight: 700 }}>{s.projectName ?? "Project"}</div>
+      <div style={{ fontWeight: 700, fontSize: 22, borderBottom: "1px solid rgba(107,74,43,0.5)", marginBottom: 2 }}>{s.projectName ?? "Project"}</div>
       <div>Files: {s.fileCount}</div>
       <div>Districts: {s.districtCount}</div>
       {s.freedCount !== undefined && <div>Freed: {s.freedCount}</div>}

@@ -1,6 +1,8 @@
 // Pure placement helpers for the sky, bats, decor and grain. No three or React imports, so they run in node tests.
 import type { Tile } from "@core/types";
-import type { Ambience } from "@core/view";
+import type { Ambience, CloudStyle } from "@core/view";
+import { hexDistance } from "@core/layout";
+import { borderOutside, edgeSegment, pathPolyline, type VillagePath } from "@core/scenery";
 
 /** Axial tile width in world units (see tiles.ts: a tile is 2 wide). */
 const TILE_WIDTH = 2;
@@ -12,33 +14,52 @@ export function landWorldRadius(islandRadius: number): number {
 
 // ---- Clouds -------------------------------------------------------------------------------
 
+/** 6 to 10 clouds drift over the island (8 here). */
+export const CLOUD_COUNT = 8;
+/** Measured kit cloud extents (models 31 and 32): half height, half depth and half width at scale 1. */
+export const CLOUD_HALF_HEIGHT = 1.06;
+export const CLOUD_HALF_DEPTH = 1.15;
+export const CLOUD_HALF_WIDTH = 1.81;
+/** Clouds may use this share of the land radius in z (lanes) and drift across the land in x. */
+export const CLOUD_LANE_SPAN = 0.72;
+/** Island scale used for cloud size is clamped so a huge island never gets clouds down at roof height. */
+export const CLOUD_SCALE_MIN = 0.8;
+export const CLOUD_SCALE_MAX = 1.8;
+
+export interface CloudLook {
+  color: string;
+  opacity: number;
+  /** Gap between the castle top and the lowest cloud bottom. */
+  clearance: number;
+  /** Extra height jitter above the lowest position. */
+  heightRange: number;
+  /** Cloud model scale at island scale 1. */
+  size: number;
+  /** Drift speed in world units per second at island scale 1. */
+  speed: number;
+}
+
+/** Cozy: white, a bit above the castle, slow. Cursed: darker, lower, bigger, more opaque, faster. */
+export const CLOUD_LOOK: Record<CloudStyle, CloudLook> = {
+  white: { color: "#ffffff", opacity: 0.86, clearance: 1.3, heightRange: 0.9, size: 0.72, speed: 0.32 },
+  dark: { color: "#2b2833", opacity: 0.94, clearance: 0.45, heightRange: 0.5, size: 1.0, speed: 0.85 },
+};
+
 export interface CloudSlot {
-  /** Extra ring distance beyond the minimum, 0 to 1. */
-  ring: number;
+  /** Lane position, 0 to 1, mapped onto the z ranges that never hide the castle. */
+  lane: number;
   /** Height jitter, 0 to 1. */
   lift: number;
-  /** Angular speed in radians per second (always positive, slow). */
+  /** Speed jitter factor, 0.8 to 1.2. */
   speed: number;
-  /** Size jitter, 0 to 1. */
+  /** Start position along the drift, 0 to 1. */
+  phase: number;
+  /** Size jitter, 0.85 to 1.15. */
   size: number;
   model: number;
 }
 
-/**
- * Clouds drift on a ring at 0.82 to 1.02 of the land radius. The default camera frames the island
- * edge to edge, so a ring outside the land would project off screen; this ring shows at the sides and top.
- */
-export const CLOUD_RING_INNER = 0.82;
-export const CLOUD_RING_BAND = 0.2;
-/** Cloud height range. The castle is about 4 high, so clouds stay well above it. */
-export const CLOUD_MIN_HEIGHT = 6;
-export const CLOUD_HEIGHT_RANGE = 2.5;
-/** Cloud scale: about half of the previous 1.1 to 1.9. */
-export const CLOUD_MIN_SCALE = 0.55;
-export const CLOUD_SCALE_RANGE = 0.4;
-export const CLOUD_OPACITY = { day: 0.7, night: 0.75 } as const;
-
-export function cloudSlots(count: number): CloudSlot[] {
+export function cloudSlots(count: number = CLOUD_COUNT): CloudSlot[] {
   let seed = 41;
   const rand = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -46,10 +67,11 @@ export function cloudSlots(count: number): CloudSlot[] {
   };
   return Array.from({ length: count }, (_, i) => ({
     model: i % 3 ? 1 : 0,
-    ring: rand(),
+    lane: (i + 0.2 + rand() * 0.6) / Math.max(count, 1),
     lift: rand(),
-    speed: 0.012 + rand() * 0.014,
-    size: rand(),
+    speed: 0.8 + rand() * 0.4,
+    phase: rand(),
+    size: 0.85 + rand() * 0.3,
   }));
 }
 
@@ -57,24 +79,65 @@ export interface CloudPlacement {
   x: number;
   y: number;
   z: number;
-  /** Distance from the island centre in the x/z plane. */
-  radius: number;
-  angle: number;
+  /** Final model scale, shrinking to zero at the ends of the drift so the wrap never pops. */
+  scale: number;
+}
+
+export interface CloudFrame {
+  /** Default camera height and depth (the camera sits at x = 0 looking at the island centre). */
+  cameraY: number;
+  cameraZ: number;
+  castleHeight: number;
+  orbHeight: number;
+}
+
+export const cloudIslandScale = (scale: number): number => Math.min(CLOUD_SCALE_MAX, Math.max(scale, CLOUD_SCALE_MIN));
+
+/**
+ * The z range a cloud centre must avoid so it never lies on a sight line from the default camera to
+ * the castle or the orb. A cloud covering heights up to `top` crosses those sight lines only for
+ * z from 0 (straight above the castle axis) to cameraZ * top / cameraY, widened by the castle's half
+ * depth and the cloud's half depth.
+ */
+export function cloudKeepOut(top: number, halfDepth: number, frame: CloudFrame): [number, number] {
+  const ratio = frame.cameraZ / Math.max(frame.cameraY, 1e-6);
+  const castleHalf = 1.15;
+  return [-castleHalf - halfDepth, ratio * top + castleHalf + halfDepth];
 }
 
 /**
- * Cloud position on a ring around the island edge. Clouds spread evenly in angle, then drift slowly
- * around the island at `t` seconds. `scale` is the island scale factor (1 at radius 9).
+ * Cloud position over the island at `t` seconds. Clouds drift along +x in lanes of fixed z that keep
+ * the castle and orb in view, wrap at the island edge (shrinking there), and float a bit above the
+ * castle top. With reduced motion callers pass t = 0.
  */
-export function cloudPlacement(slot: CloudSlot, index: number, count: number, t: number, islandRadius: number, scale: number): CloudPlacement {
-  const radius = landWorldRadius(islandRadius) * (CLOUD_RING_INNER + slot.ring * CLOUD_RING_BAND);
-  const angle = (index / Math.max(count, 1)) * Math.PI * 2 + slot.speed * t;
-  const y = (CLOUD_MIN_HEIGHT + slot.lift * CLOUD_HEIGHT_RANGE) * Math.max(scale, 0.8);
-  return { x: Math.cos(angle) * radius, y, z: Math.sin(angle) * radius, radius, angle };
-}
-
-export function cloudScale(slot: CloudSlot, scale: number): number {
-  return (CLOUD_MIN_SCALE + slot.size * CLOUD_SCALE_RANGE) * Math.max(scale, 0.8);
+export function cloudPlacement(
+  slot: CloudSlot,
+  look: CloudLook,
+  t: number,
+  islandRadius: number,
+  scale: number,
+  frame: CloudFrame,
+): CloudPlacement {
+  const k = cloudIslandScale(scale);
+  const size = look.size * slot.size * k;
+  const castle = Number.isFinite(frame.castleHeight) && frame.castleHeight > 0 ? frame.castleHeight : CASTLE_HEIGHT_FALLBACK;
+  const y = castle + look.clearance + CLOUD_HALF_HEIGHT * size + slot.lift * look.heightRange;
+  const land = landWorldRadius(islandRadius);
+  const span = land * CLOUD_LANE_SPAN;
+  const [lo, hi] = cloudKeepOut(y + CLOUD_HALF_HEIGHT * size, CLOUD_HALF_DEPTH * size, frame);
+  // Allowed lanes: [-span, lo] behind the castle and [hi, span] in front of it, joined by length.
+  const back = Math.max(0, lo + span);
+  const front = Math.max(0, span - hi);
+  const along = Math.min(Math.max(slot.lane, 0), 1) * (back + front);
+  const z = back + front <= 0 ? -span : along <= back ? -span + along : hi + (along - back);
+  const width = Math.sqrt(Math.max(land * land - z * z, (land * 0.4) ** 2));
+  const travel = width * 2;
+  const speed = look.speed * slot.speed * Math.max(scale, CLOUD_SCALE_MIN);
+  const u = (((slot.phase * travel + speed * Math.max(t, 0)) % travel) + travel) % travel;
+  const x = u - width;
+  const edge = Math.min(u, travel - u) / (travel * 0.15);
+  const e = Math.min(1, Math.max(0, edge));
+  return { x, y, z, scale: size * e * e * (3 - 2 * e) };
 }
 
 // ---- Bats ---------------------------------------------------------------------------------
@@ -155,11 +218,167 @@ export function orbHeightFor(castleHeight: number): number {
 
 // ---- Film grain ---------------------------------------------------------------------------
 
-export const GRAIN_DAY = 0.06;
+/** Cozy grain, lowered from 0.06 so the bright day sky stays clean. */
+export const GRAIN_DAY = 0.035;
 /** About a third of the day strength. */
-export const GRAIN_NIGHT = 0.02;
+export const GRAIN_NIGHT = GRAIN_DAY / 3;
 export function grainAmountFor(ambience: Ambience): number {
   return ambience === "night" ? GRAIN_NIGHT : GRAIN_DAY;
+}
+/** Grain fades out over this linear-luminance range (mirrored in the GrainEffect shader), down to GRAIN_BRIGHT_FLOOR. */
+export const GRAIN_LUMA_LOW = 0.35;
+export const GRAIN_LUMA_HIGH = 0.55;
+export const GRAIN_BRIGHT_FLOOR = 0.2;
+
+const smooth = (a: number, b: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** Share of the grain kept at a linear luminance: full on the land, a fifth on the bright sky. */
+export function grainMask(luma: number): number {
+  return 1 - (1 - GRAIN_BRIGHT_FLOOR) * smooth(GRAIN_LUMA_LOW, GRAIN_LUMA_HIGH, luma);
+}
+const toLinear = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+/** Linear (Rec. 709) luminance of an sRGB "#rrggbb" colour, as the composer sees it. */
+export function linearLuma(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => toLinear(v / 255));
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+// ---- Ground heights -----------------------------------------------------------------------
+
+/** Flat ground top, then the dirt paths, then the Castle square (below the castle's lowest step at 0.053). */
+export const GROUND_Y = 0.012;
+export const PATH_Y = 0.024;
+export const SQUARE_Y = 0.036;
+
+// ---- Cozy grass ---------------------------------------------------------------------------
+
+/**
+ * Fresh green cozy grass. The kit grass texel is #c0c537 (hue about 62, mustard under the warm sun and
+ * ACES), so cozy ground uses its own untextured material with this colour per tile instead.
+ */
+export const COZY_GRASS = { hue: 104, saturation: 0.48, lightness: 0.41 } as const;
+export const GRASS_HUE_JITTER = 4;
+export const GRASS_LIGHTNESS_JITTER = 0.022;
+/** Each district shifts the hue by at most this much, so districts read without hard tints. */
+export const GRASS_DISTRICT_HUE = 2;
+
+const tileHash = (q: number, r: number): number => {
+  let h = (Math.imul(q, 0x27d4eb2d) ^ Math.imul(r, 0x165667b1) ^ 0x9e3779b9) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+};
+
+export function hslToHex(h: number, s: number, l: number): string {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const hp = (((h % 360) + 360) % 360) / 60;
+  const x = c * (1 - Math.abs((hp % 2) - 1));
+  const [r, g, b] = hp < 1 ? [c, x, 0] : hp < 2 ? [x, c, 0] : hp < 3 ? [0, c, x] : hp < 4 ? [0, x, c] : hp < 5 ? [x, 0, c] : [c, 0, x];
+  const m = l - c / 2;
+  return "#" + [r, g, b].map((v) => Math.round(Math.min(1, Math.max(0, v + m)) * 255).toString(16).padStart(2, "0")).join("");
+}
+
+/** HSL of a cozy grass tile: a small seeded variation around COZY_GRASS. `districtIndex` < 0 means open land. */
+export function cozyGrassHsl(tile: Tile, districtIndex = -1): { h: number; s: number; l: number } {
+  const n = tileHash(tile.q, tile.r);
+  const a = (n & 0xffff) / 0xffff - 0.5;
+  const b = (n >>> 16) / 0xffff - 0.5;
+  const district = districtIndex < 0 ? 0 : (((districtIndex * 7) % 5) / 2 - 1) * GRASS_DISTRICT_HUE;
+  return {
+    h: COZY_GRASS.hue + district + a * 2 * GRASS_HUE_JITTER,
+    s: COZY_GRASS.saturation,
+    l: COZY_GRASS.lightness + b * 2 * GRASS_LIGHTNESS_JITTER,
+  };
+}
+
+export function cozyGrassColor(tile: Tile, districtIndex = -1): string {
+  const { h, s, l } = cozyGrassHsl(tile, districtIndex);
+  return hslToHex(h, s, l);
+}
+
+// ---- Water --------------------------------------------------------------------------------
+
+/** Gentle shimmer: diffuse brightness varies by at most this share (mirrored in the water shader). */
+export const WATER_SHIMMER_AMPLITUDE = 0.07;
+/** Shimmer factor minus one at world x/z and time t (seconds). Bounded by the amplitude. */
+export function waterShimmer(x: number, z: number, t: number): number {
+  const s = Math.sin(x * 0.9 + t * 0.6) * Math.sin(z * 0.7 - t * 0.45) + 0.5 * Math.sin((x + z) * 1.6 + t * 0.9);
+  return (WATER_SHIMMER_AMPLITUDE * s) / 1.5;
+}
+/** Kit water top (model 1, measured). */
+export const WATER_TOP_Y = -0.2;
+/** Light shoreline band: colour, width out from the land edge and peak opacity. */
+export const SHORE_COLOR = "#d6f1ee";
+export const SHORE_WIDTH = 0.7;
+export const SHORE_OPACITY = 0.55;
+
+// ---- Ribbons (paths and shoreline) --------------------------------------------------------
+
+type P2 = readonly [number, number];
+export interface RibbonArrays {
+  positions: Float32Array;
+  uvs: Float32Array;
+  indices: Uint32Array;
+}
+
+/** Joins strips of left/right point pairs into one triangle list. u is 0 on the left and 1 on the right. */
+export function ribbonArrays(strips: readonly { left: readonly P2[]; right: readonly P2[]; y: number; closed?: boolean }[]): RibbonArrays {
+  let vertexCount = 0;
+  let indexCount = 0;
+  for (const s of strips) {
+    vertexCount += s.left.length * 2;
+    indexCount += (s.left.length - 1 + (s.closed ? 1 : 0)) * 6;
+  }
+  const positions = new Float32Array(vertexCount * 3);
+  const uvs = new Float32Array(vertexCount * 2);
+  const indices = new Uint32Array(Math.max(indexCount, 0));
+  let v = 0;
+  let i = 0;
+  for (const s of strips) {
+    const base = v;
+    const n = s.left.length;
+    let along = 0;
+    for (let k = 0; k < n; k++) {
+      if (k > 0) along += Math.hypot(s.left[k]![0] - s.left[k - 1]![0], s.left[k]![1] - s.left[k - 1]![1]);
+      for (const [side, p] of [[0, s.left[k]!], [1, s.right[k]!]] as const) {
+        positions[v * 3] = p[0];
+        positions[v * 3 + 1] = s.y;
+        positions[v * 3 + 2] = p[1];
+        uvs[v * 2] = side;
+        uvs[v * 2 + 1] = along;
+        v++;
+      }
+    }
+    const quads = n - 1 + (s.closed ? 1 : 0);
+    for (let k = 0; k < quads; k++) {
+      const a = base + k * 2;
+      const b = base + ((k + 1) % n) * 2;
+      indices.set([a, b, a + 1, a + 1, b, b + 1], i);
+      i += 6;
+    }
+  }
+  return { positions, uvs, indices };
+}
+
+/** Left and right edges of a centred strip along a polyline, half width `half` (optionally varying). */
+export function stripAround(line: readonly P2[], half: (index: number) => number): { left: P2[]; right: P2[] } {
+  const left: P2[] = [];
+  const right: P2[] = [];
+  for (let k = 0; k < line.length; k++) {
+    const a = line[Math.max(k - 1, 0)]!;
+    const b = line[Math.min(k + 1, line.length - 1)]!;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const nx = -(b[1] - a[1]) / len;
+    const nz = (b[0] - a[0]) / len;
+    const h = half(k);
+    const p = line[k]!;
+    left.push([p[0] + nx * h, p[1] + nz * h]);
+    right.push([p[0] - nx * h, p[1] - nz * h]);
+  }
+  return { left, right };
 }
 
 // ---- Faces --------------------------------------------------------------------------------
@@ -247,4 +466,69 @@ export function glowLightFor(kind: "sick" | "freed", radius: number): GlowLight 
     distance: Math.max(radius, 2.4) + (kind === "sick" ? 3 : 1.5),
     decay: GLOW_DECAY,
   };
+}
+
+// ---- Paths and shoreline geometry ---------------------------------------------------------
+
+/** Path half widths wobble by at most this share along the path, so edges look worn rather than ruled. */
+export const PATH_WIDTH_WOBBLE = 0.18;
+
+/** One merged triangle list for every lane and road, at PATH_Y. u runs across the path (0 to 1). */
+export function pathRibbonArrays(paths: readonly VillagePath[]): RibbonArrays {
+  return ribbonArrays(
+    paths.map((path) => {
+      const line = pathPolyline(path);
+      const phase = (path.from.q * 1.7 + path.from.r * 2.3) % (Math.PI * 2);
+      return { ...stripAround(line, (k) => (path.width / 2) * (1 + PATH_WIDTH_WOBBLE * Math.sin(k * 1.9 + phase))), y: PATH_Y };
+    }),
+  );
+}
+
+/**
+ * The land outline (outer edges of the ring at `islandRadius` that face the water), as one closed loop
+ * of world x/z corners in walking order.
+ */
+export function shorelineLoop(islandRadius: number): [number, number][] {
+  const R = Math.max(1, Math.floor(islandRadius));
+  const centre = { q: 0, r: 0 };
+  const segments: [[number, number], [number, number]][] = [];
+  for (let q = -R; q <= R; q++)
+    for (let r = -R; r <= R; r++) {
+      const tile = { q, r };
+      if (hexDistance(tile, centre) !== R) continue;
+      for (let edge = 0; edge < 6; edge++) {
+        if (hexDistance(borderOutside({ tile, edge }), centre) > R) segments.push(edgeSegment(tile, edge));
+      }
+    }
+  const ck = (p: readonly [number, number]) => `${Math.round(p[0] * 1000)},${Math.round(p[1] * 1000)}`;
+  const byCorner = new Map<string, number[]>();
+  segments.forEach(([a, b], i) => {
+    for (const c of [ck(a), ck(b)]) byCorner.set(c, [...(byCorner.get(c) ?? []), i]);
+  });
+  if (segments.length === 0) return [];
+  const used = new Set<number>([0]);
+  const loop: [number, number][] = [segments[0]![0], segments[0]![1]];
+  let corner = ck(segments[0]![1]);
+  for (;;) {
+    const next = byCorner.get(corner)?.find((j) => !used.has(j));
+    if (next === undefined) break;
+    used.add(next);
+    const [a, b] = segments[next]!;
+    const far = ck(a) === corner ? b : a;
+    corner = ck(far);
+    if (corner === ck(loop[0]!)) break;
+    loop.push(far);
+  }
+  return loop;
+}
+
+/** A soft band just outside the land outline: u is 0 at the land edge and 1 at SHORE_WIDTH out. */
+export function shorelineArrays(islandRadius: number, y = WATER_TOP_Y + 0.012): RibbonArrays {
+  const loop = shorelineLoop(islandRadius);
+  if (loop.length < 3) return ribbonArrays([]);
+  const outer = loop.map(([x, z]): [number, number] => {
+    const d = Math.hypot(x, z) || 1;
+    return [x + (x / d) * SHORE_WIDTH, z + (z / d) * SHORE_WIDTH];
+  });
+  return ribbonArrays([{ left: loop, right: outer, y, closed: true }]);
 }
