@@ -8,6 +8,16 @@ export interface KitPart {
 }
 
 export type Kit = { parts(index: number): KitPart[] } | "failed" | null;
+export type SceneKitStatus = "loading" | "ready" | "error";
+
+/** Models required before the scene is allowed to paint. Scene 2 is intentionally absent from the kit. */
+export const REQUIRED_SCENE_MODELS = [0, 1, ...Array.from({ length: 41 }, (_, index) => index + 6)] as const;
+
+export function sceneKitStatus(kit: Kit): SceneKitStatus {
+  if (kit === null) return "loading";
+  if (kit === "failed") return "error";
+  return REQUIRED_SCENE_MODELS.every((index) => kit.parts(index).length > 0) ? "ready" : "error";
+}
 
 export const KIT_URL = "/models/kit.glb";
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { tileHeight } from "@core/scenery";
 import type { CitizenView, Expression } from "@core/view";
 import { tileToWorld } from "./tiles";
 import { useReducedMotion } from "../state/reducedMotion";
@@ -203,7 +204,7 @@ export function Citizen({ citizen, active, onHover, onSelect }: CitizenProps) {
 
   const size = active ? faceSize * FACE_ACTIVE_SCALE : faceSize;
   return (
-    <group position={[x + ox, 0, z + oz]}>
+    <group position={[x + ox, tileHeight(citizen.tile), z + oz]}>
       <mesh ref={blob} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <planeGeometry args={[faceSize * 0.9, faceSize * 0.9]} />
         <meshBasicMaterial map={shadow} transparent depthWrite={false} />

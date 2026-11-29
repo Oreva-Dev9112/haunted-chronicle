@@ -3,9 +3,9 @@ import type { VillageViewModel } from "@core/view";
 import { dawnTint } from "../state/dawn";
 
 /** Night colours from the prototype's material variants (Big3.tsx): dark, lit (freed) and sick. */
-export const NIGHT_DARK = "#6a6c80";
-export const NIGHT_LIT = "#d8c8a4";
-export const NIGHT_SICK = "#c06a5e";
+export const NIGHT_DARK = "#475650";
+export const NIGHT_LIT = "#69715b";
+export const NIGHT_SICK = "#4b4140";
 
 const key = (t: { q: number; r: number }): string => `${t.q},${t.r}`;
 

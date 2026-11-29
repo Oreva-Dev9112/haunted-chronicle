@@ -8,7 +8,7 @@ import { FACE_LAYER } from "./Citizen";
 import { qualityFlags, type QualityTier } from "../state/quality";
 import { useReducedMotion } from "../state/reducedMotion";
 import type { Ambience } from "@core/view";
-import { TILT_BLUR_WIDE, grainAmountFor, tiltShiftBlurFor } from "./sceneMath";
+import { TILT_BLUR_WIDE, TILT_FEATHER, TILT_FOCUS_AREA, grainAmountFor, tiltShiftBlurFor } from "./sceneMath";
 
 /** Bloom never goes above this intensity or below this threshold, so nothing can flash. */
 export const MAX_BLOOM_INTENSITY = 0.6;
@@ -263,19 +263,35 @@ export interface PostFxProps {
   controls?: React.RefObject<OrbitControlsImpl | null>;
 }
 
+export function vignetteFor(ambience: Ambience): { offset: number; darkness: number } {
+  return ambience === "night" ? { offset: 0.18, darkness: 0.82 } : { offset: 0.25, darkness: 0.6 };
+}
+
 /**
  * Postprocessing for the Village. Effects follow `qualityFlags(tier)`.
  * `low` uses the hull outline and no composer; `off` renders plain.
  */
 export function PostFx({ tier, ambience = "day", bloomIntensity = 0.5, fitDistance, controls }: PostFxProps) {
   const flags = qualityFlags(tier);
+  const vignette = vignetteFor(ambience);
   const reduced = useReducedMotion();
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   const grain = useMemo(() => new GrainEffect(), []);
   const ink = useMemo(() => new InkOutlineEffect(), []);
   const facePass = useMemo(() => new FacePass(scene, camera), [scene, camera]);
-  const tilt = useMemo(() => new TiltShiftEffect({ blur: TILT_BLUR_WIDE }), []);
+  const tilt = useMemo(
+    // TiltShift2 options: a horizontal focus line through the screen centre; blur ramps up
+    // over `taper` (a fraction of the screen diagonal) away from it.
+    () =>
+      new TiltShiftEffect({
+        blur: TILT_BLUR_WIDE,
+        taper: TILT_FOCUS_AREA + TILT_FEATHER,
+        start: [0, 0.5],
+        end: [1, 0.5],
+      }),
+    [],
+  );
   useEffect(() => () => facePass.dispose(), [facePass]);
   // Blur follows the camera distance each frame by changing a uniform; the composer is never rebuilt.
   const target = useMemo(() => new THREE.Vector3(), []);
@@ -324,7 +340,7 @@ export function PostFx({ tier, ambience = "day", bloomIntensity = 0.5, fitDistan
         <></>
       )}
       {flags.tiltShift ? <primitive object={tilt} /> : <></>}
-      {flags.vignette ? <Vignette eskil={false} offset={0.25} darkness={0.6} /> : <></>}
+      {flags.vignette ? <Vignette eskil={false} offset={vignette.offset} darkness={vignette.darkness} /> : <></>}
       {flags.grain ? <primitive object={grain} /> : <></>}
     </EffectComposer>
     </>

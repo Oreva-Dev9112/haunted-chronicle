@@ -3,12 +3,14 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { KIT } from "@core/kit";
 import { CASTLE_TILE } from "@core/layout";
+import { tileHeight } from "@core/scenery";
 import type { Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { useKit, type Kit, type KitPart } from "./kit";
 import { tileToWorld } from "./tiles";
 import { castleEyeOpenness } from "../state/dawn";
 import { getDawn, useDawnSelector } from "../state/dawnStore";
+import { useReducedMotion } from "../state/reducedMotion";
 
 /** Gravestone offset from its house tile centre (beside the door, in the yard) and scale. */
 export const GRAVESTONE_OFFSET: readonly [number, number] = [-0.55, 0.5];
@@ -50,7 +52,7 @@ function Markers({ kit, model, tiles, offset, scale }: { kit: Kit; model: number
       {tiles.map((t, n) => {
         const [x, z] = tileToWorld(t);
         return (
-          <group key={`${t.q},${t.r},${n}`} position={[x + offset[0], 0, z + offset[1]]} scale={scale}>
+          <group key={`${t.q},${t.r},${n}`} position={[x + offset[0], tileHeight(t), z + offset[1]]} scale={scale}>
             {parts.map((p, i) => (
               <mesh key={i} geometry={p.geometry} material={p.material} castShadow receiveShadow />
             ))}
@@ -61,16 +63,21 @@ function Markers({ kit, model, tiles, offset, scale }: { kit: Kit; model: number
   );
 }
 
-const EYE_COLOR = new THREE.Color(1, 1, 1).multiplyScalar(CASTLE_EYE.glow);
+const EYE_BASE = new THREE.Color("#ff2b1c");
+const EYE_MATERIAL = new THREE.MeshBasicMaterial({ color: EYE_BASE.clone().multiplyScalar(3.5), toneMapped: false });
 
-/** Two thin glowing white slits in the dark Castle's upper windows. Static: no blinking or flashing. */
-function CastleEyes() {
+/** Two thin ember-red slits in the dark Castle. They breathe slowly, and stay static under reduced motion. */
+function CastleEyes({ reducedMotion }: { reducedMotion: boolean }) {
   const [x, z] = tileToWorld(CASTLE_TILE);
   const group = useRef<THREE.Group>(null);
-  // The slits close (scale y to nothing) as the dawn rises and reopen when it falls back.
-  useFrame(() => {
+  useFrame(({ clock }) => {
     const g = group.current;
-    if (g) g.scale.y = castleEyeOpenness(getDawn());
+    if (g) {
+      g.scale.y = castleEyeOpenness(getDawn());
+      const pulse = reducedMotion ? 1 : 0.82 + Math.sin(clock.elapsedTime * 0.85) * 0.18;
+      g.scale.x = pulse;
+      EYE_MATERIAL.color.copy(EYE_BASE).multiplyScalar(3.1 + pulse * 0.7);
+    }
   });
   return (
     <group ref={group} name="castle-eyes" position={[x, CASTLE_EYE.y, z + CASTLE_EYE.z]}>
@@ -78,7 +85,7 @@ function CastleEyes() {
         // Slanted inward and down toward the middle, like a frown.
         <mesh key={s} position={[s * CASTLE_EYE.dx, 0, 0]} rotation={[0, 0, s * CASTLE_EYE.tilt]}>
           <boxGeometry args={[CASTLE_EYE.width, CASTLE_EYE.height, CASTLE_EYE.depth]} />
-          <meshBasicMaterial color={EYE_COLOR} toneMapped={false} />
+          <primitive object={EYE_MATERIAL} attach="material" />
         </mesh>
       ))}
     </group>
@@ -88,6 +95,7 @@ function CastleEyes() {
 /** Gravestones (secret findings), Tombstones (deleted files) and the dark Castle's eyes. Reads only the VillageViewModel. */
 export function CursedMarkers({ view }: { view: VillageViewModel }) {
   const kit = useKit();
+  const reducedMotion = useReducedMotion();
   const graves = useMemo(() => gravestoneTiles(view), [view.citizens]);
   const tombs = useMemo(() => tombstoneTiles(view), [view.tombstones]);
   const eyesVisible = useDawnSelector((d) => castleEyeOpenness(d) > 0);
@@ -95,7 +103,7 @@ export function CursedMarkers({ view }: { view: VillageViewModel }) {
     <group name="cursed-markers">
       <Markers kit={kit} model={KIT.GRAVESTONE} tiles={graves} offset={GRAVESTONE_OFFSET} scale={GRAVESTONE_SCALE} />
       <Markers kit={kit} model={KIT.GRAVE} tiles={tombs} offset={[0, 0]} scale={TOMBSTONE_SCALE} />
-      {view.castle.whiteEyes && eyesVisible && <CastleEyes />}
+      {view.castle.whiteEyes && eyesVisible && <CastleEyes reducedMotion={reducedMotion} />}
     </group>
   );
 }

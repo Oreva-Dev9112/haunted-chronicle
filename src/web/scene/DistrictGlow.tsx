@@ -64,7 +64,7 @@ const discTexture = (() => {
  * plus a soft ground glow disc under every one. Static: nothing flickers or flashes.
  */
 export function DistrictGlow({ view }: { view: VillageViewModel }) {
-  const glows = useMemo(() => buildGlows(view), [view.districts, view.citizens]);
+  const glows = useMemo(() => buildGlows(view).filter((glow) => glow.kind === "freed"), [view.districts, view.citizens]);
   const map = useMemo(discTexture, []);
   return (
     <group name="district-glow">
@@ -88,7 +88,7 @@ export function DistrictGlow({ view }: { view: VillageViewModel }) {
               map={map}
               color={g.kind === "sick" ? RED : WARM}
               transparent
-              opacity={g.kind === "sick" ? 0.4 : 0.2}
+              opacity={g.kind === "sick" ? 0.35 : 0.1}
               blending={THREE.AdditiveBlending}
               depthWrite={false}
               toneMapped={false}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CASTLE_TILE, hexDistance, islandRadiusForFiles, layoutVillage } from "@core/layout";
-import { WATER_RING_WIDTH, deriveScenery } from "@core/scenery";
+import { WATER_RING_WIDTH, deriveScenery, resolveTreeModels, tileHeight, type SceneryItem } from "@core/scenery";
 
 // Prototype numbers from reference/look/Big3.tsx: 136 files, 9 folders, island radius 9,
 // districts about 5 tiles from the castle, a 3 tile water ring.
@@ -39,5 +39,45 @@ describe("island sizing from the file count", () => {
     expect(Math.max(...ds)).toBe(s.islandRadius + WATER_RING_WIDTH);
     const houses = new Set([...l.tiles.values()].map((t) => `${t.q},${t.r}`));
     for (const i of s.items) expect(houses.has(`${i.tile.q},${i.tile.r}`)).toBe(false);
+  });
+});
+
+describe("ground height and district tree rules", () => {
+  it("keeps deterministic tile lifts within ±0.025 and the castle courtyard level", () => {
+    expect(tileHeight(CASTLE_TILE)).toBe(0);
+    for (let q = -30; q <= 30; q++) {
+      for (let r = -30; r <= 30; r++) {
+        const tile = { q, r };
+        expect(tileHeight(tile)).toBe(tileHeight({ ...tile }));
+        expect(Math.abs(tileHeight(tile))).toBeLessThanOrEqual(0.025);
+      }
+    }
+  });
+
+  it("uses at most two dead trees only in dark or sick districts and leaves freed trees living", () => {
+    const tree = (districtId: string, q: number): SceneryItem => ({
+      kind: "tree",
+      model: 27 + (q % 4),
+      deadModel: 35 + (q % 2),
+      districtId,
+      tile: { q, r: 8 },
+      rotation: q % 6,
+    });
+    const items = [0, 1, 2, 3].flatMap((q) => [tree("dark", q), tree("sick", q + 10), tree("freed", q + 20), tree("clean", q + 30)]);
+    const states = [
+      { id: "dark", dark: true, sick: false, freed: false },
+      { id: "sick", dark: false, sick: true, freed: false },
+      { id: "freed", dark: false, sick: false, freed: true },
+      { id: "clean", dark: false, sick: false, freed: false },
+    ];
+    const out = resolveTreeModels(items, states, true);
+    const dead = out.filter((item) => item.model === 35 || item.model === 36);
+    expect(dead.filter((item) => item.districtId === "dark")).toHaveLength(2);
+    expect(dead.filter((item) => item.districtId === "sick")).toHaveLength(2);
+    expect(dead.some((item) => item.districtId === "freed" || item.districtId === "clean")).toBe(false);
+    const reversed = resolveTreeModels([...items].reverse(), states, true);
+    expect(new Set(reversed.filter((item) => item.model >= 35).map((item) => `${item.districtId}:${item.tile.q},${item.tile.r}`))).toEqual(
+      new Set(dead.map((item) => `${item.districtId}:${item.tile.q},${item.tile.r}`)),
+    );
   });
 });

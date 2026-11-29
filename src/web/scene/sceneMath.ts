@@ -195,10 +195,13 @@ export function faceTopZ(offsetZ: number, size: number, pitch: number): number {
 
 // ---- Tilt-shift ---------------------------------------------------------------------------
 
-/** Tilt-shift blur at the fitted default distance (and farther). */
-export const TILT_BLUR_WIDE = 0.25;
-/** Blur when zoomed in close (almost none). */
-export const TILT_BLUR_CLOSE = 0.01;
+/** Gentle tilt-shift blur at the fitted default distance (and farther). */
+export const TILT_BLUR_WIDE = 0.055;
+/** Blur when zoomed in close: visually negligible, while keeping the effect stable. */
+export const TILT_BLUR_CLOSE = 0.002;
+/** The sharp horizontal band occupies roughly the central 70% of the frame. */
+export const TILT_FOCUS_AREA = 0.42;
+export const TILT_FEATHER = 0.07;
 /** Distance ratio (camera distance / fitted distance) at and below which the close blur applies. */
 export const TILT_CLOSE_RATIO = 0.35;
 
@@ -237,11 +240,11 @@ export function cappedGlowIntensity(requested: number, lightHeight: number, roof
 /** Point light over a sick (red) or freed (warm) district of the given world radius. */
 export function glowLightFor(kind: "sick" | "freed", radius: number): GlowLight {
   const height = kind === "sick" ? 3.6 : 3.4;
-  const requested = kind === "sick" ? 30 : 16;
+  const requested = kind === "sick" ? 30 : 8;
   return {
     height,
     intensity: cappedGlowIntensity(requested, height),
-    distance: Math.max(radius, 2.4) + 4,
+    distance: Math.max(radius, 2.4) + (kind === "sick" ? 3 : 1.5),
     decay: GLOW_DECAY,
   };
 }

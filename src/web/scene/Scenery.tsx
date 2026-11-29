@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { SCENERY_MODELS, deriveScenery } from "@core/scenery";
+import { SCENERY_MODELS, deriveScenery, resolveTreeModels, tileHeight } from "@core/scenery";
 import type { Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { useKit, type KitPart } from "./kit";
@@ -25,10 +25,10 @@ const WATER_FALLBACK: KitPart = {
   material: new THREE.MeshStandardMaterial({ color: "#3a78a8" }),
 };
 
-/** Dead trees are modelled large; the prototype draws them at about a quarter size. */
-export const DEAD_TREE_SCALE = 0.26;
+/** Normalize the tall Halloween dead-tree models to the living tree height. */
+export const DEAD_TREE_SCALE = 0.3;
 
-function PlacedInstances({ part, items, cast = true, tint, scale = 1 }: { part: KitPart; items: Placed[]; cast?: boolean; tint?: THREE.Color; scale?: number }) {
+function PlacedInstances({ part, items, cast = true, tint, scale = 1, grounded = true }: { part: KitPart; items: Placed[]; cast?: boolean; tint?: THREE.Color; scale?: number; grounded?: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
     const mesh = ref.current;
@@ -39,18 +39,18 @@ function PlacedInstances({ part, items, cast = true, tint, scale = 1 }: { part: 
     items.forEach((it, i) => {
       const [x, z] = tileToWorld(it.tile);
       q.setFromAxisAngle(up, (it.rotation * Math.PI) / 3);
-      m.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(scale, scale, scale));
+      m.compose(new THREE.Vector3(x, grounded ? tileHeight(it.tile) : 0, z), q, new THREE.Vector3(scale, scale, scale));
       mesh.setMatrixAt(i, m);
       if (tint) mesh.setColorAt(i, tint);
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [items, tint, scale]);
+  }, [items, tint, scale, grounded]);
   return <instancedMesh key={`${items.length}${tint ? "c" : "n"}`} ref={ref} castShadow={cast} receiveShadow args={[part.geometry, part.material as THREE.Material, items.length]} />;
 }
 
-function ModelGroup({ index, items, fallback, cast = true, tint, scale }: { index: number; items: Placed[]; fallback: KitPart; cast?: boolean; tint?: THREE.Color; scale?: number }) {
+function ModelGroup({ index, items, fallback, cast = true, tint, scale, grounded = true }: { index: number; items: Placed[]; fallback: KitPart; cast?: boolean; tint?: THREE.Color; scale?: number; grounded?: boolean }) {
   const kit = useKit();
   if (items.length === 0 || kit === null) return null;
   const parts = kit !== "failed" ? kit.parts(index) : [];
@@ -58,7 +58,7 @@ function ModelGroup({ index, items, fallback, cast = true, tint, scale }: { inde
   return (
     <>
       {use.map((p, i) => (
-        <PlacedInstances key={i} part={p} items={items} cast={cast} tint={tint} scale={scale} />
+        <PlacedInstances key={i} part={p} items={items} cast={cast} tint={tint} scale={scale} grounded={grounded} />
       ))}
     </>
   );
@@ -98,7 +98,7 @@ export function WaterHorizon({ tint }: { tint?: THREE.Color }) {
     }
     geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
     const material = best.material.clone() as THREE.MeshStandardMaterial;
-    return { geometry, material, y: best.y - 0.005 };
+    return { geometry, material, y: best.y - 0.05 };
   }, [kit]);
 
   const material = useMemo(() => {
@@ -134,17 +134,25 @@ export function Scenery({ view }: { view: VillageViewModel }) {
 
   const byModel = useMemo(() => {
     const map = new Map<number, Placed[]>();
-    for (const it of scenery.items) {
-      const model = view.deadTrees && it.deadModel !== undefined ? it.deadModel : it.model;
-      const list = map.get(model) ?? [];
+    const items = resolveTreeModels(
+      scenery.items,
+      view.districts.map((d) => ({ id: d.id, dark: d.dark, sick: d.redGlow, freed: d.decor !== null })),
+      view.deadTrees,
+    );
+    for (const it of items) {
+      const list = map.get(it.model) ?? [];
       list.push({ tile: it.tile, rotation: it.rotation });
-      map.set(model, list);
+      map.set(it.model, list);
     }
     return map;
-  }, [scenery, view.deadTrees]);
+  }, [scenery, view.deadTrees, view.districts]);
 
   const dawn = useDawnSelector(quantiseDawn);
   const tint = useMemo(() => (view.ambience === "night" ? new THREE.Color(dawnTint(NIGHT_DARK, dawn)) : undefined), [view.ambience, dawn]);
+  const horizonTint = useMemo(() => {
+    const color = tint ? tint.clone() : new THREE.Color("#6f8290");
+    return color.multiplyScalar(0.72);
+  }, [tint]);
   const deadModels = useMemo(() => new Set<number>(SCENERY_MODELS.deadTrees), []);
 
   const water = useMemo<Placed[]>(() => scenery.water.map((tile) => ({ tile, rotation: 0 })), [scenery]);
@@ -161,8 +169,8 @@ export function Scenery({ view }: { view: VillageViewModel }) {
         <ModelGroup key={model} index={model} items={items} fallback={FALLBACK} tint={tint} scale={deadModels.has(model) ? DEAD_TREE_SCALE : 1} />
       ))}
       <group ref={waterRef}>
-        <WaterHorizon tint={tint} />
-        <ModelGroup index={SCENERY_MODELS.water} items={water} fallback={WATER_FALLBACK} cast={false} tint={tint} />
+        <WaterHorizon tint={horizonTint} />
+        <ModelGroup index={SCENERY_MODELS.water} items={water} fallback={WATER_FALLBACK} cast={false} tint={tint} grounded={false} />
       </group>
     </group>
   );

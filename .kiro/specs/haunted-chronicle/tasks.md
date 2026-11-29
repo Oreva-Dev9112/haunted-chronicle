@@ -522,6 +522,11 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - **Property 13: Finished gate**
     - **Validates: Requirements 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 16.6**
 
+  - [x] 17.5 Visual pass 1 - ground and world
+    - Replace board-game ground with seamless KayKit grass tiles and subtle height variation; restore the water ring and edge scenery; make cursed lighting cold moonlight; reduce tilt-shift; constrain dead trees; add district paths and borders; and give the Castle a courtyard
+    - Compare cozy and cursed screenshots against `reference/` before and after each step; preserve high-tier performance and low-tier quality
+    - _Requirements: 5.2, 5.3, 5.4, 6.1, 6.4, 6.5, 7.10, 10.14, 12.3, 18.1_
+
 - [ ] 18. Recording and hosted demo
   - [ ] 18.1 Implement the Recording codec
     - Create `src/core/recording.ts`: `Recording` with frames `{ atMs, snapshot, signal? }`, `printRecording`, `parseRecording` rejecting decreasing `atMs` and naming the field
@@ -712,7 +717,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 45, "tasks": ["15.2", "15.3"] },
     { "id": 46, "tasks": ["15.4", "15.5", "15.6"] },
     { "id": 47, "tasks": ["16"] },
-    { "id": 48, "tasks": ["17.1"] },
+    { "id": 48, "tasks": ["17.1", "17.5"] },
     { "id": 49, "tasks": ["17.2", "17.3"] },
     { "id": 50, "tasks": ["17.4"] },
     { "id": 51, "tasks": ["18.1"] },

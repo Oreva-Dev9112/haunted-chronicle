@@ -7,6 +7,7 @@ import { useReducedMotion } from "../state/reducedMotion";
 import { CLOUD_OPACITY, cloudPlacement, cloudScale, cloudSlots } from "./sceneMath";
 import { cloudDawnColor, cloudDawnOpacity, dawnFogRange, dawnLook, dawnSky } from "../state/dawn";
 import { getDawn } from "../state/dawnStore";
+import { lightningLevel } from "./weather";
 
 export const CLOUD_MODELS = [31, 32] as const;
 
@@ -36,15 +37,15 @@ export const DAY: Look = {
 };
 
 export const NIGHT: Look = {
-  bg: "#080b0e",
-  fog: "#0b1216",
-  sun: "#aac2ff",
-  sunIntensity: 2.8,
+  bg: "#061012",
+  fog: "#0a1717",
+  sun: "#b8d8d2",
+  sunIntensity: 2.15,
   sunPos: [-18, 26, -14],
-  hemiSky: "#4a5a80",
-  hemiGround: "#100c08",
-  hemiIntensity: 1.0,
-  exposure: 1.55,
+  hemiSky: "#31565b",
+  hemiGround: "#07110f",
+  hemiIntensity: 0.72,
+  exposure: 0.92,
 };
 
 export const lookFor = (a: Ambience): Look => (a === "night" ? NIGHT : DAY);
@@ -168,6 +169,25 @@ function Clouds({ style, still, islandRadius, scale }: { style: CloudStyle; stil
   );
 }
 
+function Moon({ islandRadius, scale }: { islandRadius: number; scale: number }) {
+  const halo = useMemo(() => {
+    const canvas = document.createElement("canvas"); canvas.width = canvas.height = 128;
+    const context = canvas.getContext("2d");
+    if (context) {
+      const gradient = context.createRadialGradient(64, 64, 10, 64, 64, 62);
+      gradient.addColorStop(0, "rgba(205,232,225,.55)"); gradient.addColorStop(0.3, "rgba(160,205,198,.22)"); gradient.addColorStop(1, "rgba(120,180,176,0)");
+      context.fillStyle = gradient; context.fillRect(0, 0, 128, 128);
+    }
+    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture;
+  }, []);
+  useEffect(() => () => halo.dispose(), [halo]);
+  const position: [number, number, number] = [-islandRadius * 0.72, 10.5 * Math.max(scale, 0.8), -islandRadius * 0.82];
+  return <group position={position} name="moon">
+    <sprite scale={[4.8 * scale, 4.8 * scale, 1]}><spriteMaterial map={halo} color="#b9d9d3" transparent opacity={0.7} depthWrite={false} /></sprite>
+    <mesh><sphereGeometry args={[0.8 * scale, 24, 16]} /><meshBasicMaterial color="#d4e5dd" toneMapped={false} /></mesh>
+  </group>;
+}
+
 export interface SkyProps {
   ambience: Ambience;
   clouds: CloudStyle;
@@ -232,6 +252,7 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
   const gl = useThree((s) => s.gl);
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
+  const lightning = useRef<THREE.DirectionalLight>(null);
   const base = fogRange(cameraDistance);
   const [near, far] = base;
   const k = Math.max(islandRadius, 1) / 9;
@@ -310,7 +331,8 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
     apply(cur.current);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useFrame((_, dt) => {
+  useFrame(({ clock }, dt) => {
+    if (lightning.current) lightning.current.intensity = lightningLevel(clock.elapsedTime, ambience === "night", reduced);
     const d = dawnFor(ambience);
     const look = lookAt(ambience, d);
     const range = rangeAt(ambience, d, [near, far]);
@@ -359,6 +381,8 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
         shadow-camera-near={1}
         shadow-camera-far={120 * k}
       />
+      {ambience === "night" && <Moon islandRadius={islandRadius} scale={k} />}
+      {ambience === "night" && <directionalLight ref={lightning} position={[8 * k, 18 * k, 5 * k]} color="#ccecea" intensity={0} />}
       <Clouds style={clouds} still={reduced} islandRadius={islandRadius} scale={k} />
     </>
   );

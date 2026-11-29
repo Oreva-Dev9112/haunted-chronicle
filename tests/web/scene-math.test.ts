@@ -9,6 +9,10 @@ import {
   DECOR_SCALE,
   GRAIN_DAY,
   GRAIN_NIGHT,
+  TILT_BLUR_CLOSE,
+  TILT_BLUR_WIDE,
+  TILT_FEATHER,
+  TILT_FOCUS_AREA,
   batOrbitPoint,
   cloudPlacement,
   cloudScale,
@@ -18,6 +22,7 @@ import {
   keepAwayFrom,
   landWorldRadius,
   orbHeightFor,
+  tiltShiftBlurFor,
 } from "../../src/web/scene/sceneMath";
 import { REFERENCE_POSITION, islandScale } from "../../src/web/scene/camera";
 
@@ -131,5 +136,21 @@ describe("default camera framing", () => {
     const o = new THREE.Vector3(0, orb, 0).project(cam);
     console.log(`screen y castle top ${top.y.toFixed(2)}, orb ${o.y.toFixed(2)}`);
     expect(o.y - top.y).toBeGreaterThan(0.2);
+  });
+});
+
+describe("gentle tilt-shift", () => {
+  it("keeps the central band broad and wide blur within the requested gentle range", () => {
+    expect(TILT_FOCUS_AREA - TILT_FEATHER).toBeGreaterThanOrEqual(0.325);
+    expect(TILT_FOCUS_AREA - TILT_FEATHER).toBeLessThanOrEqual(0.375);
+    expect(TILT_BLUR_WIDE).toBeGreaterThanOrEqual(0.04);
+    expect(TILT_BLUR_WIDE).toBeLessThanOrEqual(0.07);
+  });
+
+  it("approaches zero in close-up and increases smoothly to the wide value", () => {
+    expect(TILT_BLUR_CLOSE).toBeLessThanOrEqual(0.005);
+    expect(tiltShiftBlurFor(20, 100)).toBe(TILT_BLUR_CLOSE);
+    expect(tiltShiftBlurFor(60, 100)).toBeGreaterThan(TILT_BLUR_CLOSE);
+    expect(tiltShiftBlurFor(100, 100)).toBe(TILT_BLUR_WIDE);
   });
 });

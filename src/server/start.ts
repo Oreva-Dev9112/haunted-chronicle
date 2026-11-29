@@ -8,7 +8,7 @@ import { applyPromptSignal, deriveWorldState, type DeriveResult } from "@core/wo
 import type { Snapshot, WorldState } from "@core/types";
 import { startHttp, type RunningHttp, type VillageHub } from "./http";
 import { claimServerInfo, villageUrl, type ClaimOptions, type ServerClaim } from "./server-info";
-import { watchProject } from "./scanner/watch";
+import { watchProject, type ProjectWatcher } from "./scanner/watch";
 import {
   initialSchedulerState,
   reduceScheduler,
@@ -145,6 +145,7 @@ async function bootVillage(
   let stopped = false;
   const abort = new AbortController();
   let runPromise: Promise<void> | undefined;
+  let watcher: ProjectWatcher | undefined;
 
   const feed = (event: SchedulerEvent): void => {
     if (stopped) return;
@@ -153,7 +154,12 @@ async function bootVillage(
     if (prev.kind !== "running" && prev.kind !== "runningWithFollowUp" && sched.kind === "running") {
       runPromise = (async () => {
         try {
-          if (await detectVitest(projectRoot)) await runTests(projectRoot, { signal: abort.signal });
+          if (await detectVitest(projectRoot)) {
+            const outcome = await runTests(projectRoot, { signal: abort.signal });
+            // Do not rely solely on a filesystem event from the atomic rename. Some watcher/backend
+            // combinations coalesce that event, which can leave the Village showing the prior run.
+            if (outcome.ok) await watcher?.refresh();
+          }
         } catch {
           // runTests never throws; guard anyway so the scheduler cannot wedge
         }
@@ -162,7 +168,7 @@ async function bootVillage(
     }
   };
 
-  const watcher = await watchProject(
+  watcher = await watchProject(
     projectRoot,
     (next) => {
       projectName = next.projectName;

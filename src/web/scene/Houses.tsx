@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { CASTLE_MODEL, modelFor } from "@core/kit";
 import { CASTLE_TILE } from "@core/layout";
+import { tileHeight } from "@core/scenery";
 import type { Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { useKit, type Kit, type KitPart } from "./kit";
@@ -60,7 +61,7 @@ function ModelInstances({ part, tiles, tints }: { part: KitPart; tiles: Tile[]; 
     const s = new THREE.Vector3(1, 1, 1);
     tiles.forEach((t, i) => {
       const [x, z] = tileToWorld(t);
-      m.compose(new THREE.Vector3(x, 0, z), q, s);
+      m.compose(new THREE.Vector3(x, tileHeight(t), z), q, s);
       mesh.setMatrixAt(i, m);
       if (tints) mesh.setColorAt(i, tints.get(tileKey(t)) ?? WHITE);
     });

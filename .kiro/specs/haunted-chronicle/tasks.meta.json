@@ -2,59 +2,59 @@
   "pbtResults": {
     "2.2 Write property test for Snapshot round trip": {
       "status": "passed",
-      "lastRunTimestamp": 1795896989714
+      "lastRunTimestamp": 1795975258319
     },
     "2.3 Write property test for invalid input handling": {
       "status": "passed",
-      "lastRunTimestamp": 1795897066913
+      "lastRunTimestamp": 1795975286376
     },
     "3.7 Write property test for import extraction": {
       "status": "passed",
-      "lastRunTimestamp": 1795897996750
+      "lastRunTimestamp": 1795975311635
     },
     "3.8 Write property test for secret redaction": {
       "status": "passed",
-      "lastRunTimestamp": 1795898044090
+      "lastRunTimestamp": 1795975333465
     },
     "5.9 Write property test for layout validity": {
       "status": "passed",
-      "lastRunTimestamp": 1795898734152
+      "lastRunTimestamp": 1795975356801
     },
     "5.10 Write property test for layout stability": {
       "status": "passed",
-      "lastRunTimestamp": 1795898761267
+      "lastRunTimestamp": 1795975258668
     },
     "5.12 Write property test for sickness against a reference model": {
       "status": "passed",
-      "lastRunTimestamp": 1795898804072
+      "lastRunTimestamp": 1795975380273
     },
     "5.15 Write property test for JINX once": {
       "status": "passed",
-      "lastRunTimestamp": 1795898840848
+      "lastRunTimestamp": 1795975400733
     },
     "7.7 Write property test for concealment invariance": {
       "status": "passed",
-      "lastRunTimestamp": 1795900494919
+      "lastRunTimestamp": 1795975433922
     },
     "7.8 Write property test for Reveal equals end state": {
       "status": "passed",
-      "lastRunTimestamp": 1795900568357
+      "lastRunTimestamp": 1795975258966
     },
     "7.9 Write property test for Dark and Sick independence": {
       "status": "passed",
-      "lastRunTimestamp": 1795900631879
+      "lastRunTimestamp": 1795975259067
     },
     "11.4 Write property test for the scheduler model": {
       "status": "passed",
-      "lastRunTimestamp": 1795911275629
+      "lastRunTimestamp": 1795975445607
     },
     "12.5 Write property test for birth, death, and tombstones": {
       "status": "passed",
-      "lastRunTimestamp": 1795924637622
+      "lastRunTimestamp": 1795975259173
     },
     "12.6 Write property test for entry shape": {
       "status": "passed",
-      "lastRunTimestamp": 1795924788892
+      "lastRunTimestamp": 1795975466701
     }
   },
   "executionHistory": {
@@ -1268,6 +1268,18 @@
         "executionId": "02afdfdf-d1ee-48ab-b18c-0a5c0c1833e4",
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1795967714724
+      }
+    ],
+    "17.5 Visual pass 1 - ground and world": [
+      {
+        "executionId": "bd2ddf8d-669b-4777-ad56-f873da0208b0",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795970450612
+      },
+      {
+        "executionId": "abd0331f-0e72-4027-978c-d1f036fe7317",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795985980397
       }
     ]
   }

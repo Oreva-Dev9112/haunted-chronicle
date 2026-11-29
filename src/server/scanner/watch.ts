@@ -42,6 +42,8 @@ export async function scanProject(root: string): Promise<Snapshot> {
 }
 
 export interface ProjectWatcher {
+  /** Force a rescan. The test runner uses this after atomically replacing its report. */
+  refresh(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -121,6 +123,7 @@ export async function watchProject(
   await publish();
 
   return {
+    refresh: publish,
     async close() {
       closed = true;
       if (timer) clearTimeout(timer);

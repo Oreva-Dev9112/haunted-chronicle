@@ -133,7 +133,7 @@ describe("in between", () => {
   };
   it("moves monotonically from cursed to dawn", () => {
     monotone((d) => dawnFogRange([FOG_NEAR, FOG_FAR], d)[1], 1);
-    monotone((d) => dawnLook(NIGHT, d).exposure, -1); // 1.55 down to 1.25
+    monotone((d) => dawnLook(NIGHT, d).exposure, 1); // the dim cursed 0.92 rises to the brighter 1.25 dawn
     monotone((d) => dawnLook(NIGHT, d).sunIntensity, 1);
     monotone((d) => sunElevationDeg(dawnLook(NIGHT, d).sunPos), -1);
     monotone((d) => warmth(dawnLook(NIGHT, d).sun), 1);
