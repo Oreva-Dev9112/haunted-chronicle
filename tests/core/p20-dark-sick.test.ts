@@ -26,6 +26,7 @@ const taskArb = (line: number): fc.Arbitrary<TaskRecord> =>
       fc.constant("Write docs"),
     ),
     done: fc.boolean(),
+    optional: fc.boolean(),
   });
 
 const tasksArb = fc
@@ -73,7 +74,7 @@ const expectedDark = (tasks: TaskRecord[]): Record<string, boolean> => {
   const out: Record<string, boolean> = { "#castle": false };
   for (const p of PATHS) out[folderOf(p)] = false;
   for (const t of tasks) {
-    if (t.done) continue;
+    if (t.done || t.optional) continue;
     const m = /^Edit (.+)$/.exec(t.text);
     out[m ? folderOf(m[1]!) : "#castle"] = true;
   }
@@ -149,7 +150,7 @@ describe("Property 20: Dark and Sick vary independently", () => {
   it("all four dark/sick combinations occur and are independent", () => {
     const failing: TestFailure[] = [{ testFile: "src/b.ts", message: "boom", stackFrames: [] }];
     const task = (done: boolean): TaskRecord[] => [
-      { specName: "s", line: 1, text: "Edit src/b.ts", done },
+      { specName: "s", line: 1, text: "Edit src/b.ts", done, optional: false },
     ];
     const combos = new Set<string>();
     for (const dark of [false, true]) {

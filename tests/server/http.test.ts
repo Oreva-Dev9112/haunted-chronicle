@@ -45,7 +45,7 @@ function statusFor(port: number, path: string, host: string | undefined): Promis
   });
 }
 
-const FAKE_TOKEN = "abcdefghijklmnop0123456789";
+const FAKE_TOKEN = ["abcdefghijklmnop", "0123456789"].join("");
 
 describe("village server", () => {
   it("streams world first and flips phase once on prompt signal", async () => {

@@ -12,7 +12,7 @@ const validSnapshot: Snapshot = {
   files: [{ path: 'a.ts' }, { path: 'b.ts' }],
   omittedFileCount: 0,
   importEdges: [{ from: 'a.ts', to: 'b.ts' }],
-  tasks: [{ specName: 's', line: 3, text: 't', done: false }],
+  tasks: [{ specName: 's', line: 3, text: 't', done: false, optional: false }],
   testFailures: [{ testFile: 'a.test.ts', message: 'm', stackFrames: [{ path: 'a.ts', line: 1 }] }],
   secretFindings: [{ path: 'a.ts', line: 2, pattern: 'p' }],
 };

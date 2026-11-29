@@ -334,7 +334,7 @@ interface Snapshot {
 
 interface FileNode { path: string; }           // project-relative; folder = dirname(path)
 interface ImportEdge { from: string; to: string; }
-interface TaskRecord { specName: string; line: number; text: string; done: boolean; }
+interface TaskRecord { specName: string; line: number; text: string; done: boolean; optional: boolean /* `- [ ]*`; never counts as unticked; absent in older Snapshots = false */ }
 interface StackFrame { path: string; line: number; }
 interface TestFailure { testFile: string; message: string; stackFrames: StackFrame[]; }
 interface SecretFinding { path: string; line: number; pattern: string; }

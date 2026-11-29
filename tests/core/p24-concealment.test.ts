@@ -30,6 +30,7 @@ const snapshotArb: fc.Arbitrary<Snapshot> = pathsArb.chain((paths) =>
           fc.constant("Update src/ things"),
         ),
         done: fc.boolean(),
+        optional: fc.boolean(),
       }),
       { maxLength: 6 },
     ),

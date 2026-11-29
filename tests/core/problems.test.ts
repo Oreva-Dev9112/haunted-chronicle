@@ -20,7 +20,7 @@ const problemsOf = (s: Snapshot) => deriveProblems(s, deriveWorldState(s, null, 
 
 describe("deriveProblems", () => {
   it("returns an empty list when nothing is wrong", () => {
-    expect(problemsOf(snap(["src/a.ts"], { tasks: [{ specName: "s", line: 3, text: "x", done: true }] }))).toEqual([]);
+    expect(problemsOf(snap(["src/a.ts"], { tasks: [{ specName: "s", line: 3, text: "x", done: true, optional: false }] }))).toEqual([]);
   });
 
   it("reports the Sickness_Source at its stack-frame line and importers as sick_by_import", () => {
@@ -64,8 +64,8 @@ describe("deriveProblems", () => {
     const s = snap(["src/key.ts"], {
       secretFindings: [{ path: "src/key.ts", line: 7, pattern: "AWS access key" }],
       tasks: [
-        { specName: "demo", line: 12, text: "Fix src/key.ts", done: false },
-        { specName: "demo", line: 13, text: "Done one", done: true },
+        { specName: "demo", line: 12, text: "Fix src/key.ts", done: false, optional: false },
+        { specName: "demo", line: 13, text: "Done one", done: true, optional: false },
       ],
     });
     expect(problemsOf(s)).toEqual([
@@ -92,7 +92,7 @@ describe("deriveProblems", () => {
       importEdges: [{ from: "tests/a.test.ts", to: "src/a.ts" }],
       testFailures: [{ testFile: "tests/a.test.ts", message: "m", stackFrames: [{ path: "src/a.ts", line: 3 }] }],
       secretFindings: [{ path: "src/a.ts", line: 1, pattern: "token" }],
-      tasks: [{ specName: "s", line: 1, text: "t", done: false }],
+      tasks: [{ specName: "s", line: 1, text: "t", done: false, optional: false }],
     });
     const cozy = deriveWorldState(s, null, { nowMs: 0 }).world;
     const cursed = applyPromptSignal(cozy, { nowMs: 1 }).world;

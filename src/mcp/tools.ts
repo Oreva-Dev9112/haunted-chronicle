@@ -30,6 +30,7 @@ export interface WorldStatus {
   freedDistrictCount: number;
   sickCitizenCount: number;
   untickedTaskCount: number;
+  optionalUntickedTaskCount: number;
   secretFindingCount: number;
   finished: boolean;
 }
@@ -49,10 +50,21 @@ function location(item: HauntingItem): string {
 }
 
 /** Plain-text rendering of `whats_haunting`: one `path:line - description` line per problem. */
-export function formatHaunting(items: readonly HauntingItem[]): string {
-  if (items.length === 0) return "Nothing is haunting this project. There are no problems.";
+export function formatHaunting(items: readonly HauntingItem[], optionalCount = 0): string {
+  const optionalLine =
+    optionalCount > 0
+      ? `${optionalCount} optional task${optionalCount === 1 ? "" : "s"} unticked (not problems)`
+      : null;
+  if (items.length === 0) {
+    return ["Nothing is haunting this project. There are no problems.", ...(optionalLine ? [optionalLine] : [])].join("\n");
+  }
   const head = `${items.length} problem${items.length === 1 ? "" : "s"} haunting this project:`;
-  return [head, ...items.map((i) => `- ${location(i)} - ${i.description}`)].join("\n");
+  return [head, ...items.map((i) => `- ${location(i)} - ${i.description}`), ...(optionalLine ? ["", optionalLine] : [])].join("\n");
+}
+
+/** Number of unticked tasks marked optional. They are never problems. */
+export function optionalUntickedCount(snapshot: Pick<StateResponse["snapshot"], "tasks">): number {
+  return snapshot.tasks.filter((t) => !t.done && t.optional).length;
 }
 
 /** Counts and flags of `world_status` (req 16.5), read from the real Snapshot and World_State. */
@@ -64,7 +76,8 @@ export function worldStatus(state: Pick<StateResponse, "snapshot" | "world">): W
     districtCount: world.districts.length,
     freedDistrictCount: world.districts.filter((d) => d.freed).length,
     sickCitizenCount: world.citizens.filter((c) => c.sick).length,
-    untickedTaskCount: snapshot.tasks.filter((t) => !t.done).length,
+    untickedTaskCount: snapshot.tasks.filter((t) => !t.done && !t.optional).length,
+    optionalUntickedTaskCount: optionalUntickedCount(snapshot),
     secretFindingCount: snapshot.secretFindings.length,
     finished: world.finished,
   };
@@ -78,6 +91,7 @@ export function formatWorldStatus(s: WorldStatus): string {
     `Freed districts: ${s.freedDistrictCount}`,
     `Sick citizens: ${s.sickCitizenCount}`,
     `Unticked tasks: ${s.untickedTaskCount}`,
+    `Optional unticked tasks: ${s.optionalUntickedTaskCount} (not problems)`,
     `Secret findings: ${s.secretFindingCount}`,
     `Finished: ${s.finished ? "yes" : "no"}`,
   ].join("\n");
@@ -95,13 +109,18 @@ export function registerTools(server: McpServer, client: VillageClient): void {
       title: "What's haunting the project",
       description:
         "List the real problems in this project: failing code (with file and line), files sick because they import failing code, " +
-        "possible secrets (pattern and line, never the value), and unticked spec tasks. An empty list means nothing is haunting it.",
+        "possible secrets (pattern and line, never the value), and unticked spec tasks. Optional tasks (marked with * after the checkbox) are reported as a separate count, not as problems. An empty list means nothing is haunting it.",
       annotations: { readOnlyHint: true },
     },
     async (): Promise<CallToolResult> => {
       try {
-        const items = hauntingItems(await client.getState());
-        return { content: [{ type: "text", text: formatHaunting(items) }], structuredContent: { problems: items } };
+        const state = await client.getState();
+        const items = hauntingItems(state);
+        const optionalUntickedTasks = optionalUntickedCount(state.snapshot);
+        return {
+          content: [{ type: "text", text: formatHaunting(items, optionalUntickedTasks) }],
+          structuredContent: { problems: items, optionalUntickedTasks },
+        };
       } catch (err) {
         return errorResult(err);
       }
@@ -113,7 +132,7 @@ export function registerTools(server: McpServer, client: VillageClient): void {
     {
       title: "Village status",
       description:
-        "Phase, file, district, freed district, sick citizen, unticked task and secret finding counts, and the Finished flag of this project's village.",
+        "Phase, file, district, freed district, sick citizen, unticked task, optional unticked task and secret finding counts, and the Finished flag of this project's village.",
       annotations: { readOnlyHint: true },
     },
     async (): Promise<CallToolResult> => {

@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { TaskRecord } from "@core/types";
 
-const CHECKBOX = /^\s*[-*+]\s+\[([ xX\-~])\]\s*(.*?)\s*$/;
+const CHECKBOX = /^\s*[-*+]\s+\[([ xX\-~])\](\*?)\s*(.*?)\s*$/;
 
 /** Checkbox lines of one tasks.md. `line` is 1-based. Only `[x]`/`[X]` counts as done. */
 export function parseTasksMarkdown(specName: string, content: string): TaskRecord[] {
@@ -11,7 +11,7 @@ export function parseTasksMarkdown(specName: string, content: string): TaskRecor
   for (let i = 0; i < lines.length; i++) {
     const m = CHECKBOX.exec(lines[i]!);
     if (!m) continue;
-    out.push({ specName, line: i + 1, text: m[2]!, done: m[1] === "x" || m[1] === "X" });
+    out.push({ specName, line: i + 1, text: m[3]!, done: m[1] === "x" || m[1] === "X", optional: m[2] === "*" });
   }
   return out;
 }

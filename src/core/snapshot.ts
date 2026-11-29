@@ -80,6 +80,7 @@ function build(raw: unknown, at: string): Snapshot {
       line: int(t, "line", p),
       text: str(t, "text", p),
       done: bool(t, "done", p),
+      optional: t["optional"] === undefined ? false : bool(t, "optional", p),
     })),
     testFailures: list(raw, "testFailures", at, (t, p) => ({
       testFile: str(t, "testFile", p),

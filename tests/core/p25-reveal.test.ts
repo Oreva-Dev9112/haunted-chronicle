@@ -32,6 +32,7 @@ const snapshotArb: fc.Arbitrary<Snapshot> = fc
         line: i + 1,
         text: i % 2 === 0 ? `Task ${i}` : `Task ${i} in src/b.ts`,
         done: t,
+        optional: false,
       })),
       testFailures: failing.filter(has).map((file) => ({
         testFile: file,

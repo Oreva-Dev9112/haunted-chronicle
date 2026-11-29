@@ -106,9 +106,9 @@ export function deriveProblems(snapshot: Snapshot, world: WorldState): Problem[]
     });
   }
 
-  // Unticked Tasks.
+  // Unticked Tasks (optional ones are not problems).
   for (const t of snapshot.tasks) {
-    if (t.done) continue;
+    if (t.done || t.optional) continue;
     out.push({
       kind: "task",
       path: tasksFilePath(t.specName),

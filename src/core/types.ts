@@ -12,6 +12,8 @@ export interface TaskRecord {
   line: number;
   text: string;
   done: boolean;
+  /** Marked optional with `*` after the checkbox (`- [ ]*`). Never counts as unticked. */
+  optional: boolean;
 }
 
 export interface StackFrame {

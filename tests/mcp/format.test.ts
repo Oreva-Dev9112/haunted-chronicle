@@ -21,8 +21,8 @@ const snapshot: Snapshot = {
     { from: "src/b.ts", to: "src/a.ts" },
   ],
   tasks: [
-    { specName: "demo", line: 3, text: "Do the thing", done: false },
-    { specName: "demo", line: 4, text: "Done thing", done: true },
+    { specName: "demo", line: 3, text: "Do the thing", done: false, optional: false },
+    { specName: "demo", line: 4, text: "Done thing", done: true, optional: false },
   ],
   testFailures: [
     {

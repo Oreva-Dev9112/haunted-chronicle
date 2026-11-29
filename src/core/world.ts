@@ -138,7 +138,8 @@ export function deriveWorldState(
   for (const f of folders) districtTasks.set(f, []);
   const castleTasks: { id: string; done: boolean }[] = [];
   for (const t of tasks) {
-    const entry = { id: taskId(t), done: t.done };
+    // An optional task never darkens, so it counts as settled.
+    const entry = { id: taskId(t), done: t.done || t.optional };
     const a = assignTask(t.text, paths);
     if (a.castle) castleTasks.push(entry);
     else for (const d of a.districts) districtTasks.get(d)?.push(entry);
@@ -168,13 +169,13 @@ export function deriveWorldState(
 
   // The finished flag clears when any problem appears (req 13.5).
   const hasProblem =
-    snapshot.tasks.some((t) => !t.done) ||
+    snapshot.tasks.some((t) => !t.done && !t.optional) ||
     citizens.some((c) => c.sick) ||
     snapshot.secretFindings.length > 0;
 
   const everSeenPaths = [...new Set([...base.everSeenPaths, ...paths])].sort(cmp);
 
-  const openTaskIds = [...new Set(tasks.filter((t) => !t.done).map(taskId))].sort(cmp);
+  const openTaskIds = [...new Set(tasks.filter((t) => !t.done && !t.optional).map(taskId))].sort(cmp);
 
   const world: WorldState = {
     phase: base.phase,

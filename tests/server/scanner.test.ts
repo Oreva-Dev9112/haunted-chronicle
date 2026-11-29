@@ -60,9 +60,9 @@ describe("Scanner end to end", () => {
     await put(".kiro/specs/empty/requirements.md", "no tasks here\n");
     const snap = await scanProject(dir);
     expect(snap.tasks).toEqual([
-      { specName: "alpha", line: 2, text: "1. Done a", done: true },
-      { specName: "alpha", line: 3, text: "1.1 Sub a", done: false },
-      { specName: "beta", line: 1, text: "1. Do b", done: false },
+      { specName: "alpha", line: 2, text: "1. Done a", done: true, optional: false },
+      { specName: "alpha", line: 3, text: "1.1 Sub a", done: false, optional: false },
+      { specName: "beta", line: 1, text: "1. Do b", done: false, optional: false },
     ]);
   });
 

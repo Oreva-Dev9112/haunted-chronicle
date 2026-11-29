@@ -17,7 +17,7 @@ const snapshotArb: fc.Arbitrary<Snapshot> = fc.record({
   omittedFileCount: nat,
   importEdges: fc.array(fc.record({ from: pathArb, to: pathArb }), { maxLength: 15 }),
   tasks: fc.array(
-    fc.record({ specName: text, line: nat, text, done: fc.boolean() }),
+    fc.record({ specName: text, line: nat, text, done: fc.boolean(), optional: fc.boolean() }),
     { maxLength: 15 },
   ),
   testFailures: fc.array(

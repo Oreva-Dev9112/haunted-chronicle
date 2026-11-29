@@ -9,7 +9,7 @@ const snapshot: Snapshot = {
   files: [{ path: "src/a.ts" }, { path: "src/b.ts" }],
   omittedFileCount: 0,
   importEdges: [{ from: "src/b.ts", to: "src/a.ts" }],
-  tasks: [{ specName: "s", line: 4, text: "do src/a.ts", done: false }],
+  tasks: [{ specName: "s", line: 4, text: "do src/a.ts", done: false, optional: false }],
   testFailures: [],
   secretFindings: [{ path: "src/a.ts", line: 2, pattern: "token" }],
 };

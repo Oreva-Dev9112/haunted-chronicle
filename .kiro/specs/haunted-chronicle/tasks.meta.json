@@ -1197,6 +1197,25 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1795958932306
       }
+    ],
+    "11.4 Write property test for the scheduler model": [
+      {
+        "executionId": "3bb459d1-42dd-4473-ac6c-adab36bb518e",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795963472748
+      }
+    ],
+    "15.6 Pre-finish-gate fixes": [
+      {
+        "executionId": "3bb459d1-42dd-4473-ac6c-adab36bb518e",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795963485558
+      },
+      {
+        "executionId": "3bb459d1-42dd-4473-ac6c-adab36bb518e",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795963681975
+      }
     ]
   }
 }

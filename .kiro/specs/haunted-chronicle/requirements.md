@@ -33,6 +33,7 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memor
 - **Cursed_View**: The visual model the Village derives from a World_State when the View_Mode is Cursed. It shows the full World_State.
 - **Reveal**: The change from the Cozy_View to the Cursed_View at the JINX_Sequence, showing the World_State at that moment.
 - **Task**: A checkbox line in a `.kiro/specs/*/tasks.md` file.
+- **Optional Task**: A Task marked with `*` after the checkbox (`- [ ]*`). An Optional Task is never counted as unticked: it does not darken a District or the Castle, does not block Freed status or the Finished gate, and is not a problem; `whats_haunting` and `world_status` report the number of unticked Optional Tasks as a separate count.
 - **Task_Owner**: The District or Castle a Task belongs to.
 - **Test_File**: A File_Node named as the file of a failing test in the test report.
 - **Stack_Frame**: One entry of a failure's stack trace, with a file path and a line number.

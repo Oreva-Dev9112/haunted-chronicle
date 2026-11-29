@@ -115,7 +115,7 @@ describe("event derivation", () => {
   });
 
   it("emits task ticked and district freed, but not for a deleted citizen's problems", () => {
-    const task = (done: boolean) => ({ specName: "s", line: 7, text: "Fix src/a.ts", done });
+    const task = (done: boolean) => ({ specName: "s", line: 7, text: "Fix src/a.ts", done, optional: false });
     const w0 = deriveWorldState(snap(["src/a.ts"], { tasks: [task(false)] }), null, { nowMs: 0 }).world;
     expect(w0.openTaskIds).toEqual(["s:7"]);
     const r1 = deriveWorldState(snap(["src/a.ts"], { tasks: [task(true)] }), w0, { nowMs: 1 });
