@@ -65,23 +65,23 @@ function list<T>(o: Obj, key: string, at: string, each: (item: Obj, path: string
   });
 }
 
-function build(raw: unknown): Snapshot {
-  if (!isObj(raw)) throw new FieldError("(root)", "expected object");
+function build(raw: unknown, at: string): Snapshot {
+  if (!isObj(raw)) throw new FieldError(at === "" ? "(root)" : at.slice(0, -1), "expected object");
   return {
-    projectName: str(raw, "projectName", ""),
-    files: list(raw, "files", "", (f, p) => ({ path: str(f, "path", p) })),
-    omittedFileCount: int(raw, "omittedFileCount", ""),
-    importEdges: list(raw, "importEdges", "", (e, p) => ({
+    projectName: str(raw, "projectName", at),
+    files: list(raw, "files", at, (f, p) => ({ path: str(f, "path", p) })),
+    omittedFileCount: int(raw, "omittedFileCount", at),
+    importEdges: list(raw, "importEdges", at, (e, p) => ({
       from: str(e, "from", p),
       to: str(e, "to", p),
     })),
-    tasks: list(raw, "tasks", "", (t, p) => ({
+    tasks: list(raw, "tasks", at, (t, p) => ({
       specName: str(t, "specName", p),
       line: int(t, "line", p),
       text: str(t, "text", p),
       done: bool(t, "done", p),
     })),
-    testFailures: list(raw, "testFailures", "", (t, p) => ({
+    testFailures: list(raw, "testFailures", at, (t, p) => ({
       testFile: str(t, "testFile", p),
       message: str(t, "message", p),
       stackFrames: list(t, "stackFrames", p, (s, sp) => ({
@@ -89,12 +89,25 @@ function build(raw: unknown): Snapshot {
         line: int(s, "line", sp),
       })),
     })),
-    secretFindings: list(raw, "secretFindings", "", (s, p) => ({
+    secretFindings: list(raw, "secretFindings", at, (s, p) => ({
       path: str(s, "path", p),
       line: int(s, "line", p),
       pattern: str(s, "pattern", p),
     })),
   };
+}
+
+/**
+ * Validates an already-parsed JSON value as a Snapshot. Never throws. `fieldPrefix` (for example
+ * `"snapshot."`) is prepended to field names in the error, for callers that embed a Snapshot.
+ */
+export function validateSnapshot(raw: unknown, fieldPrefix = ""): SnapshotParseResult {
+  try {
+    return { snapshot: build(raw, fieldPrefix) };
+  } catch (e) {
+    if (e instanceof FieldError) return { error: e.message };
+    return { error: 'invalid field "(root)": unreadable' };
+  }
 }
 
 /** Parses Snapshot JSON. Never throws; returns `{ error }` naming the invalid field. */
@@ -105,10 +118,5 @@ export function parseSnapshot(text: string): SnapshotParseResult {
   } catch {
     return { error: 'invalid field "(root)": not valid JSON' };
   }
-  try {
-    return { snapshot: build(raw) };
-  } catch (e) {
-    if (e instanceof FieldError) return { error: e.message };
-    return { error: 'invalid field "(root)": unreadable' };
-  }
+  return validateSnapshot(raw);
 }

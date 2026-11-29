@@ -23,6 +23,7 @@ import { districtNightTints, NIGHT_DARK } from "./tint";
 import { DistrictGlow } from "./DistrictGlow";
 import { HealEffect } from "./HealEffect";
 import { REFERENCE_FOV, fitCamera, islandRadiusOf } from "./camera";
+import { CameraFocus } from "./CameraFocus";
 import { useReducedMotion } from "../state/reducedMotion";
 import type { QualityTier } from "../state/quality";
 
@@ -150,6 +151,7 @@ function Island({
       ))}
       <PostFx tier={quality} ambience={view.ambience} fitDistance={fit.distance} controls={controls} />
       <OrbitControls ref={controls} target={[0, 0, 0]} minDistance={4} maxDistance={fit.distance * 2} maxPolarAngle={Math.PI / 2.1} />
+      <CameraFocus controls={controls} reducedMotion={reducedMotion} />
     </group>
   );
 }

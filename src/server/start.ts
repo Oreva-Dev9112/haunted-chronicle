@@ -2,9 +2,11 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { applyPromptSignal, deriveWorldState } from "@core/world";
-import type { WorldState } from "@core/types";
-import { startHttp, type VillageHub } from "./http";
+import { reduceChronicle } from "@core/chronicle";
+import { applyPromptSignal, deriveWorldState, type DeriveResult } from "@core/world";
+import type { Snapshot, WorldState } from "@core/types";
+import { startHttp, type RunningHttp, type VillageHub } from "./http";
+import { claimServerInfo, villageUrl, type ClaimOptions, type ServerClaim } from "./server-info";
 import { watchProject } from "./scanner/watch";
 import {
   initialSchedulerState,
@@ -15,25 +17,43 @@ import {
 } from "./test-runner/scheduler";
 import { detectVitest, runTests } from "./test-runner/runner";
 
-/** How often the scheduler is ticked so due runs start. */
+/** How often the scheduler is ticked so due runs start, and quiet Chronicle groups close. */
 export const SCHEDULER_TICK_MS = 250;
 
 export interface StartOptions {
   projectRoot?: string;
   /** Preferred port; the next free one is used when busy. 0 = any free port. */
   port?: number;
+  /** Fail with EADDRINUSE instead of moving to the next port (used for an explicit `--port`). */
+  strictPort?: boolean;
   /** Open the URL in the default browser. */
   open?: boolean;
   webRoot?: string;
   /** Receives the village URL. Defaults to stdout. */
   log?: (line: string) => void;
+  /** Liveness checks and timing for `.haunted/server.json` discovery (injectable for tests). */
+  serverInfo?: ClaimOptions;
 }
 
 export interface RunningVillage {
+  kind: "started";
   url: string;
   port: number;
+  /** Stops the server and removes `.haunted/server.json` if it still belongs to this process (req 23.1). */
   close(): Promise<void>;
 }
+
+/** A live village server for this project already existed; nothing was started (req 1.6, 23.3). */
+export interface ExistingVillage {
+  kind: "existing";
+  url: string;
+  port: number;
+  pid: number;
+  /** No-op: this process does not own the existing server. */
+  close(): Promise<void>;
+}
+
+export type VillageHandle = RunningVillage | ExistingVillage;
 
 export const DEFAULT_PORT = 4173;
 
@@ -61,18 +81,63 @@ function openBrowser(url: string): void {
   }
 }
 
-export async function startVillage(options: StartOptions = {}): Promise<RunningVillage> {
+/**
+ * Starts the village server for a project, or reports the live one (req 1.6, 23.2-23.4, 23.8).
+ * The `.haunted/server.json` lock is taken before scanning, so a second starter never scans or binds.
+ */
+export async function startVillage(options: StartOptions = {}): Promise<VillageHandle> {
   const projectRoot = resolve(options.projectRoot ?? process.cwd());
   const log = options.log ?? ((line: string) => console.log(line));
+
+  const claimed = await claimServerInfo(projectRoot, options.serverInfo);
+  if (claimed.kind === "live") {
+    log(`Haunted Chronicle is already running for this project: ${claimed.url}`);
+    if (options.open) openBrowser(claimed.url);
+    return { kind: "existing", url: claimed.url, port: claimed.info.port, pid: claimed.info.pid, close: async () => {} };
+  }
+  const { claim } = claimed;
+  // Last-resort cleanup if the process exits without close() (e.g. process.exit elsewhere).
+  const onExit = (): void => claim.releaseSync();
+  process.once("exit", onExit);
+  try {
+    const village = await bootVillage(projectRoot, claim, options, log);
+    return {
+      ...village,
+      async close() {
+        try {
+          await village.close();
+        } finally {
+          await claim.release();
+          process.off("exit", onExit);
+        }
+      },
+    };
+  } catch (err) {
+    await claim.release();
+    process.off("exit", onExit);
+    throw err;
+  }
+}
+
+async function bootVillage(
+  projectRoot: string,
+  claim: ServerClaim,
+  options: StartOptions,
+  log: (line: string) => void,
+): Promise<RunningVillage> {
   const clock = (): { nowMs: number } => ({ nowMs: Date.now() });
 
   let world: WorldState | null = null;
+  let snapshot: Snapshot | null = null;
   let projectName = "";
   const listeners = new Set<(w: WorldState) => void>();
   const publish = (w: WorldState): void => {
     world = w;
     for (const l of [...listeners]) l(w);
   };
+  /** Runs the Chronicler on a derivation's events with the same clock reading (req 14.1, 15.9). */
+  const withChronicle = (result: DeriveResult, ctx: { nowMs: number }): WorldState =>
+    reduceChronicle(result.world, result.events, ctx);
 
   // Test scheduling (req 22). The Scanner picks up the report the runner writes.
   let sched: SchedulerState = initialSchedulerState;
@@ -98,26 +163,41 @@ export async function startVillage(options: StartOptions = {}): Promise<RunningV
 
   const watcher = await watchProject(
     projectRoot,
-    (snapshot) => {
-      projectName = snapshot.projectName;
-      publish(deriveWorldState(snapshot, world, clock()).world);
+    (next) => {
+      projectName = next.projectName;
+      const ctx = clock();
+      const derived = withChronicle(deriveWorldState(next, world, ctx), ctx);
+      snapshot = next;
+      publish(derived);
     },
     (path) => feed({ type: "file_changed", path }),
   );
 
-  const tick = setInterval(() => feed({ type: "clock_tick" }), SCHEDULER_TICK_MS);
+  // One timer drives the scheduler and closes quiet Chronicle groups (req 14.7). The reducer
+  // returns the same world when nothing closed, so identical worlds are not streamed.
+  const tick = setInterval(() => {
+    feed({ type: "clock_tick" });
+    if (stopped || world === null) return;
+    const next = reduceChronicle(world, [], clock());
+    if (next !== world) publish(next);
+  }, SCHEDULER_TICK_MS);
   tick.unref();
   feed(startupEvent);
 
   const hub: VillageHub = {
+    projectRoot: claim.info.projectRoot,
     get projectName() {
       return projectName;
     },
     getWorld: () => world!,
+    getSnapshot: () => snapshot!,
     promptSignal() {
-      const result = applyPromptSignal(world!, clock());
-      if (result.world !== world) publish(result.world);
-      return result.world.phase;
+      const ctx = clock();
+      const result = applyPromptSignal(world!, ctx);
+      if (result.events.length === 0) return result.world.phase;
+      const next = withChronicle(result, ctx);
+      publish(next);
+      return next.phase;
     },
     subscribe(listener) {
       listeners.add(listener);
@@ -125,30 +205,38 @@ export async function startVillage(options: StartOptions = {}): Promise<RunningV
     },
   };
 
-  let http;
+  let http: RunningHttp | undefined;
   try {
-    http = await startHttp({ hub, webRoot: options.webRoot ?? findWebRoot(), port: options.port ?? DEFAULT_PORT });
+    http = await startHttp({ hub, webRoot: options.webRoot ?? findWebRoot(), port: options.port ?? DEFAULT_PORT,
+      strictPort: options.strictPort ?? false,
+    });
+    // Step 3 of the one-server protocol: publish the real port atomically (req 23.1).
+    await claim.publishPort(http.port);
   } catch (err) {
     stopped = true;
     clearInterval(tick);
     abort.abort();
     await watcher.close();
+    await runPromise;
+    await http?.close();
     throw err;
   }
-  const url = `http://127.0.0.1:${http.port}/`;
+  const running = http;
+  const url = villageUrl(running.port);
   log(`Haunted Chronicle: ${url}`);
   if (options.open) openBrowser(url);
 
   return {
+    kind: "started",
     url,
-    port: http.port,
+    port: running.port,
     async close() {
       stopped = true;
       clearInterval(tick);
       abort.abort();
       await watcher.close();
       await runPromise;
-      await http.close();
+      await running.close();
     },
   };
 }

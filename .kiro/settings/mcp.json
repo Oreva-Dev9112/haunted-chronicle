@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "haunted-chronicle": {
+      "command": "node",
+      "args": [
+        "./dist/cli.js",
+        "mcp"
+      ]
+    }
+  }
+}

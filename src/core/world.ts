@@ -1,5 +1,6 @@
 // World_Engine: pure derivation of World_State from a Snapshot (req 5.2, 9.5, 9.6, 12.x, 21.x).
 // No clock is read here; time arrives through the injected EngineCtx.
+import { diffFiles, diffState, stampEvents } from "./events";
 import { citizenAppearance } from "./hash";
 import { folderOf, layoutVillage } from "./layout";
 import { computeSickness } from "./sickness";
@@ -11,6 +12,7 @@ import type {
   Event,
   Snapshot,
   Tile,
+  Tombstone,
   WorldState,
 } from "./types";
 
@@ -44,6 +46,7 @@ export function initialWorldState(): WorldState {
     chronicleOpen: [],
     everSeenPaths: [],
     omittedFileCount: 0,
+    openTaskIds: [],
   };
 }
 
@@ -65,18 +68,39 @@ export function applyPromptSignal(world: WorldState, ctx: EngineCtx): DeriveResu
   };
 }
 
+/**
+ * Derives the World_State for `snapshot`. Pass `previous = null` for the initial scan: it emits
+ * no events, so the initial files produce no births (req 24.2, 14.11). Later calls emit events
+ * for the changes against `previous`, each with the next `seq` and `atMs = ctx.nowMs`.
+ */
 export function deriveWorldState(
   snapshot: Snapshot,
-  previous: WorldState | null,
-  _ctx: EngineCtx,
+  previous: WorldState | null | undefined,
+  ctx: EngineCtx,
 ): DeriveResult {
-  const base = previous ?? initialWorldState();
+  const prev = previous ?? null;
+  const base = prev ?? initialWorldState();
   const paths = [...new Set(snapshot.files.map((f) => f.path))].sort(cmp);
   const present = new Set(paths);
 
-  // Tombstones are carried from `previous`; a re-created path loses its Tombstone (req 21.6, 21.7).
-  const tombstones = base.tombstones
-    .filter((t) => !present.has(t.path))
+  // Births and deaths (req 24.1-24.3, 24.8-24.10). Deaths take the first seqs of this derivation.
+  const changes = diffFiles(
+    prev && { paths: prev.citizens.map((c) => c.path).sort(cmp), omittedFileCount: prev.omittedFileCount },
+    { paths, omittedFileCount: snapshot.omittedFileCount },
+    new Set(base.tombstones.map((t) => t.path)),
+  );
+  const deathSeq = new Map(changes.died.map((p, i) => [p, base.nextSeq + i]));
+
+  // Tombstones: carried from `previous`, one added per death at the dead Citizen's tile, and
+  // removed when the path is re-created (req 21.6, 21.7, 24.4, 24.5, 24.8).
+  const died = new Set(changes.died);
+  const newTombstones: Tombstone[] = base.citizens
+    .filter((c) => died.has(c.path))
+    .map((c) => ({ path: c.path, tile: { ...c.tile }, diedAtEventSeq: deathSeq.get(c.path)! }));
+  const tombstones = [
+    ...base.tombstones.filter((t) => !present.has(t.path) && !died.has(t.path)),
+    ...newTombstones,
+  ]
     .map((t) => ({ ...t, tile: { ...t.tile } }))
     .sort((a, b) => cmp(a.path, b.path));
 
@@ -90,6 +114,7 @@ export function deriveWorldState(
   });
 
   const sickness = computeSickness(snapshot);
+  const sicknessOrigins = new Set([...sickness.sources, ...sickness.failingTestFiles]);
   const sick = new Set(sickness.sick.filter((p) => present.has(p)));
   const gravestones = new Set(
     snapshot.secretFindings.map((s) => s.path).filter((p) => present.has(p)),
@@ -149,6 +174,8 @@ export function deriveWorldState(
 
   const everSeenPaths = [...new Set([...base.everSeenPaths, ...paths])].sort(cmp);
 
+  const openTaskIds = [...new Set(tasks.filter((t) => !t.done).map(taskId))].sort(cmp);
+
   const world: WorldState = {
     phase: base.phase,
     jinxSeq: base.jinxSeq,
@@ -162,6 +189,25 @@ export function deriveWorldState(
     chronicleOpen: base.chronicleOpen,
     everSeenPaths,
     omittedFileCount: snapshot.omittedFileCount,
+    openTaskIds,
   };
-  return { world, events: [] };
+  if (prev === null) return { world, events: [] };
+
+  const secretLines = new Map<string, number>();
+  for (const s of snapshot.secretFindings) {
+    const line = secretLines.get(s.path);
+    if (line === undefined || s.line < line) secretLines.set(s.path, s.line);
+  }
+  const drafts = [
+    ...changes.died.map((path) => ({ type: "citizen_died" as const, path })),
+    ...changes.born.map((path) => ({ type: "citizen_born" as const, path })),
+    ...diffState(prev, world, {
+      sicknessOrigins,
+      spreadFrom: sickness.spreadFrom,
+      secretLines,
+      tasks: tasks.map((t) => ({ id: taskId(t), specName: t.specName, line: t.line, done: t.done })),
+    }),
+  ];
+  const events = stampEvents(drafts, base.nextSeq, ctx.nowMs);
+  return { world: { ...world, nextSeq: base.nextSeq + events.length }, events };
 }

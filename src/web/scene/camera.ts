@@ -42,3 +42,36 @@ export function fitCamera(islandRadius: number, fovDeg = REFERENCE_FOV, aspect =
   const [x, y, z] = REFERENCE_POSITION;
   return { position: [x * k, y * k, z * k], distance: Math.hypot(x, y, z) * k, scale };
 }
+
+/** Camera distance from a focused house or Tombstone (close enough to read the house). */
+export const FOCUS_DISTANCE = 16;
+/** Duration of the smooth camera move to a focused tile. */
+export const FOCUS_MS = 900;
+
+type Vec3 = readonly [number, number, number];
+
+/**
+ * Camera pose that looks at `point` from the current viewing direction, at `distance`.
+ * Keeps the user's orbit angle so the move reads as a glide, not a jump to a new angle.
+ */
+export function focusPose(position: Vec3, target: Vec3, point: Vec3, distance = FOCUS_DISTANCE): { position: [number, number, number]; target: [number, number, number] } {
+  let dx = position[0] - target[0];
+  let dy = position[1] - target[1];
+  let dz = position[2] - target[2];
+  let len = Math.hypot(dx, dy, dz);
+  if (len < 1e-6) {
+    [dx, dy, dz] = REFERENCE_POSITION;
+    len = Math.hypot(dx, dy, dz);
+  }
+  const k = distance / len;
+  return {
+    position: [point[0] + dx * k, point[1] + dy * k, point[2] + dz * k],
+    target: [point[0], point[1], point[2]],
+  };
+}
+
+/** Smoothstep ease for the camera glide; t is clamped to [0, 1]. */
+export function easeFocus(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return x * x * (3 - 2 * x);
+}

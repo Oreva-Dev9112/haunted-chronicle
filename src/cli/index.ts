@@ -1,26 +1,29 @@
 #!/usr/bin/env node
+import { parseCli, USAGE, type CommandName } from './args.js';
 
-const handlers: Record<string, () => Promise<{ run: (args: string[]) => Promise<void> | void }>> = {
+type Handler = { run: (args: string[]) => Promise<number | void> | number | void };
+
+const handlers: Record<CommandName, () => Promise<Handler>> = {
   start: () => import('./start.js'),
   mcp: () => import('./mcp.js'),
   hook: () => import('./hook.js'),
   record: () => import('./record.js'),
   config: () => import('./config.js'),
+  init: () => import('./init.js'),
 };
 
 export async function main(argv: string[]): Promise<number> {
-  const [first, ...rest] = argv;
-  const isFlag = first?.startsWith('-') ?? false;
-  const name = first === undefined || isFlag ? 'start' : first;
-  const args = first === undefined || isFlag ? argv : rest;
-  const load = handlers[name];
-  if (!load) {
-    process.stderr.write(`Unknown command: ${name}\nCommands: ${Object.keys(handlers).join(', ')}\n`);
+  const action = parseCli(argv);
+  if (action.kind === 'help') {
+    process.stdout.write(USAGE);
+    return 0;
+  }
+  if (action.kind === 'unknown') {
+    process.stderr.write(`Unknown command: ${action.name}\n\n${USAGE}`);
     return 1;
   }
-  const mod = await load();
-  await mod.run(args);
-  return 0;
+  const mod = await handlers[action.command]();
+  return (await mod.run(action.args)) ?? 0;
 }
 
 main(process.argv.slice(2)).then(

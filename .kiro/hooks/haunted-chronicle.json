@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Haunted Chronicle prompt signal",
+      "trigger": "UserPromptSubmit",
+      "action": {
+        "type": "command",
+        "command": "node ./dist/cli.js hook"
+      }
+    }
+  ]
+}

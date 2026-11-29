@@ -2,12 +2,18 @@ import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, normalize, resolve, sep } from "node:path";
-import type { WorldState } from "@core/types";
+import type { StateResponse } from "@core/api";
+import { deriveProblems } from "@core/problems";
+import type { Snapshot, WorldState } from "@core/types";
 
 /** Everything the HTTP layer needs from the village. Owned by `start.ts`. */
 export interface VillageHub {
   projectName: string;
+  /** Canonical project root, answered by `GET /__haunted_ping` for liveness checks (req 23.2). */
+  projectRoot: string;
   getWorld(): WorldState;
+  /** The Snapshot the current World_State was derived from (req 16.4). */
+  getSnapshot(): Snapshot;
   /** Applies a Prompt_Signal (idempotent) and returns the resulting phase. */
   promptSignal(): WorldState["phase"];
   /** Registers a listener for world updates; returns an unsubscribe function. */
@@ -18,8 +24,12 @@ export interface HttpOptions {
   hub: VillageHub;
   /** Directory holding the built Village (`dist/web`). Missing directory yields 404s. */
   webRoot?: string;
-  /** Preferred port. 0 lets the OS choose. Busy ports fall through to the next one. */
+  /** Preferred port. 0 lets the OS choose. Busy ports fall through to the next one unless `strictPort`. */
   port: number;
+  /** When true, a busy port rejects with EADDRINUSE instead of trying the next one. */
+  strictPort?: boolean;
+  /** Clock for `serverTimeMs` in `/api/state`. Defaults to `Date.now`. */
+  now?: () => number;
 }
 
 export interface RunningHttp {
@@ -44,7 +54,19 @@ const MIME: Record<string, string> = {
   ".map": "application/json; charset=utf-8",
 };
 
-/** SSE payload: the project name travels with every `world` message for the page title. */
+/**
+ * SSE payload: the project name travels with every `world` message for the page title. The whole
+ * World_State is sent, so `chronicle` (closed entries, phase-blind per req 15.9) is always included;
+ * the Village decides what to show (req 15.5).
+ */
+/**
+ * Body of `GET /api/state`: the real Snapshot and World_State with the problems derived from them.
+ * Never filtered by Phase or View_Mode, and holds no token (req 16.4, 16.12, 21.11).
+ */
+export function stateResponse(snapshot: Snapshot, world: WorldState, serverTimeMs: number): StateResponse {
+  return { snapshot, world, problems: deriveProblems(snapshot, world), serverTimeMs };
+}
+
 export function worldMessage(projectName: string, world: WorldState): string {
   return `event: world\ndata: ${JSON.stringify({ projectName, world })}\n\n`;
 }
@@ -96,8 +118,10 @@ function notFound(res: ServerResponse): void {
 
 function createHandler(opts: HttpOptions, getPort: () => number) {
   const { hub, webRoot } = opts;
+  const now = opts.now ?? Date.now;
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
-    // Reject foreign Host headers (DNS rebinding).
+    // Reject foreign Host headers (DNS rebinding) on every route, before routing (req 23.9).
+    // Only `127.0.0.1:<port>` and `localhost:<port>` pass; a missing Host fails too.
     const port = getPort();
     const host = req.headers.host;
     if (host !== `127.0.0.1:${port}` && host !== `localhost:${port}`) {
@@ -107,6 +131,22 @@ function createHandler(opts: HttpOptions, getPort: () => number) {
     }
     const url = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
     const method = req.method ?? "GET";
+
+    // Liveness probe for the one-server protocol (req 23.2). No token, no state.
+    if (url.pathname === "/__haunted_ping" && method === "GET") {
+      sendJson(res, 200, { app: "haunted-chronicle", projectRoot: hub.projectRoot, pid: process.pid });
+      return;
+    }
+
+    if (url.pathname === "/api/state") {
+      if (method !== "GET") {
+        res.writeHead(405, { allow: "GET" });
+        res.end();
+        return;
+      }
+      sendJson(res, 200, stateResponse(hub.getSnapshot(), hub.getWorld(), now()));
+      return;
+    }
 
     if (url.pathname === "/api/events" && method === "GET") {
       res.writeHead(200, {
@@ -165,13 +205,15 @@ function listenOn(server: Server, port: number): Promise<void> {
 export async function startHttp(opts: HttpOptions): Promise<RunningHttp> {
   let port = opts.port;
   const handler = createHandler(opts, () => port);
-  const server = createServer((req, res) => {
+  // requireHostHeader: false lets the handler answer a missing Host with 403 like any other bad Host,
+  // instead of Node's built-in 400.
+  const server = createServer({ requireHostHeader: false }, (req, res) => {
     handler(req, res).catch(() => {
       if (!res.headersSent) res.writeHead(500);
       res.end();
     });
   });
-  const tries = opts.port === 0 ? 1 : MAX_PORT_TRIES;
+  const tries = opts.port === 0 || opts.strictPort ? 1 : MAX_PORT_TRIES;
   for (let i = 0; ; i++) {
     try {
       await listenOn(server, opts.port === 0 ? 0 : opts.port + i);

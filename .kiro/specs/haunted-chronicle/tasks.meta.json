@@ -47,6 +47,14 @@
     "11.4 Write property test for the scheduler model": {
       "status": "passed",
       "lastRunTimestamp": 1795911275629
+    },
+    "12.5 Write property test for birth, death, and tombstones": {
+      "status": "passed",
+      "lastRunTimestamp": 1795924637622
+    },
+    "12.6 Write property test for entry shape": {
+      "status": "passed",
+      "lastRunTimestamp": 1795924788892
     }
   },
   "executionHistory": {
@@ -941,6 +949,253 @@
         "executionId": "43025422-1d07-4247-81f9-7993bba0f8ce",
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1795911920340
+      }
+    ],
+    "12.1 Implement event derivation, births, deaths, tombstones": [
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795923718223
+      },
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795923973260
+      }
+    ],
+    "12.2 Implement the Chronicler": [
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795923976989
+      },
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795924671670
+      }
+    ],
+    "12.5 Write property test for birth, death, and tombstones": [
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795923977333
+      },
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795924671379
+      }
+    ],
+    "12.3 Wire the Chronicler into the server": [
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795924675189
+      },
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795924970578
+      }
+    ],
+    "12.6 Write property test for entry shape": [
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795924675820
+      },
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795924971119
+      }
+    ],
+    "12.4 Build the Chronicle panel": [
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795924974320
+      },
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795925396731
+      }
+    ],
+    "12. Chronicle": [
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795925397024
+      }
+    ],
+    "13. Checkpoint - Sickness, tests, and Chronicle work": [
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795925400313
+      },
+      {
+        "executionId": "8806290f-2c5d-4fed-aa89-4df372a02690",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795925463701
+      }
+    ],
+    "12.9 Chronicler voice steering": [
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795926516956
+      },
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795926721478
+      }
+    ],
+    "13.1 CLI fixes": [
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795926517662
+      },
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795926721774
+      }
+    ],
+    "14.1 Implement shared problems and API contract": [
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795926726346
+      },
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795926915155
+      }
+    ],
+    "14.2 Implement server discovery and one-server protocol": [
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795926918479
+      },
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795927511201
+      }
+    ],
+    "14.3 Complete the HTTP API": [
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795927514381
+      },
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795927703747
+      }
+    ],
+    "14.4 Implement the hook and config printers": [
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795927707555
+      },
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795928092977
+      }
+    ],
+    "14.5 Implement the MCP thin client": [
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795927708239
+      },
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795928093397
+      }
+    ],
+    "14. HTTP API, hook, and MCP": [
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795928093543
+      }
+    ],
+    "15.1 Implement the pure init merge logic": [
+      {
+        "executionId": "a2a65ac7-cbef-448f-a197-3b808f549509",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795928103978
+      },
+      {
+        "executionId": "ff0829c9-b1f1-4acd-984d-3aed7d60318b",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795958635892
+      },
+      {
+        "executionId": "da28429c-58fe-4591-add5-3c1bcf353e4a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795958695971
+      },
+      {
+        "executionId": "da28429c-58fe-4591-add5-3c1bcf353e4a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795958737686
+      }
+    ],
+    "15.3 Implement the `init` subcommand": [
+      {
+        "executionId": "da28429c-58fe-4591-add5-3c1bcf353e4a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795958740150
+      },
+      {
+        "executionId": "da28429c-58fe-4591-add5-3c1bcf353e4a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795958813682
+      }
+    ],
+    "15.5 Run init on this repository": [
+      {
+        "executionId": "da28429c-58fe-4591-add5-3c1bcf353e4a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795958816223
+      },
+      {
+        "executionId": "da28429c-58fe-4591-add5-3c1bcf353e4a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795958857258
+      }
+    ],
+    "15. Init command": [
+      {
+        "executionId": "da28429c-58fe-4591-add5-3c1bcf353e4a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795958857486
+      }
+    ],
+    "16. Checkpoint - Kiro can ask what is haunting": [
+      {
+        "executionId": "da28429c-58fe-4591-add5-3c1bcf353e4a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795958859951
+      },
+      {
+        "executionId": "da28429c-58fe-4591-add5-3c1bcf353e4a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795958932306
       }
     ]
   }

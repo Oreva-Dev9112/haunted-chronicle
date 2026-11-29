@@ -8,6 +8,8 @@ import { JinxOverlay } from "./ui/JinxOverlay";
 import { IntroOverlay } from "./ui/IntroOverlay";
 import { Toggles } from "./ui/Toggles";
 import { useQuality } from "./state/quality";
+import { ChroniclePanel } from "./ui/ChroniclePanel";
+import { focusCamera } from "./state/cameraFocus";
 
 function App() {
   const { views, phase, jinxSeq } = useWorldStream();
@@ -21,6 +23,7 @@ function App() {
     <>
       <VillageScene view={view} quality={quality.tier} />
       {view && <IntroOverlay view={view} phase={phase} />}
+      {view && <ChroniclePanel view={view} onFocus={focusCamera} />}
       {reveal.playing && <JinxOverlay reducedMotion={reduced} durationMs={revealTiming(reduced).endMs} />}
       <Toggles mode={mode} phase={phase} onMode={setMode} onSendFirstPrompt={() => void sendFirstPrompt()} quality={quality.tier} onQuality={quality.setCap} />
     </>

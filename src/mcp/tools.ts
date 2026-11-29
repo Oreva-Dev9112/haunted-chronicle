@@ -1,0 +1,141 @@
+/**
+ * MCP tools (req 16.1, 16.3-16.6, 16.9, 16.10, 16.12). Every answer is built from one fresh
+ * `GET /api/state` of the live village server with pure core functions. Results never depend on
+ * Phase or View_Mode, and nothing is cached between calls.
+ */
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import type { StateResponse } from "@core/api";
+import { deriveProblems } from "@core/problems";
+import type { Problem } from "@core/types";
+import type { VillageClient } from "./client";
+
+export const TOOL_NAMES = ["whats_haunting", "world_status", "declare_finished"] as const;
+
+/** Refusal returned by `declare_finished` (req 13.4, 16.6). The tool never sets the Finished flag. */
+export const DECLARE_FINISHED_REFUSAL =
+  "Only the user can declare the project finished, by clicking \"It is finished\" on the village page. " +
+  "This tool does not set the Finished flag.";
+
+export interface HauntingItem {
+  path: string | null;
+  line: number | null;
+  description: string;
+}
+
+export interface WorldStatus {
+  phase: "cozy" | "cursed";
+  fileCount: number;
+  districtCount: number;
+  freedDistrictCount: number;
+  sickCitizenCount: number;
+  untickedTaskCount: number;
+  secretFindingCount: number;
+  finished: boolean;
+}
+
+/** The current problems of `state` as `{ path, line, description }` items (req 16.3, 16.4). */
+export function hauntingItems(state: Pick<StateResponse, "snapshot" | "world">): HauntingItem[] {
+  return deriveProblems(state.snapshot, state.world).map((p: Problem) => ({
+    path: p.path,
+    line: p.line,
+    description: p.description,
+  }));
+}
+
+function location(item: HauntingItem): string {
+  const path = item.path ?? "(project)";
+  return item.line === null ? path : `${path}:${item.line}`;
+}
+
+/** Plain-text rendering of `whats_haunting`: one `path:line - description` line per problem. */
+export function formatHaunting(items: readonly HauntingItem[]): string {
+  if (items.length === 0) return "Nothing is haunting this project. There are no problems.";
+  const head = `${items.length} problem${items.length === 1 ? "" : "s"} haunting this project:`;
+  return [head, ...items.map((i) => `- ${location(i)} - ${i.description}`)].join("\n");
+}
+
+/** Counts and flags of `world_status` (req 16.5), read from the real Snapshot and World_State. */
+export function worldStatus(state: Pick<StateResponse, "snapshot" | "world">): WorldStatus {
+  const { snapshot, world } = state;
+  return {
+    phase: world.phase,
+    fileCount: snapshot.files.length,
+    districtCount: world.districts.length,
+    freedDistrictCount: world.districts.filter((d) => d.freed).length,
+    sickCitizenCount: world.citizens.filter((c) => c.sick).length,
+    untickedTaskCount: snapshot.tasks.filter((t) => !t.done).length,
+    secretFindingCount: snapshot.secretFindings.length,
+    finished: world.finished,
+  };
+}
+
+export function formatWorldStatus(s: WorldStatus): string {
+  return [
+    `Phase: ${s.phase}`,
+    `Files: ${s.fileCount}`,
+    `Districts: ${s.districtCount}`,
+    `Freed districts: ${s.freedDistrictCount}`,
+    `Sick citizens: ${s.sickCitizenCount}`,
+    `Unticked tasks: ${s.untickedTaskCount}`,
+    `Secret findings: ${s.secretFindingCount}`,
+    `Finished: ${s.finished ? "yes" : "no"}`,
+  ].join("\n");
+}
+
+function errorResult(err: unknown): CallToolResult {
+  const text = err instanceof Error ? err.message : String(err);
+  return { isError: true, content: [{ type: "text", text }] };
+}
+
+export function registerTools(server: McpServer, client: VillageClient): void {
+  server.registerTool(
+    "whats_haunting",
+    {
+      title: "What's haunting the project",
+      description:
+        "List the real problems in this project: failing code (with file and line), files sick because they import failing code, " +
+        "possible secrets (pattern and line, never the value), and unticked spec tasks. An empty list means nothing is haunting it.",
+      annotations: { readOnlyHint: true },
+    },
+    async (): Promise<CallToolResult> => {
+      try {
+        const items = hauntingItems(await client.getState());
+        return { content: [{ type: "text", text: formatHaunting(items) }], structuredContent: { problems: items } };
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "world_status",
+    {
+      title: "Village status",
+      description:
+        "Phase, file, district, freed district, sick citizen, unticked task and secret finding counts, and the Finished flag of this project's village.",
+      annotations: { readOnlyHint: true },
+    },
+    async (): Promise<CallToolResult> => {
+      try {
+        const status = worldStatus(await client.getState());
+        return {
+          content: [{ type: "text", text: formatWorldStatus(status) }],
+          structuredContent: { ...status },
+        };
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    "declare_finished",
+    {
+      title: "Declare finished",
+      description: "Ask to declare the project finished. Only the user can do this, on the village page; this tool never sets the flag.",
+      annotations: { readOnlyHint: true },
+    },
+    async (): Promise<CallToolResult> => ({ content: [{ type: "text", text: DECLARE_FINISHED_REFUSAL }] }),
+  );
+}

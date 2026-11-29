@@ -378,29 +378,29 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Create `tests/server/runner.test.ts`: Vitest detection fixtures, timeout and crash with a slow fixture script, atomic rename
     - _Requirements: 22.1, 22.8, 22.9_
 
-- [ ] 12. Chronicle
-  - [ ] 12.1 Implement event derivation, births, deaths, tombstones
+- [x] 12. Chronicle
+  - [x] 12.1 Implement event derivation, births, deaths, tombstones
     - Create `src/core/events.ts` and update `deriveWorldState`: events with `seq` and `atMs = ctx.nowMs`; no births for the initial scan; death only for deleted paths; Tombstones for dead paths, removed on re-creation; rename gives one death and one birth; no events for paths entering or leaving the 300-file window; also sickness, healing, secret, freed, task, and finished events
     - _Requirements: 14.9, 14.11, 21.6, 24.1, 24.2, 24.3, 24.5, 24.6, 24.8, 24.9, 24.10_
 
-  - [ ] 12.2 Implement the Chronicler
+  - [x] 12.2 Implement the Chronicler
     - Create `src/core/chronicle.ts`: template families per event type, variant by `citizenSeed(path)`, at most 30 words, no emoji, Evidence_Line path must be in `everSeenPaths`, no entry otherwise; pure reducer `reduceChronicle(world, events, ctx)` that groups same-type events within 3000 ms of the anchor `atMs`, closes quiet groups on `ctx.nowMs`, and picks the lowest-seed path as representative
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.10, 15.9, 21.8_
 
-  - [ ] 12.3 Wire the Chronicler into the server
+  - [x] 12.3 Wire the Chronicler into the server
     - In `src/server/http.ts` and `start.ts`: run the reducer on each derivation and on a timer tick with no events so groups close; include `chronicle` in streamed `world`
     - _Requirements: 14.1, 15.5, 15.9_
 
-  - [ ] 12.4 Build the Chronicle panel
+  - [x] 12.4 Build the Chronicle panel
     - Create `src/web/ui/ChroniclePanel.tsx`: parchment panel "The Chronicle", newest first, handwritten text plus monospace Evidence_Line, only in Cursed view, entries filtered by `seq >= jinxSeq`; clicking an entry moves the camera to the house or Tombstone; the Chronicler orb itself is rendered by task 9.17
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 15.6, 15.7, 15.8_
 
-  - [ ]* 12.5 Write property test for birth, death, and tombstones
+  - [x]* 12.5 Write property test for birth, death, and tombstones
     - Create `tests/core/p21-births-deaths.test.ts`
     - **Property 21: Birth, death, and tombstone consistency**
     - **Validates: Requirements 24.1, 24.2, 24.3, 24.4, 24.5, 24.6, 24.7, 24.8, 24.9, 21.6**
 
-  - [ ]* 12.6 Write property test for entry shape
+  - [x]* 12.6 Write property test for entry shape
     - Create `tests/core/p10-entry-shape.test.ts`
     - **Property 10: Chronicle entry shape**
     - **Validates: Requirements 14.2, 14.3, 14.4**
@@ -415,28 +415,39 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - **Property 12: Chronicle grouping**
     - **Validates: Requirements 14.7**
 
-- [ ] 13. Checkpoint - Sickness, tests, and Chronicle work
+  - [x] 12.9 Chronicler voice steering
+    - Create `.kiro/steering/chronicler.md` with front matter `inclusion: fileMatch` matching `src/core/chronicle.ts`, `src/core/events.ts`, and `src/web/ui/ChroniclePanel.tsx`; describe the voice taken from the existing templates: at most 30 words, gothic and calm, speaks to the user as "you", menacing but never cruel, no jokes, no emoji, no exclamation marks, every line true with the real file in the Evidence_Line
+    - The story text never uses code words (file, function, bug, test, commit, error); it uses world words instead (house, quarter, road, fever, stone, the book)
+    - Fix the `citizen_sick` template "A test cried out in the night" so it uses no code word
+    - Add a test that no template contains those code words
+    - _Requirements: 14.2, 14.3, 14.4_
+
+- [x] 13. Checkpoint - Sickness, tests, and Chronicle work
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 14. HTTP API, hook, and MCP
-  - [ ] 14.1 Implement shared problems and API contract
+  - [x] 13.1 CLI fixes
+    - `--help` prints usage and exits instead of starting a server; `start --port <n>` binds the given port
+    - _Requirements: 1.1_
+
+- [x] 14. HTTP API, hook, and MCP
+  - [x] 14.1 Implement shared problems and API contract
     - Create `src/core/problems.ts` (`deriveProblems(snapshot, world)` covering Sickness_Sources, sick-by-import, secrets, unticked tasks, ignoring Phase) and `src/core/api.ts` (`StateResponse`, `parseStateResponse` returning `{ error }`)
     - _Requirements: 16.3, 16.4, 16.9, 16.10, 16.12, 21.11_
 
-  - [ ] 14.2 Implement server discovery and one-server protocol
+  - [x] 14.2 Implement server discovery and one-server protocol
     - Create `src/server/server-info.ts`: exclusive `wx` create of `.haunted/server.json` with `port: null`, then atomic rewrite with the real port, liveness via `process.kill(pid, 0)` and `GET /__haunted_ping` matching `projectRoot`, stale replacement, removal on clean shutdown
     - Make `start` print the live server's URL instead of starting a second one
     - _Requirements: 1.6, 23.1, 23.2, 23.3, 23.4, 23.8_
 
-  - [ ] 14.3 Complete the HTTP API
+  - [x] 14.3 Complete the HTTP API
     - In `src/server/http.ts`: add `GET /__haunted_ping`, `GET /api/state` (`{ snapshot, world, problems, serverTimeMs }`, no token), reject any `Host` not `127.0.0.1:<port>` or `localhost:<port>` with 403
     - _Requirements: 16.4, 23.2, 23.7, 23.9_
 
-  - [ ] 14.4 Implement the hook and config printers
+  - [x] 14.4 Implement the hook and config printers
     - Create `src/cli/hook.ts` (drain stdin, read `server.json`, stale pid check, POST with 500 ms timeout, always exit 0 with no output) and `src/cli/config.ts` (`config hook`, `config mcp` snippets using `node <abs>/dist/cli.js <subcommand>`)
     - _Requirements: 8.1, 8.2, 8.3, 16.8_
 
-  - [ ] 14.5 Implement the MCP thin client
+  - [x] 14.5 Implement the MCP thin client
     - Create `src/mcp/client.ts` (ensure server: read `server.json`, ping, spawn detached `start --no-open`, poll up to 10 s, log URL to stderr only, bounded fetch with `parseStateResponse`), `tools.ts` (`whats_haunting`, `world_status`; `declare_finished` returns the refusal for now), `prompt.ts` (`whats-haunting-my-world`), `index.ts` (stdio, stdout carries protocol only)
     - The MCP process never scans, watches, runs tests, or computes a World_State
     - _Requirements: 16.1, 16.2, 16.3, 16.5, 16.7, 16.9, 16.10, 16.11, 16.12, 23.5, 23.6, 23.7_
@@ -455,8 +466,8 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Create `tests/cli/hook.test.ts` (no file, stale file, live stub, stub that never answers: exit 0, empty output, under 1 s) and `tests/mcp/tools.test.ts` (tool and prompt registration, auto-start with clean stdout, no project files opened besides `server.json`, port fallback, stale file replacement)
     - _Requirements: 1.4, 8.2, 8.3, 16.1, 16.2, 16.11, 23.4, 23.5, 23.6_
 
-- [ ] 15. Init command
-  - [ ] 15.1 Implement the pure init merge logic
+- [x] 15. Init command
+  - [x] 15.1 Implement the pure init merge logic
     - Create `src/cli/init-merge.ts` with no file or process access: `resolveCommandForm(argv1, platform, options)` returns the command form to write, `buildHookDefinition(form)`, `mergeHookFile(existingText | null, form)`, and `mergeMcpConfig(existingText | null, form)`, each returning `{ ok: true, text, changed }` or `{ ok: false, error }`
     - Command forms: when the CLI runs from a local build or `npm link` use `node <absolute path to dist/cli.js> <subcommand>`; when the path is inside an npx cache (a `_npx` path segment) use `npx --yes github:Oreva-Dev9112/haunted-chronicle <subcommand>`, because the cache path does not last; an option `relative: true` writes `node ./dist/cli.js <subcommand>` for a repository that builds the tool itself
     - Hook file `.kiro/hooks/haunted-chronicle.json`: `{ "version": "v1", "hooks": [ { "name": "Haunted Chronicle prompt signal", "trigger": "UserPromptSubmit", "action": { "type": "command", "command": "<form> hook" } } ] }`; merging adds this hook to an existing `hooks` array only when no hook with that name exists, and leaves every other hook and field untouched
@@ -469,7 +480,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Merging twice equals merging once; every pre-existing server, hook, and key is still present and equal after a merge; an existing `haunted-chronicle` entry is never replaced; invalid JSON and wrong shapes return an error and no text
     - **Validates: Requirements 8.1, 16.8**
 
-  - [ ] 15.3 Implement the `init` subcommand
+  - [x] 15.3 Implement the `init` subcommand
     - Create `src/cli/init.ts` and route `init` in `src/cli/index.ts`: target is the current directory, or `--dir <path>`; flag `--relative` selects the repository-local form
     - Read both existing files first and compute both merges; if either file holds invalid JSON, write nothing, print which file is invalid and why, and exit with status 1
     - Create `.kiro/hooks` and `.kiro/settings` when missing; write each changed file through a temp file and rename; skip unchanged files; print one line per file saying `created`, `updated`, or `unchanged`; running twice changes nothing
@@ -479,12 +490,12 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Create `tests/cli/init.test.ts` with temp directories: empty project creates both files; existing unrelated hooks and servers survive; second run leaves file bytes and modification times unchanged; invalid JSON in either file leaves both files untouched and exits 1; `--dir` and `--relative` behave as described
     - _Requirements: 8.1, 16.8_
 
-  - [ ] 15.5 Run init on this repository
+  - [x] 15.5 Run init on this repository
     - Build with `npm run build:node`, then run `node dist/cli.js init --relative` in the repository root so `.kiro/hooks/haunted-chronicle.json` and `.kiro/settings/mcp.json` hold the real hook and MCP server entries using repository-relative commands (no machine-specific absolute paths)
     - Confirm with `git check-ignore` that neither file is ignored, so they are committed with the repository
     - _Requirements: 8.1, 16.8_
 
-- [ ] 16. Checkpoint - Kiro can ask what is haunting
+- [x] 16. Checkpoint - Kiro can ask what is haunting
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 17. Finish gate
@@ -685,8 +696,8 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 34, "tasks": ["12.1"] },
     { "id": 35, "tasks": ["12.2", "12.5"] },
     { "id": 36, "tasks": ["12.3", "12.6", "12.7", "12.8"] },
-    { "id": 37, "tasks": ["12.4"] },
-    { "id": 38, "tasks": ["13"] },
+    { "id": 37, "tasks": ["12.4", "12.9"] },
+    { "id": 38, "tasks": ["13.1"] },
     { "id": 39, "tasks": ["14.1"] },
     { "id": 40, "tasks": ["14.2", "14.6"] },
     { "id": 41, "tasks": ["14.3", "14.7"] },

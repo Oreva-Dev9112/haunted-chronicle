@@ -133,6 +133,8 @@ export interface WorldState {
   chronicleOpen: OpenGroup[];
   everSeenPaths: string[];
   omittedFileCount: number;
+  /** Ids (`specName:line`) of unticked Tasks, sorted; lets the next derivation detect task_ticked. */
+  openTaskIds: string[];
 }
 
 // --- Problems (shared by server and MCP) ---
