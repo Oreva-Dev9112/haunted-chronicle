@@ -99,6 +99,8 @@ sequenceDiagram
     M-->>A: refusal message, or "already declared by the user"
 ```
 
+The dawn (req 13.8): `cursedView` carries `finished`; the Cozy_View always has `finished: false`. `src/web/state/dawn.ts` holds the pure helpers (`dawnTarget`, `stepDawn`, light, fog, bat, eye, ring and title mappings) and the scene reads one shared dawn value (0 to 1), never `WorldState`.
+
 ## Package, Module Layout and Build
 
 ### Single package layout

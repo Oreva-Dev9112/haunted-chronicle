@@ -9,6 +9,9 @@ import { cursedView } from "@core/view";
 import type { Snapshot, WorldState } from "@core/types";
 import { FinishButton } from "../../src/web/ui/FinishButton";
 import { FinishedBanner } from "../../src/web/ui/FinishedBanner";
+import { IntroOverlay } from "../../src/web/ui/IntroOverlay";
+import { setDawn } from "../../src/web/state/dawnStore";
+import { stepDawn } from "../../src/web/state/dawn";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -155,5 +158,28 @@ describe("finished village", () => {
   it("the not-finished cursed view still shows dark and red glow", () => {
     const view = cursedView(build({}).world);
     expect(view.districts[0]!.dark && view.districts[0]!.redGlow).toBe(true);
+  });
+});
+
+describe("title at the finish", () => {
+  const title = (finished: boolean) => {
+    const view = cursedView(build({ finished }).world, "my-project");
+    act(() => setDawn(stepDawn(0, finished ? 1 : 0, 0, true)));
+    act(() => root.render(createElement(IntroOverlay, { view, phase: "cursed" })));
+    return host.querySelector("header")!.textContent;
+  };
+  afterEach(() => act(() => setDawn(0)));
+
+  it("shows the project name when finished and Nevermerge again when the flag clears", () => {
+    expect(title(false)).toBe("Nevermerge");
+    expect(title(true)).toBe("my-project");
+    expect(title(false)).toBe("Nevermerge");
+  });
+
+  it("cross-fades in between", () => {
+    const view = cursedView(build({ finished: true }).world, "my-project");
+    act(() => setDawn(0.5));
+    act(() => root.render(createElement(IntroOverlay, { view, phase: "cursed" })));
+    expect(host.querySelector("header")!.textContent).toBe("Nevermerge" + "my-project");
   });
 });

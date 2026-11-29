@@ -66,6 +66,11 @@ export interface VillageViewModel {
   /** Dark orb with a red ring above the Castle. */
   chronicler: boolean;
   deadTrees: boolean;
+  /**
+   * The Finished flag of the real world, carried by the Cursed_View only. The scene turns it into the dawn.
+   * The Cozy_View is always false so that it stays independent of the real state.
+   */
+  finished: boolean;
 }
 
 /**
@@ -113,6 +118,7 @@ export function cozyView(ws: WorldState, projectName: string | null = null): Vil
     bats: false,
     chronicler: false,
     deadTrees: false,
+    finished: false,
   };
 }
 
@@ -173,5 +179,6 @@ export function cursedView(ws: WorldState, projectName: string | null = null): V
     bats: true,
     chronicler: true,
     deadTrees: true,
+    finished: ws.finished === true,
   };
 }

@@ -5,6 +5,8 @@ import type { Ambience, CloudStyle } from "@core/view";
 import { useKit, type KitPart } from "./kit";
 import { useReducedMotion } from "../state/reducedMotion";
 import { CLOUD_OPACITY, cloudPlacement, cloudScale, cloudSlots } from "./sceneMath";
+import { cloudDawnColor, cloudDawnOpacity, dawnFogRange, dawnLook, dawnSky } from "../state/dawn";
+import { getDawn } from "../state/dawnStore";
 
 export const CLOUD_MODELS = [31, 32] as const;
 
@@ -112,8 +114,30 @@ function Clouds({ style, still, islandRadius, scale }: { style: CloudStyle; stil
     });
   };
 
+  // Dark clouds turn warm white and golden with the dawn (the scene value, not the world state).
+  const lastDawn = useRef(-1);
+  const paintDawn = () => {
+    const d = style === "dark" ? getDawn() : 0;
+    if (d === lastDawn.current || !styled) return;
+    lastDawn.current = d;
+    const color = d > 0 ? cloudDawnColor(d) : "#3a3644";
+    const opacity = style === "dark" ? cloudDawnOpacity(d) : CLOUD_OPACITY.day;
+    for (const list of styled)
+      for (const p of list)
+        for (const m of Array.isArray(p.material) ? p.material : [p.material]) {
+          const sm = m as THREE.MeshStandardMaterial;
+          if (style === "dark" && sm.color) sm.color.set(color);
+          sm.opacity = opacity;
+        }
+  };
+  useLayoutEffect(() => {
+    lastDawn.current = -1;
+    paintDawn();
+  }, [styled]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Drift is the elapsed time; under reduced motion the clouds stay at their start positions.
   useFrame(({ clock }) => {
+    paintDawn();
     if (!still) place(clock.elapsedTime);
   });
   useLayoutEffect(() => {
@@ -163,24 +187,44 @@ interface Cur {
   hg: THREE.Color;
   hI: number;
   exposure: number;
+  near: number;
+  far: number;
+  /** Sky gradient colours, used while the dawn is above 0. */
+  skyTop: THREE.Color;
+  skyBottom: THREE.Color;
+  dawn: number;
 }
 
-const curOf = (l: Look, k: number): Cur => ({
-  bg: new THREE.Color(l.bg),
-  fog: new THREE.Color(l.fog),
-  sun: new THREE.Color(l.sun),
-  sunI: l.sunIntensity,
-  pos: new THREE.Vector3(...l.sunPos).multiplyScalar(k),
-  hs: new THREE.Color(l.hemiSky),
-  hg: new THREE.Color(l.hemiGround),
-  hI: l.hemiIntensity,
-  exposure: l.exposure,
-});
+const curOf = (l: Look, k: number, dawn: number, range: readonly [number, number]): Cur => {
+  const sky = dawnSky(NIGHT.bg, dawn);
+  return {
+    near: range[0],
+    far: range[1],
+    skyTop: new THREE.Color(sky.top),
+    skyBottom: new THREE.Color(sky.bottom),
+    dawn,
+    bg: new THREE.Color(l.bg),
+    fog: new THREE.Color(l.fog),
+    sun: new THREE.Color(l.sun),
+    sunI: l.sunIntensity,
+    pos: new THREE.Vector3(...l.sunPos).multiplyScalar(k),
+    hs: new THREE.Color(l.hemiSky),
+    hg: new THREE.Color(l.hemiGround),
+    hI: l.hemiIntensity,
+    exposure: l.exposure,
+  };
+};
+
+/** The finish dawn only changes the night look; the day look is never touched by it. */
+const dawnFor = (a: Ambience): number => (a === "night" ? getDawn() : 0);
+const lookAt = (a: Ambience, dawn: number): Look => (a === "night" ? dawnLook(NIGHT, dawn) : DAY);
+const rangeAt = (a: Ambience, dawn: number, base: readonly [number, number]): [number, number] => (a === "night" ? dawnFogRange(base, dawn) : [base[0], base[1]]);
 
 /**
  * Sun (shadow casting, 2048 map), hemisphere light, fog, background, tone-mapping exposure and
  * drifting clouds. Cozy day or cursed night. Reduced motion cuts straight to the target; otherwise
- * values ease over about a second (no flash).
+ * values ease over about a second (no flash). While the cursed look dawns (the finish moment) the
+ * look follows the dawn value directly: a warm low sun, a peach to blue sky and fog that lifts.
  */
 export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE_DISTANCE }: SkyProps) {
   const reduced = useReducedMotion();
@@ -188,13 +232,27 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
   const gl = useThree((s) => s.gl);
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
-  const [near, far] = fogRange(cameraDistance);
+  const base = fogRange(cameraDistance);
+  const [near, far] = base;
   const k = Math.max(islandRadius, 1) / 9;
-  const target = lookFor(ambience);
+  const d0 = dawnFor(ambience);
+  const target = lookAt(ambience, d0);
 
   const fog = useMemo(() => new THREE.Fog(target.fog, near, far), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const cur = useRef<Cur>(curOf(target, k));
+  const cur = useRef<Cur>(curOf(target, k, d0, rangeAt(ambience, d0, base)));
   const fresh = useRef(true);
+  const lastDawn = useRef(d0);
+
+  // Warm gradient sky for the dawn, painted on a tiny canvas.
+  const gradient = useMemo(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 2;
+    canvas.height = 256;
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return { canvas, texture };
+  }, []);
+  useEffect(() => () => gradient.texture.dispose(), [gradient]);
 
   const apply = (c: Cur) => {
     if (sun.current) {
@@ -208,7 +266,20 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
       hemi.current.intensity = c.hI;
     }
     fog.color.copy(c.fog);
-    scene.background = c.bg;
+    fog.near = c.near;
+    fog.far = c.far;
+    if (c.dawn > 0) {
+      const ctx = gradient.canvas.getContext("2d");
+      if (ctx) {
+        const g = ctx.createLinearGradient(0, 0, 0, gradient.canvas.height);
+        g.addColorStop(0, c.skyTop.getStyle());
+        g.addColorStop(1, c.skyBottom.getStyle());
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, gradient.canvas.width, gradient.canvas.height);
+        gradient.texture.needsUpdate = true;
+        scene.background = gradient.texture;
+      } else scene.background = c.bg;
+    } else scene.background = c.bg;
     gl.toneMappingExposure = c.exposure;
   };
 
@@ -222,32 +293,50 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
   }, [scene, fog, gl]);
 
   useLayoutEffect(() => {
-    fog.near = near;
-    fog.far = far;
-  }, [fog, near, far]);
+    const [n, f] = rangeAt(ambience, dawnFor(ambience), [near, far]);
+    fog.near = n;
+    fog.far = f;
+    cur.current.near = n;
+    cur.current.far = f;
+  }, [fog, near, far, ambience]);
 
   // Reduced motion (or first paint): cut straight to the target values with no transition.
   useLayoutEffect(() => {
     if (!reduced && !fresh.current) return;
     fresh.current = false;
-    cur.current = curOf(target, k);
+    const d = dawnFor(ambience);
+    lastDawn.current = d;
+    cur.current = curOf(lookAt(ambience, d), k, d, rangeAt(ambience, d, [near, far]));
     apply(cur.current);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Otherwise ease toward the target: a slow fade, never a flash.
   useFrame((_, dt) => {
+    const d = dawnFor(ambience);
+    const look = lookAt(ambience, d);
+    const range = rangeAt(ambience, d, [near, far]);
+    // The dawn value already eases over seconds (or cuts under reduced motion): follow it exactly.
+    if (d !== lastDawn.current) {
+      lastDawn.current = d;
+      cur.current = curOf(look, k, d, range);
+      apply(cur.current);
+      return;
+    }
     if (reduced) return;
+    // Otherwise ease toward the target: a slow fade, never a flash.
     const c = cur.current;
     const e = 1 - Math.exp(-Math.min(dt, 0.1) * 2.5);
-    c.bg.lerp(new THREE.Color(target.bg), e);
-    c.fog.lerp(new THREE.Color(target.fog), e);
-    c.sun.lerp(new THREE.Color(target.sun), e);
-    c.sunI += (target.sunIntensity - c.sunI) * e;
-    c.pos.lerp(new THREE.Vector3(...target.sunPos).multiplyScalar(k), e);
-    c.hs.lerp(new THREE.Color(target.hemiSky), e);
-    c.hg.lerp(new THREE.Color(target.hemiGround), e);
-    c.hI += (target.hemiIntensity - c.hI) * e;
-    c.exposure += (target.exposure - c.exposure) * e;
+    c.bg.lerp(new THREE.Color(look.bg), e);
+    c.fog.lerp(new THREE.Color(look.fog), e);
+    c.sun.lerp(new THREE.Color(look.sun), e);
+    c.sunI += (look.sunIntensity - c.sunI) * e;
+    c.pos.lerp(new THREE.Vector3(...look.sunPos).multiplyScalar(k), e);
+    c.hs.lerp(new THREE.Color(look.hemiSky), e);
+    c.hg.lerp(new THREE.Color(look.hemiGround), e);
+    c.hI += (look.hemiIntensity - c.hI) * e;
+    c.exposure += (look.exposure - c.exposure) * e;
+    c.near += (range[0] - c.near) * e;
+    c.far += (range[1] - c.far) * e;
+    c.dawn = d;
     apply(c);
   });
 

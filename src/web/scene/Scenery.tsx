@@ -7,6 +7,8 @@ import type { VillageViewModel } from "@core/view";
 import { useKit, type KitPart } from "./kit";
 import { HEX_SIZE, tileToWorld } from "./tiles";
 import { NIGHT_DARK } from "./tint";
+import { dawnTint, quantiseDawn } from "../state/dawn";
+import { useDawnSelector } from "../state/dawnStore";
 import { useReducedMotion } from "../state/reducedMotion";
 
 interface Placed {
@@ -141,7 +143,8 @@ export function Scenery({ view }: { view: VillageViewModel }) {
     return map;
   }, [scenery, view.deadTrees]);
 
-  const tint = useMemo(() => (view.ambience === "night" ? new THREE.Color(NIGHT_DARK) : undefined), [view.ambience]);
+  const dawn = useDawnSelector(quantiseDawn);
+  const tint = useMemo(() => (view.ambience === "night" ? new THREE.Color(dawnTint(NIGHT_DARK, dawn)) : undefined), [view.ambience, dawn]);
   const deadModels = useMemo(() => new Set<number>(SCENERY_MODELS.deadTrees), []);
 
   const water = useMemo<Placed[]>(() => scenery.water.map((tile) => ({ tile, rotation: 0 })), [scenery]);

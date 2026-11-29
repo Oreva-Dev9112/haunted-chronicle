@@ -272,6 +272,7 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memor
 5. IF a Snapshot change causes an unticked Task, a Sick Citizen, or a secret finding to appear after Finished is set, THEN THE World_Engine SHALL clear the Finished flag.
 6. THE World_Engine SHALL leave the Finished flag unchanged by Snapshots, Prompt_Signals, test results, and Task changes that leave all Tasks ticked, no Citizen Sick, and no secret finding present.
 7. WHEN the Finished flag is set, THE Village SHALL render no Dark District and no Sick District.
+8. WHILE the Finished flag is set and the View_Mode is Cursed, THE Village SHALL show the Project's real name instead of "Nevermerge", with a warm sunrise (low gold sun, lifted fog, warm clouds, no bats, closed Castle eyes, gold Chronicler ring) that eases in over about 4 seconds, and SHALL ease back to the cursed look and the title "Nevermerge" over about 1.5 seconds when the flag clears; WHILE Reduced_Motion is enabled these changes SHALL be instant.
 
 ### Requirement 14: Chronicle entries
 

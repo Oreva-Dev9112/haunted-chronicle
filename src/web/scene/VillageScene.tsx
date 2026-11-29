@@ -20,6 +20,8 @@ import { Bats } from "./Bats";
 import { ChroniclerOrb } from "./ChroniclerOrb";
 import { PostFx } from "./PostFx";
 import { districtNightTints, NIGHT_DARK } from "./tint";
+import { dawnTint, quantiseDawn } from "../state/dawn";
+import { useDawnSelector } from "../state/dawnStore";
 import { DistrictGlow } from "./DistrictGlow";
 import { HealEffect } from "./HealEffect";
 import { REFERENCE_FOV, fitCamera, islandRadiusOf } from "./camera";
@@ -89,6 +91,7 @@ function Island({
   const [hovered, setHovered] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
+  const dawn = useDawnSelector(quantiseDawn);
   const radius = useMemo(() => islandRadiusOf(view), [view.citizens, view.tombstones]);
 
   // Grass under the whole island, tinted per district. Houses, scenery and water are separate components.
@@ -97,8 +100,8 @@ function Island({
     const key = (t: Tile) => `${t.q},${t.r}`;
     const byKey = new Map<string, Item>();
     // Night: ground follows the prototype's variants. Freed districts lit, sick red, the rest dark.
-    const night = districtNightTints(view);
-    const free = new THREE.Color(night.size > 0 ? NIGHT_DARK : "#ffffff");
+    const night = districtNightTints(view, dawn);
+    const free = new THREE.Color(night.size > 0 ? dawnTint(NIGHT_DARK, dawn) : "#ffffff");
     for (const c of view.citizens) {
       const tint = DISTRICT_TINTS[(districtIndex.get(c.districtId) ?? 0) % DISTRICT_TINTS.length]!;
       byKey.set(key(c.tile), { tile: c.tile, color: night.size > 0 ? (night.get(c.districtId) ?? free) : new THREE.Color(tint) });
@@ -112,7 +115,7 @@ function Island({
       }
     }
     return tiles;
-  }, [view.citizens, view.districts, view.ambience, radius]);
+  }, [view.citizens, view.districts, view.ambience, radius, dawn]);
 
   // God view: fit the whole island on load and whenever the island size changes.
   const fitted = useRef(0);

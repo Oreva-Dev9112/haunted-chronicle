@@ -12,6 +12,8 @@ import { ChroniclePanel } from "./ui/ChroniclePanel";
 import { FinishButton } from "./ui/FinishButton";
 import { FinishedBanner } from "./ui/FinishedBanner";
 import { focusCamera } from "./state/cameraFocus";
+import { dawnTarget } from "./state/dawn";
+import { useDawnDriver } from "./state/dawnStore";
 
 function App() {
   const { views, phase, jinxSeq, finished, canFinish } = useWorldStream();
@@ -21,6 +23,8 @@ function App() {
   const reveal = useJinxReveal(views !== null, jinxSeq, reduced, () => setMode("cursed"));
   // Until the swap, keep the cozy projection; then show cursedView of the current state.
   const view = views ? (reveal.swapped ? views[mode] : views.cozy) : null;
+  // The finish dawn follows the Cursed_View's `finished` flag only; the Cozy_View keeps the cozy look.
+  useDawnDriver(dawnTarget(view), reduced);
   return (
     <>
       <VillageScene view={view} quality={quality.tier} />

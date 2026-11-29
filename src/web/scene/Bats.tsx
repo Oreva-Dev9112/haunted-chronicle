@@ -5,6 +5,8 @@ import type { VillageViewModel } from "@core/view";
 import { useReducedMotion } from "../state/reducedMotion";
 import { islandRadiusOf, islandScale } from "./camera";
 import { BAT_SCALE, batOrbitPoint, keepAwayFrom } from "./sceneMath";
+import { batFlight } from "../state/dawn";
+import { getDawn, useDawnSelector } from "../state/dawnStore";
 
 export interface BatParams {
   count: number;
@@ -42,9 +44,14 @@ function Bat({ index, params, islandRadius, scale }: { index: number; params: Ba
     const cam = camera.position;
     // A bat that would come close to the camera (for example when the user zooms in) is pushed out.
     const p = keepAwayFrom(orbit, [cam.x, cam.y, cam.z]);
+    // At the finish the flock leaves: drifts outward and up, and shrinks away.
+    const fly = batFlight(getDawn());
     const g = body.current;
     if (g) {
-      g.position.set(p[0], p[1], p[2]);
+      const r = Math.hypot(p[0], p[2]) || 1;
+      const out = (fly.outward * scale) / r;
+      g.position.set(p[0] + p[0] * out, p[1] + fly.up * scale, p[2] + p[2] * out);
+      g.scale.setScalar(params.scale * BAT_SCALE * Math.max(fly.scale, 0.0001));
       const next = batOrbitPoint(index, params.count, t + 0.05, params.speed, islandRadius, scale);
       g.rotation.y = Math.PI / 2 - Math.atan2(next[2] - orbit[2], next[0] - orbit[0]);
     }
@@ -60,13 +67,17 @@ function Bat({ index, params, islandRadius, scale }: { index: number; params: Ba
   );
 }
 
-/** A small flock circling above the island; only present when the view's `bats` flag is set. */
+/**
+ * A small flock circling above the island. The view's `bats` flag stays "this is the night flock";
+ * the finish dawn is separate: the bats fly off by dawn 0.6 and are not rendered after that.
+ */
 export function Bats({ view, reducedMotion }: { view: VillageViewModel; reducedMotion?: boolean }) {
   const system = useReducedMotion();
   const reduced = reducedMotion ?? system;
   const islandRadius = useMemo(() => islandRadiusOf(view), [view.citizens, view.tombstones]);
   const scale = islandScale(islandRadius);
-  if (!view.bats) return null;
+  const here = useDawnSelector((d) => batFlight(d).present);
+  if (!view.bats || !here) return null;
   const params = batParams(reduced);
   return (
     <group>

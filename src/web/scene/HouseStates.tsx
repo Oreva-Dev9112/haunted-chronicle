@@ -5,6 +5,8 @@ import type { Tile } from "@core/types";
 import { ModelGroup } from "./Houses";
 import { useKit } from "./kit";
 import { houseNightTints } from "./tint";
+import { quantiseDawn } from "../state/dawn";
+import { useDawnSelector } from "../state/dawnStore";
 
 /** Pure: kit model index for a non-normal house state, or null for "normal". */
 export function modelForHouseState(state: HouseState, seed: number): number | null {
@@ -37,7 +39,8 @@ export function buildHouseStateGroups(view: Pick<VillageViewModel, "citizens">):
 export function HouseStates({ view }: { view: VillageViewModel }) {
   const kit = useKit();
   const groups = useMemo(() => buildHouseStateGroups(view), [view.citizens]);
-  const tints = useMemo(() => houseNightTints(view), [view.ambience, view.districts, view.citizens]);
+  const dawn = useDawnSelector(quantiseDawn);
+  const tints = useMemo(() => houseNightTints(view, dawn), [view.ambience, view.districts, view.citizens, dawn]);
   return (
     <group>
       {[...groups].map(([model, tiles]) => (

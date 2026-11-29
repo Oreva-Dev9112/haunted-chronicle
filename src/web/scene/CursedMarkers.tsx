@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { KIT } from "@core/kit";
 import { CASTLE_TILE } from "@core/layout";
@@ -6,6 +7,8 @@ import type { Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { useKit, type Kit, type KitPart } from "./kit";
 import { tileToWorld } from "./tiles";
+import { castleEyeOpenness } from "../state/dawn";
+import { getDawn, useDawnSelector } from "../state/dawnStore";
 
 /** Gravestone offset from its house tile centre (beside the door, in the yard) and scale. */
 export const GRAVESTONE_OFFSET: readonly [number, number] = [-0.55, 0.5];
@@ -63,8 +66,14 @@ const EYE_COLOR = new THREE.Color(1, 1, 1).multiplyScalar(CASTLE_EYE.glow);
 /** Two thin glowing white slits in the dark Castle's upper windows. Static: no blinking or flashing. */
 function CastleEyes() {
   const [x, z] = tileToWorld(CASTLE_TILE);
+  const group = useRef<THREE.Group>(null);
+  // The slits close (scale y to nothing) as the dawn rises and reopen when it falls back.
+  useFrame(() => {
+    const g = group.current;
+    if (g) g.scale.y = castleEyeOpenness(getDawn());
+  });
   return (
-    <group name="castle-eyes" position={[x, CASTLE_EYE.y, z + CASTLE_EYE.z]}>
+    <group ref={group} name="castle-eyes" position={[x, CASTLE_EYE.y, z + CASTLE_EYE.z]}>
       {[-1, 1].map((s) => (
         // Slanted inward and down toward the middle, like a frown.
         <mesh key={s} position={[s * CASTLE_EYE.dx, 0, 0]} rotation={[0, 0, s * CASTLE_EYE.tilt]}>
@@ -81,11 +90,12 @@ export function CursedMarkers({ view }: { view: VillageViewModel }) {
   const kit = useKit();
   const graves = useMemo(() => gravestoneTiles(view), [view.citizens]);
   const tombs = useMemo(() => tombstoneTiles(view), [view.tombstones]);
+  const eyesVisible = useDawnSelector((d) => castleEyeOpenness(d) > 0);
   return (
     <group name="cursed-markers">
       <Markers kit={kit} model={KIT.GRAVESTONE} tiles={graves} offset={GRAVESTONE_OFFSET} scale={GRAVESTONE_SCALE} />
       <Markers kit={kit} model={KIT.GRAVE} tiles={tombs} offset={[0, 0]} scale={TOMBSTONE_SCALE} />
-      {view.castle.whiteEyes && <CastleEyes />}
+      {view.castle.whiteEyes && eyesVisible && <CastleEyes />}
     </group>
   );
 }

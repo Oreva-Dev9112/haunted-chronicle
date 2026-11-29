@@ -6,6 +6,8 @@ import type { Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { useKit, type Kit, type KitPart } from "./kit";
 import { tileToWorld } from "./tiles";
+import { dawnTint, quantiseDawn } from "../state/dawn";
+import { useDawnSelector } from "../state/dawnStore";
 import { castleNightTints, houseNightTints, tileKey } from "./tint";
 
 export interface HousePlacement {
@@ -93,14 +95,15 @@ export function ModelGroup({ kit, model, tiles, fallback = FALLBACK, tints }: { 
 export function Houses({ view }: { view: VillageViewModel }) {
   const kit = useKit();
   const groups = useMemo(() => buildHouseGroups(view), [view.citizens]);
-  const tints = useMemo(() => houseNightTints(view), [view.ambience, view.districts, view.citizens]);
+  const dawn = useDawnSelector(quantiseDawn);
+  const tints = useMemo(() => houseNightTints(view, dawn), [view.ambience, view.districts, view.citizens, dawn]);
   const tintsOrUndefined = tints.size > 0 ? tints : undefined;
   const castle = castlePlacement();
   const castleTiles = useMemo(() => [castle.tile], [castle.tile]);
   const castleTints = useMemo(() => {
-    const t = castleNightTints(view, castle.tile);
+    const t = castleNightTints(view, castle.tile, dawn);
     return t.size > 0 ? t : undefined;
-  }, [view.ambience, view.castle, castle.tile]);
+  }, [view.ambience, view.castle, castle.tile, dawn]);
   return (
     <group>
       <ModelGroup kit={kit} model={castle.model} tiles={castleTiles} fallback={CASTLE_FALLBACK} tints={castleTints} />

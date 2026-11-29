@@ -8,6 +8,8 @@ import { useReducedMotion } from "../state/reducedMotion";
 import { tileToWorld } from "./tiles";
 import { useKit } from "./kit";
 import { CASTLE_HEIGHT_FALLBACK, orbHeightFor } from "./sceneMath";
+import { ringColors } from "../state/dawn";
+import { getDawn } from "../state/dawnStore";
 
 /** Orb height when the kit is not loaded: two castle heights of the measured castle model. */
 export const ORB_HEIGHT = orbHeightFor(CASTLE_HEIGHT_FALLBACK);
@@ -26,7 +28,7 @@ export function ringIntensity(t: number, reducedMotion: boolean): number {
   return 1.4 + Math.sin(t * 2.4) * 0.8;
 }
 
-/** Dark orb with a red ring and blinking eyes above the Castle; rendered only when the view's `chronicler` flag is set. */
+/** Dark orb with a red ring (gold once finished) and blinking eyes above the Castle; rendered only when the view's `chronicler` flag is set. */
 export function ChroniclerOrb({ view, reducedMotion }: { view: VillageViewModel; reducedMotion?: boolean }) {
   const system = useReducedMotion();
   const reduced = reducedMotion ?? system;
@@ -52,7 +54,13 @@ export function ChroniclerOrb({ view, reducedMotion }: { view: VillageViewModel;
     const open = eyeOpenness(t, reduced);
     if (eyeL.current) eyeL.current.scale.y = open;
     if (eyeR.current) eyeR.current.scale.y = open;
-    if (ring.current) ring.current.emissiveIntensity = ringIntensity(t, reduced);
+    if (ring.current) {
+      ring.current.emissiveIntensity = ringIntensity(t, reduced);
+      // The ring turns from red to gold at the finish.
+      const c = ringColors(getDawn());
+      ring.current.color.set(c.color);
+      ring.current.emissive.set(c.emissive);
+    }
   });
 
   if (!view.chronicler) return null;
