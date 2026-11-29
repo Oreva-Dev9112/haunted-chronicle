@@ -5,10 +5,10 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import { CASTLE_TILE, hexDistance } from "@core/layout";
 import { CURSED_TILE_OVERLAP } from "@core/cursed-scene";
-import { tileHeight, WATER_RING_WIDTH } from "@core/scenery";
+import { WATER_RING_WIDTH } from "@core/scenery";
 import type { Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
-import { loadKit, sceneKitStatus, useKit, type Kit, type KitPart, type SceneKitStatus } from "./kit";
+import { loadKit, sceneKitStatus, type KitPart, type SceneKitStatus } from "./kit";
 import { Citizen } from "./Citizen";
 import { HEX_SIZE, tileToWorld } from "./tiles";
 import { StatsCard } from "../ui/StatsCard";
@@ -18,6 +18,8 @@ import { FreedDecor } from "./FreedDecor";
 import { CursedMarkers } from "./CursedMarkers";
 import { Scenery } from "./Scenery";
 import { WorldDetails } from "./WorldDetails";
+import { CastleSquare, VillagePaths } from "./VillagePaths";
+import { COZY_GRASS, GROUND_Y, cozyGrassColor, hslToHex } from "./sceneMath";
 import { CursedAtmosphere } from "./CursedAtmosphere";
 import { Sky } from "./Sky";
 import { Bats } from "./Bats";
@@ -33,56 +35,79 @@ import { CameraFocus } from "./CameraFocus";
 import { useReducedMotion } from "../state/reducedMotion";
 import type { QualityTier } from "../state/quality";
 import { loadingPresentation } from "../state/loading";
+import { stormActive } from "../state/storm";
+import { UI_BUTTON_CLASS } from "../ui/theme";
 
-const GRASS = 0;
-const DISTRICT_TINTS = ["#ffffff", "#e6f0c8", "#f2e0c4", "#d8ead8", "#efd6d6", "#d6e0f0"];
 const NIGHT_GROUND = "#34483f";
 const NIGHT_GROUND_DARK = "#202c29";
 const NIGHT_GROUND_FREED = "#465442";
 const NIGHT_GROUND_SICK = "#343633";
-const CURSED_GRASS_GEOMETRY = (() => {
+function flatHex(size: number): THREE.BufferGeometry {
   const shape = new THREE.Shape();
   for (let index = 0; index < 6; index++) {
     const angle = Math.PI / 6 + index * Math.PI / 3;
-    const x = Math.cos(angle) * HEX_SIZE * CURSED_TILE_OVERLAP;
-    const y = Math.sin(angle) * HEX_SIZE * CURSED_TILE_OVERLAP;
+    const x = Math.cos(angle) * size;
+    const y = Math.sin(angle) * size;
     if (index === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
   }
   shape.closePath();
   return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
-})();
+}
+const CURSED_GRASS_GEOMETRY = flatHex(HEX_SIZE * CURSED_TILE_OVERLAP);
 const CURSED_GRASS_MATERIAL = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1, metalness: 0, depthWrite: true });
+
+/**
+ * Cozy grass. The kit grass texture is mustard (#c0c537, hue about 62) and its bevelled tiles show
+ * seams, so cozy ground is flat, untextured and coloured per tile with cozyGrassColor. Tiles are
+ * exact hexes (no overlap, so no z-fighting between neighbours) over a slightly larger base layer
+ * in the mean grass colour, which hides any hairline crack between instances.
+ */
+const COZY_GRASS_GEOMETRY = flatHex(HEX_SIZE);
+const COZY_GRASS_MATERIAL = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1, metalness: 0 });
+const COZY_BASE_MATERIAL = new THREE.MeshStandardMaterial({
+  color: hslToHex(COZY_GRASS.hue, COZY_GRASS.saturation, COZY_GRASS.lightness),
+  roughness: 1,
+  metalness: 0,
+});
+const COZY_BASE_Y = GROUND_Y - 0.006;
 
 interface Item {
   tile: Tile;
   color?: THREE.Color;
 }
 
-function Instances({ part, items, scale = 1, flat = false }: { part: KitPart; items: Item[]; scale?: number; flat?: boolean }) {
+function Instances({ part, items, y = GROUND_Y, colored = true }: { part: KitPart; items: Item[]; y?: number; colored?: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
     const m = new THREE.Matrix4();
+    const p = new THREE.Vector3();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3(1, 1, 1);
     items.forEach((it, i) => {
       const [x, z] = tileToWorld(it.tile);
-      m.compose(new THREE.Vector3(x, flat ? 0.012 : tileHeight(it.tile), z), new THREE.Quaternion(), new THREE.Vector3(scale, scale, scale));
+      m.compose(p.set(x, y, z), q, s);
       mesh.setMatrixAt(i, m);
-      if (it.color) mesh.setColorAt(i, it.color);
+      if (colored && it.color) mesh.setColorAt(i, it.color);
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [items, scale, flat]);
+  }, [items, y, colored]);
   // Re-create the mesh when the count changes; InstancedMesh capacity is fixed.
   return <instancedMesh key={items.length} ref={ref} args={[part.geometry, part.material as THREE.Material, items.length]} receiveShadow />;
 }
 
-function GroundGroup({ kit, items, cursed }: { kit: Kit; items: Item[]; cursed: boolean }) {
-  const source = kit && kit !== "failed" ? kit.parts(GRASS) : [];
-  const parts: KitPart[] = cursed ? [{ geometry: CURSED_GRASS_GEOMETRY, material: CURSED_GRASS_MATERIAL }] : source;
-  if (items.length === 0 || parts.length === 0) return null;
-  return <>{parts.map((part, index) => <Instances key={index} part={part} items={items} flat={cursed} />)}</>;
+function GroundGroup({ items, cursed }: { items: Item[]; cursed: boolean }) {
+  if (items.length === 0) return null;
+  if (cursed) return <Instances part={{ geometry: CURSED_GRASS_GEOMETRY, material: CURSED_GRASS_MATERIAL }} items={items} />;
+  return (
+    <>
+      <Instances part={{ geometry: CURSED_GRASS_GEOMETRY, material: COZY_BASE_MATERIAL }} items={items} y={COZY_BASE_Y} colored={false} />
+      <Instances part={{ geometry: COZY_GRASS_GEOMETRY, material: COZY_GRASS_MATERIAL }} items={items} />
+    </>
+  );
 }
 
 function Island({
@@ -96,7 +121,6 @@ function Island({
   quality: QualityTier;
   reducedMotion: boolean;
 }) {
-  const kit = useKit();
   const camera = useThree((st) => st.camera);
   const aspect = useThree((st) => st.size.width / Math.max(st.size.height, 1));
   const [hovered, setHovered] = useState<string | null>(null);
@@ -111,11 +135,12 @@ function Island({
     const key = (t: Tile) => `${t.q},${t.r}`;
     const byKey = new Map<string, Item>();
     const districts = new Map(view.districts.map((d) => [d.id, d]));
-    const free = new THREE.Color(view.ambience === "night" ? dawnTint(NIGHT_GROUND, dawn) : "#ffffff");
+    const day = view.ambience === "day";
+    const free = new THREE.Color(dawnTint(NIGHT_GROUND, dawn));
     for (const c of view.citizens) {
       let color: THREE.Color;
-      if (view.ambience === "day") {
-        color = new THREE.Color(DISTRICT_TINTS[(districtIndex.get(c.districtId) ?? 0) % DISTRICT_TINTS.length]!);
+      if (day) {
+        color = new THREE.Color(cozyGrassColor(c.tile, districtIndex.get(c.districtId) ?? 0));
       } else {
         const district = districts.get(c.districtId);
         const base = district?.redGlow ? NIGHT_GROUND_SICK : district?.dark ? NIGHT_GROUND_DARK : district?.decor !== null ? NIGHT_GROUND_FREED : NIGHT_GROUND;
@@ -128,7 +153,7 @@ function Island({
       for (let r = -radius; r <= radius; r++) {
         const t = { q, r };
         if (hexDistance(CASTLE_TILE, t) > radius) continue;
-        tiles.push(byKey.get(key(t)) ?? { tile: t, color: free });
+        tiles.push(byKey.get(key(t)) ?? { tile: t, color: day ? new THREE.Color(cozyGrassColor(t)) : free });
       }
     }
     return tiles;
@@ -149,7 +174,9 @@ function Island({
 
   return (
     <group>
-      <GroundGroup kit={kit} items={ground} cursed={view.ambience === "night"} />
+      <GroundGroup items={ground} cursed={view.ambience === "night"} />
+      <CastleSquare ambience={view.ambience} />
+      <VillagePaths view={view} />
       <WorldDetails view={view} />
       <CursedAtmosphere view={view} />
       <Houses view={view} />
@@ -162,7 +189,7 @@ function Island({
       <CastleCrows view={view} />
       <DistrictGlow view={view} />
       <HealEffect view={view} reducedMotion={reducedMotion} />
-      <Sky ambience={view.ambience} clouds={view.clouds} islandRadius={radius} cameraDistance={fit.distance} />
+      <Sky ambience={view.ambience} clouds={view.clouds} islandRadius={radius} cameraDistance={fit.distance} storm={stormActive(view)} />
       {view.citizens.map((c) => (
         <Citizen
           key={c.path}
@@ -180,15 +207,6 @@ function Island({
 }
 
 const ZOOM_STEP = 0.8;
-const buttonStyle: React.CSSProperties = {
-  width: 36,
-  height: 36,
-  fontSize: 20,
-  borderRadius: 8,
-  border: "1px solid #2a1a12",
-  background: "rgba(255,255,255,0.9)",
-  cursor: "pointer",
-};
 
 export function VillageScene({ view, quality = "high" }: { view: VillageViewModel | null; quality?: QualityTier }) {
   const reducedMotion = useReducedMotion();
@@ -220,10 +238,10 @@ export function VillageScene({ view, quality = "high" }: { view: VillageViewMode
       </Canvas>
       {view && <StatsCard view={view} />}
       <div style={{ position: "fixed", right: 12, bottom: 12, display: "flex", flexDirection: "column", gap: 6 }}>
-        <button type="button" aria-label="Zoom in" style={buttonStyle} onClick={() => zoom(ZOOM_STEP)}>
+        <button type="button" aria-label="Zoom in" className={UI_BUTTON_CLASS} onClick={() => zoom(ZOOM_STEP)}>
           +
         </button>
-        <button type="button" aria-label="Zoom out" style={buttonStyle} onClick={() => zoom(1 / ZOOM_STEP)}>
+        <button type="button" aria-label="Zoom out" className={UI_BUTTON_CLASS} onClick={() => zoom(1 / ZOOM_STEP)}>
           −
         </button>
       </div>

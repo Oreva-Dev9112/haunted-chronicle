@@ -117,6 +117,7 @@ export function cloudPlacement(
   islandRadius: number,
   scale: number,
   frame: CloudFrame,
+  out: CloudPlacement = { x: 0, y: 0, z: 0, scale: 0 },
 ): CloudPlacement {
   const k = cloudIslandScale(scale);
   const size = look.size * slot.size * k;
@@ -137,7 +138,17 @@ export function cloudPlacement(
   const x = u - width;
   const edge = Math.min(u, travel - u) / (travel * 0.15);
   const e = Math.min(1, Math.max(0, edge));
-  return { x, y, z, scale: size * e * e * (3 - 2 * e) };
+  out.x = x;
+  out.y = y;
+  out.z = z;
+  out.scale = size * e * e * (3 - 2 * e);
+  return out;
+}
+
+/** Default camera frame for clouds: the fitted camera at `distance` along the prototype direction. */
+export function cloudFrameFor(distance: number, castleHeight: number): CloudFrame {
+  const k = distance / Math.hypot(30, 27);
+  return { cameraY: 30 * k, cameraZ: 27 * k, castleHeight, orbHeight: orbHeightFor(castleHeight) };
 }
 
 // ---- Bats ---------------------------------------------------------------------------------

@@ -8,7 +8,8 @@ import { borderTransform, modelTransform } from "../../src/web/scene/WorldDetail
 describe("visual pass lighting and composition constants", () => {
   it("keeps the cursed world on the exact cold moon, hemisphere, fog and exposure values", () => {
     expect(NIGHT).toEqual({
-      bg: "#061012",
+      // Clear colour equals the fog colour so the far sea meets the sky without a band (17.6).
+      bg: "#0a1717",
       fog: "#0a1717",
       sun: "#b8d8d2",
       sunIntensity: 2.15,

@@ -9,7 +9,6 @@
 The models were merged into one file with gltf-transform. No other changes.
 
 ## Fonts
-Caveat and Figtree, both under the SIL Open Font License, from Google Fonts (via Fontsource).
 The fonts are bundled with the Village by Vite; the page makes no remote font requests.
 - **Pirata One** (the "Nevermerge" title) by Rodrigo Fuenzalida and Nicolas Massi. Licence: SIL Open Font License 1.1. Source: https://fonts.google.com/specimen/Pirata+One. npm package: `@fontsource/pirata-one`.
 - **Caveat** (the welcome title, Chronicle, stats card and buttons) by The Caveat Project Authors (designed by Pablo Impallari). Licence: SIL Open Font License 1.1. Source: https://github.com/googlefonts/caveat. npm package: `@fontsource/caveat`.

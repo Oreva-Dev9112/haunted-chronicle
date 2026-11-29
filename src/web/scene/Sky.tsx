@@ -2,12 +2,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Ambience, CloudStyle } from "@core/view";
-import { useKit, type KitPart } from "./kit";
+import { CASTLE_MODEL } from "@core/kit";
+import { useKit, type Kit, type KitPart } from "./kit";
 import { useReducedMotion } from "../state/reducedMotion";
-import { CLOUD_OPACITY, cloudPlacement, cloudScale, cloudSlots } from "./sceneMath";
+import { CASTLE_HEIGHT_FALLBACK, CLOUD_COUNT, CLOUD_LOOK, cloudFrameFor, cloudPlacement, cloudSlots, type CloudPlacement } from "./sceneMath";
 import { cloudDawnColor, cloudDawnOpacity, dawnFogRange, dawnLook, dawnSky } from "../state/dawn";
 import { getDawn } from "../state/dawnStore";
-import { lightningLevel } from "./weather";
+import { STORM_SEED, lightningFrame } from "./weather";
+import { stormElapsedMs } from "../state/storm";
+import { LightningBolt } from "./LightningBolt";
 
 export const CLOUD_MODELS = [31, 32] as const;
 
@@ -24,9 +27,13 @@ interface Look {
   exposure: number;
 }
 
+/**
+ * The clear colour equals the fog colour in both looks, so the far sea (fully fogged) melts into
+ * the sky with no horizon band. The day value sits between the prototype's sky and fog colours.
+ */
 export const DAY: Look = {
-  bg: "#a9d3e0",
-  fog: "#bcdbe4",
+  bg: "#b4d8e3",
+  fog: "#b4d8e3",
   sun: "#ffe0b0",
   sunIntensity: 3.0,
   sunPos: [22, 28, 16],
@@ -37,7 +44,7 @@ export const DAY: Look = {
 };
 
 export const NIGHT: Look = {
-  bg: "#061012",
+  bg: "#0a1717",
   fog: "#0a1717",
   sun: "#b8d8d2",
   sunIntensity: 2.15,
@@ -63,16 +70,30 @@ export function fogRange(cameraDistance = REFERENCE_DISTANCE): [number, number] 
   return [FOG_NEAR * k, FOG_FAR * k];
 }
 
-const CLOUD_COUNT = 9;
 const CLOUD_SLOTS = cloudSlots(CLOUD_COUNT);
 
+/** Top of the kit castle model, measured from its geometry; the fallback when the kit is missing. */
+export function castleHeightOf(kit: Kit): number {
+  if (!kit || kit === "failed") return CASTLE_HEIGHT_FALLBACK;
+  let top = 0;
+  for (const p of kit.parts(CASTLE_MODEL)) {
+    p.geometry.computeBoundingBox();
+    top = Math.max(top, p.geometry.boundingBox?.max.y ?? 0);
+  }
+  return top > 0 ? top : CASTLE_HEIGHT_FALLBACK;
+}
+
 /**
- * Small, high, semi-transparent clouds that drift around a ring outside the island, so they never
- * cross the village from the default camera. Clouds neither write depth nor cast shadows.
+ * Clouds drift over the island a bit above the castle top, in lanes that keep the castle and the
+ * orb in view from the default camera. They cast soft sun shadows. Cursed clouds are darker,
+ * lower, bigger and faster. Under reduced motion they stay at their start positions.
  */
-function Clouds({ style, still, islandRadius, scale }: { style: CloudStyle; still: boolean; islandRadius: number; scale: number }) {
+function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: CloudStyle; still: boolean; islandRadius: number; scale: number; cameraDistance: number }) {
   const kit = useKit();
   const refs = useRef<(THREE.Group | null)[]>([]);
+  const look = CLOUD_LOOK[style];
+  const frame = useMemo(() => cloudFrameFor(cameraDistance, castleHeightOf(kit)), [cameraDistance, kit]);
+  const scratch = useMemo<CloudPlacement>(() => ({ x: 0, y: 0, z: 0, scale: 0 }), []);
   const parts = useMemo(() => {
     if (!kit || kit === "failed") return null;
     return CLOUD_MODELS.map((m) => kit.parts(m));
@@ -86,10 +107,10 @@ function Clouds({ style, still, islandRadius, scale }: { style: CloudStyle; stil
         const mats = Array.isArray(p.material) ? p.material : [p.material];
         const cloned = mats.map((m) => {
           const c = m.clone() as THREE.MeshStandardMaterial;
-          if (style === "dark" && c.color) c.color = new THREE.Color("#3a3644");
+          if (style === "dark" && c.color) c.color = new THREE.Color(CLOUD_LOOK.dark.color);
           if (style === "dark" && "emissive" in c) c.emissive = new THREE.Color("#000000");
           c.transparent = true;
-          c.opacity = style === "dark" ? CLOUD_OPACITY.night : CLOUD_OPACITY.day;
+          c.opacity = CLOUD_LOOK[style].opacity;
           c.depthWrite = false;
           return c;
         });
@@ -110,8 +131,9 @@ function Clouds({ style, still, islandRadius, scale }: { style: CloudStyle; stil
     CLOUD_SLOTS.forEach((slot, i) => {
       const g = refs.current[i];
       if (!g) return;
-      const c = cloudPlacement(slot, i, CLOUD_COUNT, t, islandRadius, scale);
+      const c = cloudPlacement(slot, look, t, islandRadius, scale, frame, scratch);
       g.position.set(c.x, c.y, c.z);
+      g.scale.setScalar(Math.max(c.scale, 1e-4));
     });
   };
 
@@ -121,8 +143,8 @@ function Clouds({ style, still, islandRadius, scale }: { style: CloudStyle; stil
     const d = style === "dark" ? getDawn() : 0;
     if (d === lastDawn.current || !styled) return;
     lastDawn.current = d;
-    const color = d > 0 ? cloudDawnColor(d) : "#3a3644";
-    const opacity = style === "dark" ? cloudDawnOpacity(d) : CLOUD_OPACITY.day;
+    const color = cloudDawnColor(d);
+    const opacity = style === "dark" ? cloudDawnOpacity(d) : CLOUD_LOOK.white.opacity;
     for (const list of styled)
       for (const p of list)
         for (const m of Array.isArray(p.material) ? p.material : [p.material]) {
@@ -149,7 +171,7 @@ function Clouds({ style, still, islandRadius, scale }: { style: CloudStyle; stil
   return (
     <group>
       {CLOUD_SLOTS.map((slot, i) => {
-        const c = cloudPlacement(slot, i, CLOUD_COUNT, 0, islandRadius, scale);
+        const c = cloudPlacement(slot, look, 0, islandRadius, scale, frame);
         return (
           <group
             key={i}
@@ -157,10 +179,10 @@ function Clouds({ style, still, islandRadius, scale }: { style: CloudStyle; stil
               refs.current[i] = g;
             }}
             position={[c.x, c.y, c.z]}
-            scale={cloudScale(slot, scale)}
+            scale={Math.max(c.scale, 1e-4)}
           >
             {styled[slot.model]!.map((p, j) => (
-              <mesh key={j} geometry={p.geometry} material={p.material} renderOrder={2} />
+              <mesh key={j} geometry={p.geometry} material={p.material} renderOrder={2} castShadow />
             ))}
           </group>
         );
@@ -195,6 +217,8 @@ export interface SkyProps {
   islandRadius: number;
   /** Distance from the camera to the island centre; scales the fog. */
   cameraDistance?: number;
+  /** Cursed, unfinished view: lightning may strike. */
+  storm?: boolean;
 }
 
 interface Cur {
@@ -235,6 +259,12 @@ const curOf = (l: Look, k: number, dawn: number, range: readonly [number, number
   };
 };
 
+/** Scratch values for the per-frame ease, so the frame loop allocates nothing. */
+const TMP_COLOR = new THREE.Color();
+const TMP_VEC = new THREE.Vector3();
+/** Cold blue-white the hemisphere sky colour leans toward during a flash. */
+const COLD_FLASH = new THREE.Color("#c9dcff");
+
 /** The finish dawn only changes the night look; the day look is never touched by it. */
 const dawnFor = (a: Ambience): number => (a === "night" ? getDawn() : 0);
 const lookAt = (a: Ambience, dawn: number): Look => (a === "night" ? dawnLook(NIGHT, dawn) : DAY);
@@ -246,13 +276,14 @@ const rangeAt = (a: Ambience, dawn: number, base: readonly [number, number]): [n
  * values ease over about a second (no flash). While the cursed look dawns (the finish moment) the
  * look follows the dawn value directly: a warm low sun, a peach to blue sky and fog that lifts.
  */
-export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE_DISTANCE }: SkyProps) {
+export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE_DISTANCE, storm = false }: SkyProps) {
   const reduced = useReducedMotion();
   const scene = useThree((s) => s.scene);
   const gl = useThree((s) => s.gl);
   const sun = useRef<THREE.DirectionalLight>(null);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const lightning = useRef<THREE.DirectionalLight>(null);
+  const flashed = useRef(false);
   const base = fogRange(cameraDistance);
   const [near, far] = base;
   const k = Math.max(islandRadius, 1) / 9;
@@ -331,8 +362,23 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
     apply(cur.current);
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useFrame(({ clock }, dt) => {
-    if (lightning.current) lightning.current.intensity = lightningLevel(clock.elapsedTime, ambience === "night", reduced);
+  useFrame((_, dt) => {
+    const flash = lightningFrame(STORM_SEED, stormElapsedMs(), storm && ambience === "night", reduced).flash;
+    if (lightning.current) lightning.current.intensity = flash * 2.2;
+    step(dt);
+    // A strike adds a brief cold boost on top of the eased look. The next frame's `apply` resets it.
+    if (flash > 0 || flashed.current) {
+      const c = cur.current;
+      if (hemi.current) {
+        hemi.current.intensity = c.hI + flash * 1.4;
+        hemi.current.color.copy(c.hs).lerp(COLD_FLASH, flash);
+      }
+      gl.toneMappingExposure = c.exposure * (1 + flash * 0.5);
+      flashed.current = flash > 0;
+    }
+  });
+
+  const step = (dt: number) => {
     const d = dawnFor(ambience);
     const look = lookAt(ambience, d);
     const range = rangeAt(ambience, d, [near, far]);
@@ -347,20 +393,20 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
     // Otherwise ease toward the target: a slow fade, never a flash.
     const c = cur.current;
     const e = 1 - Math.exp(-Math.min(dt, 0.1) * 2.5);
-    c.bg.lerp(new THREE.Color(look.bg), e);
-    c.fog.lerp(new THREE.Color(look.fog), e);
-    c.sun.lerp(new THREE.Color(look.sun), e);
+    c.bg.lerp(TMP_COLOR.set(look.bg), e);
+    c.fog.lerp(TMP_COLOR.set(look.fog), e);
+    c.sun.lerp(TMP_COLOR.set(look.sun), e);
     c.sunI += (look.sunIntensity - c.sunI) * e;
-    c.pos.lerp(new THREE.Vector3(...look.sunPos).multiplyScalar(k), e);
-    c.hs.lerp(new THREE.Color(look.hemiSky), e);
-    c.hg.lerp(new THREE.Color(look.hemiGround), e);
+    c.pos.lerp(TMP_VEC.set(look.sunPos[0], look.sunPos[1], look.sunPos[2]).multiplyScalar(k), e);
+    c.hs.lerp(TMP_COLOR.set(look.hemiSky), e);
+    c.hg.lerp(TMP_COLOR.set(look.hemiGround), e);
     c.hI += (look.hemiIntensity - c.hI) * e;
     c.exposure += (look.exposure - c.exposure) * e;
     c.near += (range[0] - c.near) * e;
     c.far += (range[1] - c.far) * e;
     c.dawn = d;
     apply(c);
-  });
+  };
 
   const extent = SHADOW_EXTENT * k;
   return (
@@ -382,8 +428,9 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
         shadow-camera-far={120 * k}
       />
       {ambience === "night" && <Moon islandRadius={islandRadius} scale={k} />}
-      {ambience === "night" && <directionalLight ref={lightning} position={[8 * k, 18 * k, 5 * k]} color="#ccecea" intensity={0} />}
-      <Clouds style={clouds} still={reduced} islandRadius={islandRadius} scale={k} />
+      {ambience === "night" && <directionalLight ref={lightning} position={[8 * k, 18 * k, 5 * k]} color="#cfe0ff" intensity={0} />}
+      {ambience === "night" && <LightningBolt active={storm} reduced={reduced} islandRadius={islandRadius} />}
+      <Clouds style={clouds} still={reduced} islandRadius={islandRadius} scale={k} cameraDistance={cameraDistance} />
     </>
   );
 }

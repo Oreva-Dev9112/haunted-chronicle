@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { SCENERY_MODELS, deriveScenery, resolveTreeModels, tileHeight } from "@core/scenery";
+import { SCENERY_MODELS, WATER_RING_WIDTH, deriveScenery, resolveTreeModels, tileHeight } from "@core/scenery";
+import { fitCamera } from "./camera";
+import { fogRange } from "./Sky";
 import type { Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { useKit, type KitPart } from "./kit";
@@ -10,6 +12,7 @@ import { NIGHT_DARK } from "./tint";
 import { dawnTint, quantiseDawn } from "../state/dawn";
 import { useDawnSelector } from "../state/dawnStore";
 import { useReducedMotion } from "../state/reducedMotion";
+import { SHORE_COLOR, SHORE_OPACITY, WATER_SHIMMER_AMPLITUDE, shorelineArrays } from "./sceneMath";
 
 interface Placed {
   tile: Tile;
@@ -65,14 +68,107 @@ function ModelGroup({ index, items, fallback, cast = true, tint, scale, grounded
 }
 
 /** Radius of the open water plane around the island. Fog hides its rim long before the camera far plane. */
-const HORIZON_RADIUS = 700;
+export const HORIZON_RADIUS = 700;
+
+/**
+ * Scale of the open-sea disc for an island, so its rim always lies at least twice the fog's far
+ * distance out (fully fogged, so the sea melts into the sky). Beyond the camera far plane the clear
+ * colour shows, which equals the fog colour.
+ */
+export function horizonScaleFor(islandRadius: number): number {
+  const far = fogRange(fitCamera(islandRadius + WATER_RING_WIDTH - 0.5).distance)[1];
+  return Math.max(1, (2 * far) / HORIZON_RADIUS);
+}
+
+/** One time uniform shared by every patched water material; set once per frame (0 under reduced motion). */
+const WATER_TIME = { value: 0 };
+
+/**
+ * Adds a gentle shimmer to a cloned kit water material: the diffuse colour is scaled by
+ * 1 + waterShimmer(x, z, t) (see sceneMath.ts), using world x/z so the ring and the open sea match.
+ */
+export function patchWater(material: THREE.Material): THREE.Material {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uWaterTime = WATER_TIME;
+    shader.vertexShader =
+      "varying vec2 vHcWater;\n" +
+      shader.vertexShader.replace(
+        "#include <worldpos_vertex>",
+        `#include <worldpos_vertex>
+  vec4 hcWater = vec4( transformed, 1.0 );
+  #ifdef USE_INSTANCING
+  hcWater = instanceMatrix * hcWater;
+  #endif
+  vHcWater = ( modelMatrix * hcWater ).xz;`,
+      );
+    shader.fragmentShader =
+      "uniform float uWaterTime;\nvarying vec2 vHcWater;\n" +
+      shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+  {
+    vec2 p = vHcWater;
+    float t = uWaterTime;
+    float s = sin(p.x * 0.9 + t * 0.6) * sin(p.y * 0.7 - t * 0.45) + 0.5 * sin((p.x + p.y) * 1.6 + t * 0.9);
+    diffuseColor.rgb *= 1.0 + ${WATER_SHIMMER_AMPLITUDE.toFixed(4)} * s / 1.5;
+  }`,
+      );
+  };
+  material.customProgramCacheKey = () => "hc-water";
+  return material;
+}
+
+/** Feather for the shoreline band: opaque at the land edge (u = 0), gone at SHORE_WIDTH out (u = 1). */
+function shoreAlpha(): THREE.DataTexture {
+  const n = 32;
+  const data = new Uint8Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const u = (i + 0.5) / n;
+    const a = Math.round(255 * (1 - u) ** 1.6);
+    data.set([a, a, a, 255], i * 4);
+  }
+  const texture = new THREE.DataTexture(data, n, 1, THREE.RGBAFormat);
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** A light band of shallow water around the land outline, soft at its outer edge. */
+function Shoreline({ islandRadius, night }: { islandRadius: number; night: boolean }) {
+  const alpha = useMemo(shoreAlpha, []);
+  const geometry = useMemo(() => {
+    const arrays = shorelineArrays(islandRadius);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(arrays.positions, 3));
+    g.setAttribute("uv", new THREE.BufferAttribute(arrays.uvs, 2));
+    const normals = new Float32Array(arrays.positions.length);
+    for (let i = 1; i < normals.length; i += 3) normals[i] = 1;
+    g.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+    g.setIndex(new THREE.BufferAttribute(arrays.indices, 1));
+    g.computeBoundingSphere();
+    return g;
+  }, [islandRadius]);
+  const material = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: SHORE_COLOR, alphaMap: alpha, transparent: true, opacity: SHORE_OPACITY, depthWrite: false, roughness: 0.6, metalness: 0 }),
+    [alpha],
+  );
+  useEffect(() => { material.color.set(night ? SHORE_NIGHT_COLOR : SHORE_COLOR); }, [material, night]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => { material.dispose(); alpha.dispose(); }, [material, alpha]);
+  if (geometry.getIndex()!.count === 0) return null;
+  return <mesh name="shoreline" geometry={geometry} material={material} receiveShadow renderOrder={1} />;
+}
+
+/** Shoreline colour at night: the same band, dimmed to the moonlit water. */
+export const SHORE_NIGHT_COLOR = "#4f6d6b";
 
 /**
  * Open water beyond the hex water ring. Without it the ring's stair-stepped outline shows against
  * the sky. The plane reuses the kit's water material and the UV of a water top face, so its colour,
  * lighting and night tint match the ring exactly, and fog fades it into the sky colour.
  */
-export function WaterHorizon({ tint }: { tint?: THREE.Color }) {
+export function WaterHorizon({ tint, islandRadius = 9 }: { tint?: THREE.Color; islandRadius?: number }) {
   const kit = useKit();
   const made = useMemo(() => {
     if (!kit || kit === "failed") return null;
@@ -98,14 +194,15 @@ export function WaterHorizon({ tint }: { tint?: THREE.Color }) {
     }
     geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
     const material = best.material.clone() as THREE.MeshStandardMaterial;
-    return { geometry, material, y: best.y - 0.05 };
+    // Just under the ring tops, so the ring's hex outline leaves no visible step.
+    return { geometry, material, y: best.y - 0.01 };
   }, [kit]);
 
   const material = useMemo(() => {
     if (!made) return null;
     const m = made.material.clone() as THREE.MeshStandardMaterial;
     if (tint && m.color) m.color.multiply(tint);
-    return m;
+    return patchWater(m);
   }, [made, tint]);
 
   useEffect(
@@ -118,7 +215,35 @@ export function WaterHorizon({ tint }: { tint?: THREE.Color }) {
   useEffect(() => () => material?.dispose(), [material]);
 
   if (!made || !material) return null;
-  return <mesh geometry={made.geometry} material={material} position={[0, made.y, 0]} receiveShadow />;
+  const s = horizonScaleFor(islandRadius);
+  return <mesh geometry={made.geometry} material={material} position={[0, made.y, 0]} scale={[s, 1, s]} receiveShadow />;
+}
+
+/** The hex water ring with the shimmer patch. Materials are cloned once per kit load. */
+function WaterRing({ items, tint }: { items: Placed[]; tint?: THREE.Color }) {
+  const kit = useKit();
+  const parts = useMemo<KitPart[]>(() => {
+    if (kit === null) return [];
+    const source = kit !== "failed" ? kit.parts(SCENERY_MODELS.water) : [];
+    return (source.length > 0 ? source : [WATER_FALLBACK]).map((p) => ({
+      geometry: p.geometry,
+      material: Array.isArray(p.material) ? p.material.map((m) => patchWater(m.clone())) : patchWater(p.material.clone()),
+    }));
+  }, [kit]);
+  useEffect(
+    () => () => {
+      for (const p of parts) for (const m of Array.isArray(p.material) ? p.material : [p.material]) m.dispose();
+    },
+    [parts],
+  );
+  if (items.length === 0) return null;
+  return (
+    <>
+      {parts.map((p, i) => (
+        <PlacedInstances key={i} part={p} items={items} cast={false} tint={tint} grounded={false} />
+      ))}
+    </>
+  );
 }
 
 /** Trees, hills, rocks, fences, and the water ring (req 6.1, 18.1). */
@@ -149,15 +274,14 @@ export function Scenery({ view }: { view: VillageViewModel }) {
 
   const dawn = useDawnSelector(quantiseDawn);
   const tint = useMemo(() => (view.ambience === "night" ? new THREE.Color(dawnTint(NIGHT_DARK, dawn)) : undefined), [view.ambience, dawn]);
-  const horizonTint = useMemo(() => {
-    const color = tint ? tint.clone() : new THREE.Color("#6f8290");
-    return color.multiplyScalar(0.72);
-  }, [tint]);
+  // The open sea uses exactly the ring's tint (none by day), so the ring's outline never shows over a darker plane.
+  const horizonTint = tint;
   const deadModels = useMemo(() => new Set<number>(SCENERY_MODELS.deadTrees), []);
 
   const water = useMemo<Placed[]>(() => scenery.water.map((tile) => ({ tile, rotation: 0 })), [scenery]);
 
   useFrame(({ clock }) => {
+    WATER_TIME.value = reduced ? 0 : clock.elapsedTime;
     const g = waterRef.current;
     if (!g) return;
     g.position.y = reduced ? 0 : Math.sin(clock.elapsedTime * 0.8) * 0.04;
@@ -169,8 +293,9 @@ export function Scenery({ view }: { view: VillageViewModel }) {
         <ModelGroup key={model} index={model} items={items} fallback={FALLBACK} tint={tint} scale={deadModels.has(model) ? DEAD_TREE_SCALE : 1} />
       ))}
       <group ref={waterRef}>
-        <WaterHorizon tint={horizonTint} />
-        <ModelGroup index={SCENERY_MODELS.water} items={water} fallback={WATER_FALLBACK} cast={false} tint={tint} grounded={false} />
+        <WaterHorizon tint={horizonTint} islandRadius={scenery.islandRadius} />
+        <WaterRing items={water} tint={tint} />
+        <Shoreline islandRadius={scenery.islandRadius} night={view.ambience === "night"} />
       </group>
     </group>
   );

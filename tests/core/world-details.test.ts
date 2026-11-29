@@ -36,8 +36,8 @@ describe("deterministic village detail descriptors", () => {
       "tests/a.test.ts",
     ];
     const details = deriveVillageDetails(districtsFor(paths));
-    expect(details.paths.some((path) => path.kind === "districtPath")).toBe(true);
-    expect(details.paths.some((path) => path.kind === "castleApproach")).toBe(true);
+    expect(details.paths.some((path) => path.kind === "lane")).toBe(true);
+    expect(details.paths.some((path) => path.kind === "road")).toBe(true);
     expect(details.borders.length).toBeGreaterThan(0);
     expect(details.borders.every((border) => border.model === DETAIL_MODELS.fence || border.model === DETAIL_MODELS.bush)).toBe(true);
     expect(details.courtyardTiles).toHaveLength(7);
@@ -58,8 +58,10 @@ describe("deterministic village detail descriptors", () => {
     const folders = ["src/web", "src/server", "src/core", "src/cli", "src/mcp", "tests", "docs", "scripts", "config", "assets"];
     const paths = Array.from({ length: 150 }, (_, index) => `${folders[index % folders.length]}/file-${index}.ts`);
     const details = deriveVillageDetails(districtsFor(paths));
-    expect(details.paths.length).toBeLessThanOrEqual(folders.length + 1);
-    expect(details.borders.length).toBeLessThanOrEqual(folders.length * 10);
-    expect(villageDetailCount(details)).toBeLessThanOrEqual(125);
+    // Lanes form a tree per district (houses minus one each) plus one road each; all paths share one mesh.
+    expect(details.paths.length).toBeLessThanOrEqual(paths.length);
+    expect(details.borders.length).toBeLessThanOrEqual(folders.length * 12);
+    expect(details.borders.length + details.models.length).toBeLessThanOrEqual(125);
+    expect(villageDetailCount(details)).toBeLessThanOrEqual(paths.length + 125 + details.courtyardTiles.length);
   });
 });

@@ -1,23 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { buildCursedSceneDescriptors, type CursedPath, type GroundPatch, type GraveyardProp, type MistPatch, type WindowDescriptor } from "@core/cursed-scene";
-import { CASTLE_TILE } from "@core/layout";
+import { buildCursedSceneDescriptors, type GroundPatch, type GraveyardProp, type MistPatch, type WindowDescriptor } from "@core/cursed-scene";
 import { tileHeight } from "@core/scenery";
 import type { VillageViewModel } from "@core/view";
 import { useReducedMotion } from "../state/reducedMotion";
 import { islandRadiusOf } from "./camera";
 import { useKit, type Kit, type KitPart } from "./kit";
-import { HEX_SIZE, tileToWorld } from "./tiles";
+import { tileToWorld } from "./tiles";
 
 const PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-const PATH_MATERIAL = new THREE.MeshStandardMaterial({ color: "#251c17", roughness: 1, metalness: 0, polygonOffset: true, polygonOffsetFactor: -4 });
 const PATCH_MATERIALS = {
   deadGrass: new THREE.MeshStandardMaterial({ color: "#42483a", roughness: 1, polygonOffset: true, polygonOffsetFactor: -5 }),
   mud: new THREE.MeshStandardMaterial({ color: "#2d2924", roughness: 1, polygonOffset: true, polygonOffsetFactor: -5 }),
 };
-const COURTYARD_MATERIAL = new THREE.MeshStandardMaterial({ color: "#545a5b", roughness: 0.98, metalness: 0, polygonOffset: true, polygonOffsetFactor: -4 });
-const COURTYARD_GEOMETRY = new THREE.CircleGeometry(HEX_SIZE * 2.28, 48).rotateX(-Math.PI / 2);
 const WINDOW_GEOMETRY = new THREE.PlaneGeometry(0.16, 0.22);
 const WINDOW_MATERIAL = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, toneMapped: false, side: THREE.DoubleSide });
 const EMBER_GEOMETRY = new THREE.CircleGeometry(0.38, 16).rotateX(-Math.PI / 2);
@@ -26,36 +22,6 @@ const PROP_FALLBACK: KitPart = { geometry: new THREE.BoxGeometry(0.25, 0.45, 0.1
 const WINDOW_COLORS = {
   freed: new THREE.Color("#ffc85a"), sick: new THREE.Color("#6f1712"), dark: new THREE.Color("#141817"), dim: new THREE.Color("#26332f"),
 } as const;
-
-interface Segment { x: number; z: number; y: number; rotation: number; length: number; width: number }
-function splitPath(path: CursedPath): Segment[] {
-  const [ax, az] = tileToWorld(path.from); const [bx, bz] = tileToWorld(path.to);
-  const dx = bx - ax; const dz = bz - az; const length = Math.hypot(dx, dz) || 1;
-  const mx = (ax + bx) / 2 + (-dz / length) * path.bend;
-  const mz = (az + bz) / 2 + (dx / length) * path.bend;
-  const points = [[ax, az], [mx, mz], [bx, bz]] as const;
-  return [0, 1].map((index) => {
-    const [x0, z0] = points[index]!; const [x1, z1] = points[index + 1]!;
-    return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, y: 0.065, rotation: Math.atan2(x1 - x0, z1 - z0), length: Math.hypot(x1 - x0, z1 - z0), width: path.width };
-  });
-}
-
-function PathInstances({ paths }: { paths: readonly CursedPath[] }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const segments = useMemo(() => paths.flatMap(splitPath), [paths]);
-  useLayoutEffect(() => {
-    const mesh = ref.current; if (!mesh) return;
-    const matrix = new THREE.Matrix4(); const quaternion = new THREE.Quaternion(); const up = new THREE.Vector3(0, 1, 0); const position = new THREE.Vector3(); const scale = new THREE.Vector3();
-    segments.forEach((segment, index) => {
-      quaternion.setFromAxisAngle(up, segment.rotation);
-      position.set(segment.x, segment.y, segment.z); scale.set(segment.width, 1, Math.max(segment.length + 0.06, 0.05));
-      matrix.compose(position, quaternion, scale); mesh.setMatrixAt(index, matrix);
-    });
-    mesh.instanceMatrix.needsUpdate = true; mesh.computeBoundingSphere();
-  }, [segments]);
-  if (segments.length === 0) return null;
-  return <instancedMesh ref={ref} args={[PLANE, PATH_MATERIAL, segments.length]} receiveShadow renderOrder={2} />;
-}
 
 function PatchInstances({ patches, kind }: { patches: readonly GroundPatch[]; kind: GroundPatch["kind"] }) {
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -159,17 +125,14 @@ function WindowsAndEmbers({ windows, reduced }: { windows: readonly WindowDescri
   </group>;
 }
 
-/** Cursed-only world dressing. Cozy never mounts this component, preserving the pass-1 day render. */
+/** Cursed-only world dressing. Paths and the Castle square are shared with cozy (VillagePaths, CastleSquare). */
 export function CursedAtmosphere({ view }: { view: VillageViewModel }) {
   const kit = useKit(); const reduced = useReducedMotion(); const radius = islandRadiusOf(view);
   const scene = useMemo(() => buildCursedSceneDescriptors(view, radius), [view.citizens, view.districts, view.tombstones, radius]);
   if (view.ambience !== "night") return null;
-  const [x, z] = tileToWorld(CASTLE_TILE);
   return <group name="cursed-atmosphere">
-    <PathInstances paths={scene.paths} />
     <PatchInstances patches={scene.groundPatches} kind="deadGrass" />
     <PatchInstances patches={scene.groundPatches} kind="mud" />
-    <mesh geometry={COURTYARD_GEOMETRY} material={COURTYARD_MATERIAL} position={[x, 0.055, z]} receiveShadow renderOrder={1} />
     <Graveyard kit={kit} props={scene.props} reduced={reduced} />
     <Mist patches={scene.mist} reduced={reduced} />
     <WindowsAndEmbers windows={scene.windows} reduced={reduced} />

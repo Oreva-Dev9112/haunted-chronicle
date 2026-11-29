@@ -150,9 +150,10 @@ export const dawnTint = (hex: string, dawn: number): string => lerpHex(hex, "#ff
 
 // ---- Clouds -------------------------------------------------------------------------------
 
-export const CLOUD_NIGHT_COLOR = "#3a3644";
+/** Must match CLOUD_LOOK.dark in scene/sceneMath.ts, so the dawn starts from the cursed clouds. */
+export const CLOUD_NIGHT_COLOR = "#2b2833";
 export const CLOUD_DAWN_COLOR = "#fff0d2";
-export const CLOUD_NIGHT_OPACITY = 0.75;
+export const CLOUD_NIGHT_OPACITY = 0.94;
 export const CLOUD_DAWN_OPACITY = 0.7;
 export const cloudDawnColor = (dawn: number): string => lerpHex(CLOUD_NIGHT_COLOR, CLOUD_DAWN_COLOR, easeDawn(dawn));
 export const cloudDawnOpacity = (dawn: number): number => lerp(CLOUD_NIGHT_OPACITY, CLOUD_DAWN_OPACITY, easeDawn(dawn));

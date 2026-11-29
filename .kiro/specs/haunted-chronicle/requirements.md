@@ -8,9 +8,9 @@ Scope is a solo hackathon build (Kiroween 2026). Requirements are ordered so the
 
 Concealment applies to presentation only. The World_State, the MCP tools, and the Chronicle data always use the real state.
 
-Out of scope: picture-in-picture, sound, AI-written Chronicle lines, accounts, any cloud backend.
+Out of scope: picture-in-picture, AI-written Chronicle lines, accounts, any cloud backend.
 
-Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memory for one Tool session. In the Cozy_View the stats card shows only the Project name, File_Node count, and District count. Tombstones, Lanterns, and the Chronicle panel are hidden in the Cozy_View. The Chronicle panel lists only entries that occur at or after the JINX_Sequence; entries generated earlier are stored but not shown. Choosing the Cursed View_Mode before the curse previews the real state without changing the Phase.
+Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memory for one Tool session. In the Cozy_View the stats card shows only the Project name, File_Node count, and District count. Tombstones, Lanterns, and the Chronicle panel are hidden in the Cozy_View. The Chronicle panel lists only entries that occur at or after the JINX_Sequence; entries generated earlier are stored but not shown. Choosing the Cursed View_Mode before the curse previews the real state without changing the Phase. Sound is limited to synthesized thunder and wind (Web Audio, no audio files), off by default, and toggled by the user.
 
 ## Glossary
 

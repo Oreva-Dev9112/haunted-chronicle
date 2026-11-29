@@ -8,7 +8,7 @@ import { FACE_LAYER } from "./Citizen";
 import { qualityFlags, type QualityTier } from "../state/quality";
 import { useReducedMotion } from "../state/reducedMotion";
 import type { Ambience } from "@core/view";
-import { TILT_BLUR_WIDE, TILT_FEATHER, TILT_FOCUS_AREA, grainAmountFor, tiltShiftBlurFor } from "./sceneMath";
+import { GRAIN_BRIGHT_FLOOR, GRAIN_DAY, GRAIN_LUMA_HIGH, GRAIN_LUMA_LOW, TILT_BLUR_WIDE, TILT_FEATHER, TILT_FOCUS_AREA, grainAmountFor, tiltShiftBlurFor } from "./sceneMath";
 
 /** Bloom never goes above this intensity or below this threshold, so nothing can flash. */
 export const MAX_BLOOM_INTENSITY = 0.6;
@@ -30,14 +30,17 @@ float hash(vec2 p) {
 }
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   float n = hash(uv * 1024.0 + uSeed) - 0.5;
-  outputColor = vec4(inputColor.rgb + n * uAmount, inputColor.a);
+  // Luminance mask (mirrors grainMask in sceneMath.ts): full grain on the land, a fifth on the bright sky.
+  float luma = dot(inputColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float mask = 1.0 - ${(1 - GRAIN_BRIGHT_FLOOR).toFixed(4)} * smoothstep(${GRAIN_LUMA_LOW.toFixed(4)}, ${GRAIN_LUMA_HIGH.toFixed(4)}, luma);
+  outputColor = vec4(inputColor.rgb + n * uAmount * mask, inputColor.a);
 }`;
 
 /** Film grain. With `animated` false the pattern is fixed (reduced motion). */
 export class GrainEffect extends Effect {
   animated = true;
   private tick = 0;
-  constructor(amount = 0.06) {
+  constructor(amount = GRAIN_DAY) {
     super("GrainEffect", GRAIN_FRAG, {
       blendFunction: BlendFunction.NORMAL,
       uniforms: new Map<string, THREE.Uniform>([

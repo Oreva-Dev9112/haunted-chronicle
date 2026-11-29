@@ -10,9 +10,12 @@ export interface TogglesProps {
   /** Current render quality tier. The quality switch shows only when `onQuality` is given. */
   quality?: QualityTier;
   onQuality?: (q: QualityTier) => void;
+  /** Storm sound (off by default). The sound toggle shows only when `onSound` is given. */
+  sound?: boolean;
+  onSound?: (on: boolean) => void;
 }
 /** Cozy/Cursed switch (View_Mode, never touches Phase) and the first-prompt button. */
-export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQuality }: TogglesProps) {
+export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQuality, sound = false, onSound }: TogglesProps) {
   return (
     <nav
       aria-label="View controls"
@@ -42,6 +45,11 @@ export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQua
             ))}
           </select>
         </label>
+      )}
+      {onSound && (
+        <button type="button" className={UI_BUTTON_CLASS} aria-pressed={sound} aria-label={sound ? "Sound on" : "Sound off"} onClick={() => onSound(!sound)}>
+          Sound
+        </button>
       )}
       {phase === "cozy" && (
         <button type="button" className={UI_BUTTON_CLASS} onClick={onSendFirstPrompt}>

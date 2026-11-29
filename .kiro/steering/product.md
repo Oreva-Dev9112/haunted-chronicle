@@ -50,4 +50,4 @@ The intro line shown on the intro screen (requirement 7.9) and in the demo (19.7
 
 ## Out of scope
 
-Picture-in-picture, sound, AI-written Chronicle lines, accounts, any cloud backend. The tool runs locally, binds to loopback only, and makes no network calls to remote services. Only Vitest is supported for automatic test runs.
+Picture-in-picture, AI-written Chronicle lines, accounts, any cloud backend. Sound is limited to synthesized thunder and wind (no audio files), off by default and toggled by the user. The tool runs locally, binds to loopback only, and makes no network calls to remote services. Only Vitest is supported for automatic test runs.

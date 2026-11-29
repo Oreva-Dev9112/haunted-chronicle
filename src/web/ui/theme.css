@@ -1,12 +1,8 @@
 /*
  * Shared UI button look (class `hc-btn`, see theme.ts UI_BUTTON_CLASS): parchment fill, thin gold
  * border, Caveat. Ink #3b2414 on the darkest parchment stop #dcbf86 is about 8:1 (WCAG AA).
- * The zoom buttons live in scene code with inline styles, so they are matched by aria-label and
- * need !important to override those inline styles.
  */
-.hc-btn,
-button[aria-label="Zoom in"],
-button[aria-label="Zoom out"] {
+.hc-btn {
   font: 700 19px/1.1 "Caveat", "Bradley Hand", "Segoe Print", "Chalkboard SE", cursive !important;
   color: #3b2414 !important;
   background: linear-gradient(160deg, #f6e9c8 0%, #ead3a2 55%, #dcbf86 100%) !important;
@@ -19,13 +15,7 @@ button[aria-label="Zoom out"] {
 .hc-btn {
   padding: 4px 14px;
 }
-button[aria-label="Zoom in"],
-button[aria-label="Zoom out"] {
-  font-size: 24px !important;
-}
-.hc-btn:hover:not(:disabled),
-button[aria-label="Zoom in"]:hover,
-button[aria-label="Zoom out"]:hover {
+.hc-btn:hover:not(:disabled) {
   filter: brightness(1.06);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4), 0 0 10px rgba(217, 179, 108, 0.6), inset 0 0 10px rgba(120, 80, 30, 0.25);
 }
@@ -36,9 +26,7 @@ button[aria-label="Zoom out"]:hover {
   border-color: #d9b36c !important;
 }
 /* Dark inner ring plus a gold outer ring stays visible over both the cozy daylight and the cursed night. */
-.hc-btn:focus-visible,
-button[aria-label="Zoom in"]:focus-visible,
-button[aria-label="Zoom out"]:focus-visible {
+.hc-btn:focus-visible {
   outline: 2px solid #3b2414;
   outline-offset: 1px;
   box-shadow: 0 0 0 5px #f2d58a, 0 2px 8px rgba(0, 0, 0, 0.35);

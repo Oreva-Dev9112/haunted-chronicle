@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sceneKitStatus, REQUIRED_SCENE_MODELS, type Kit } from "../../src/web/scene/kit";
 import { loadingPresentation } from "../../src/web/state/loading";
-import { LIGHTNING_CYCLE_SECONDS, LIGHTNING_DURATION_SECONDS, LIGHTNING_EVENTS_SECONDS, lightningLevel } from "../../src/web/scene/weather";
 import { vignetteFor } from "../../src/web/scene/PostFx";
 
 describe("scene loading gate", () => {
@@ -21,16 +20,7 @@ describe("scene loading gate", () => {
 });
 
 describe("cursed weather and grading", () => {
-  it("uses a deterministic faint single flash with every gap between 30 and 60 seconds", () => {
-    const gaps = LIGHTNING_EVENTS_SECONDS.map((event, index) => index === 0 ? event + LIGHTNING_CYCLE_SECONDS - LIGHTNING_EVENTS_SECONDS.at(-1)! : event - LIGHTNING_EVENTS_SECONDS[index - 1]!);
-    expect(gaps.every((gap) => gap >= 30 && gap <= 60)).toBe(true);
-    expect(lightningLevel(37 + LIGHTNING_DURATION_SECONDS / 2, true, false)).toBeCloseTo(0.22, 6);
-    expect(lightningLevel(38, true, false)).toBe(0);
-  });
-
-  it("disables lightning outside cursed and under reduced motion, and strengthens only the cursed vignette", () => {
-    expect(lightningLevel(37.08, false, false)).toBe(0);
-    expect(lightningLevel(37.08, true, true)).toBe(0);
+  it("strengthens only the cursed vignette (lightning is covered in storm.test.ts)", () => {
     expect(vignetteFor("day")).toEqual({ offset: 0.25, darkness: 0.6 });
     expect(vignetteFor("night")).toEqual({ offset: 0.18, darkness: 0.82 });
   });

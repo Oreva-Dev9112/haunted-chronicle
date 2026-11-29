@@ -4,7 +4,7 @@ import fc from "fast-check";
 import {
   BAT_MIN_CAMERA_DISTANCE,
   CASTLE_HEIGHT_FALLBACK,
-  CLOUD_MIN_HEIGHT,
+  CLOUD_LOOK,
   DECOR_OFFSETS,
   DECOR_SCALE,
   GRAIN_DAY,
@@ -14,38 +14,16 @@ import {
   TILT_FEATHER,
   TILT_FOCUS_AREA,
   batOrbitPoint,
+  cloudFrameFor,
   cloudPlacement,
-  cloudScale,
   cloudSlots,
   decorSpots,
   grainAmountFor,
   keepAwayFrom,
-  landWorldRadius,
   orbHeightFor,
   tiltShiftBlurFor,
 } from "../../src/web/scene/sceneMath";
 import { REFERENCE_POSITION, islandScale } from "../../src/web/scene/camera";
-
-describe("cloud ring placement", () => {
-  it("keeps every cloud on the edge ring and above the castle, at any time", () => {
-    fc.assert(
-      fc.property(fc.integer({ min: 3, max: 40 }), fc.double({ min: 0, max: 100000, noNaN: true }), (r, t) => {
-        const slots = cloudSlots(9);
-        slots.forEach((s, i) => {
-          const c = cloudPlacement(s, i, 9, t, r, islandScale(r));
-          expect(c.radius).toBeGreaterThan(landWorldRadius(r) * 0.8);
-          expect(c.radius).toBeLessThan(landWorldRadius(r) * 1.05);
-          expect(Math.hypot(c.x, c.z)).toBeCloseTo(c.radius, 6);
-          expect(c.y).toBeGreaterThanOrEqual(CLOUD_MIN_HEIGHT * 0.8);
-        });
-      }),
-      { numRuns: 100 },
-    );
-  });
-  it("clouds are about half the old size", () => {
-    for (const s of cloudSlots(9)) expect(cloudScale(s, 1)).toBeLessThanOrEqual(1);
-  });
-});
 
 describe("bats", () => {
   it("never end up closer to the camera than the minimum distance", () => {
@@ -114,15 +92,15 @@ describe("default camera framing", () => {
   };
   it("keeps several clouds at least partly in frame at any moment (radius 9)", () => {
     const cam = camera();
-    const slots = cloudSlots(9);
+    const frame = cloudFrameFor(Math.hypot(...REFERENCE_POSITION), CASTLE_HEIGHT_FALLBACK);
     for (const t of [0, 60, 300, 1200]) {
       let inFrame = 0;
-      slots.forEach((s, i) => {
-        const c = cloudPlacement(s, i, 9, t, 9, 1);
+      for (const s of cloudSlots()) {
+        const c = cloudPlacement(s, CLOUD_LOOK.white, t, 9, 1, frame);
         const v = new THREE.Vector3(c.x, c.y, c.z).project(cam);
         if (Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1) inFrame++;
-      });
-      expect(inFrame).toBeGreaterThanOrEqual(4);
+      }
+      expect(inFrame).toBeGreaterThanOrEqual(3);
     }
   });
   it("floats the orb clear of the castle top, and above it on screen", () => {

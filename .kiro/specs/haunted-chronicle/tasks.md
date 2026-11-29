@@ -527,16 +527,16 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Compare cozy and cursed screenshots against `reference/` before and after each step; preserve high-tier performance and low-tier quality
     - _Requirements: 5.2, 5.3, 5.4, 6.1, 6.4, 6.5, 7.10, 10.14, 12.3, 18.1_
 
-  - [-] 17.6 Pass 1.6 - clouds, cozy ground, paths, fences, and water
+  - [x] 17.6 Pass 1.6 - clouds, cozy ground, paths, fences, and water
     - 6-10 clouds over the island, low and drifting with soft ground shadows (darker, lower, thicker, faster in cursed); fresh green cozy grass with per-tile variation and no seams; narrow winding district paths plus one road per district to a cobblestone castle square; fences only in connected runs; shimmering water with a light shoreline that fades into the horizon fog, no horizon band, less sky grain
     - _Requirements: 5.3, 6.1, 6.4, 7.10, 18.1_
 
-  - [ ] 17.7 Pass 1.6 - storm and sound
+  - [x] 17.7 Pass 1.6 - storm and sound
     - Cursed lightning: first strike 3-5 s after JINX, then every 15-30 s; two cold flashes, a jagged bolt behind the island, thunder about 1 s later; off with reduced motion
     - Web Audio synthesized thunder and wind ambience, no audio files; sound toggle in the top bar, off by default
     - _Requirements: 7.10, 8.5, 18.1, 18.2_
 
-  - [-] 17.8 Pass 1.6 - title font and UI styling
+  - [x] 17.8 Pass 1.6 - title font and UI styling
     - OFL gothic font from `@fontsource` for "Nevermerge" and Caveat for "Welcome to <project>", both credited in `CREDITS.md`; a soft dark backdrop behind the title; stats card and all buttons styled like the Chronicle panel
     - _Requirements: 7.1, 7.13, 8.6_
 
