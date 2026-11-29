@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { reduceChronicle } from "@core/chronicle";
+import { applyFinishDeclaration } from "@core/finished";
 import { applyPromptSignal, deriveWorldState, type DeriveResult } from "@core/world";
 import type { Snapshot, WorldState } from "@core/types";
 import { startHttp, type RunningHttp, type VillageHub } from "./http";
@@ -198,6 +199,14 @@ async function bootVillage(
       const next = withChronicle(result, ctx);
       publish(next);
       return next.phase;
+    },
+    declareFinished() {
+      const ctx = clock();
+      const result = applyFinishDeclaration(world!, snapshot!, ctx);
+      if (result.events.length === 0) return result.world;
+      const next = withChronicle(result, ctx);
+      publish(next);
+      return next;
     },
     subscribe(listener) {
       listeners.add(listener);

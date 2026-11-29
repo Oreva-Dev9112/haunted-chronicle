@@ -503,17 +503,17 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
 - [x] 16. Checkpoint - Kiro can ask what is haunting
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 17. Finish gate
-  - [ ] 17.1 Implement the finish gate and token-protected endpoint
+- [x] 17. Finish gate
+  - [x] 17.1 Implement the finish gate and token-protected endpoint
     - Create `src/core/finished.ts` and `applyFinishDeclaration`; clear `finished` in `deriveWorldState` when a task is unticked, a Citizen turns Sick, or a secret appears
     - Create `src/server/token.ts` (128-bit random token per start); inject it into `index.html` as `<meta name="haunted-token">`; add `POST /api/finish` (403 for bad token or Origin, 409 when the gate fails) and `GET /api/finish-status`; never put the token in `server.json`, `/api/state`, `/api/events`, or ping
     - _Requirements: 13.1, 13.2, 13.4, 13.5, 13.6_
 
-  - [ ] 17.2 Add the "It is finished" button and lit village
+  - [x] 17.2 Add the "It is finished" button and lit village
     - In `src/web/ui`: button enabled only when all tasks ticked, none Sick, no secrets, and Phase is cursed; sends the token; on `finished` show the text "It is finished", light all Districts, remove dark and sick styling, and show the Chronicler's final entry
     - _Requirements: 13.1, 13.2, 13.3, 13.7_
 
-  - [ ] 17.3 Finish `declare_finished` in the MCP server
+  - [x] 17.3 Finish `declare_finished` in the MCP server
     - In `src/mcp/tools.ts`: read `GET /api/finish-status`, never set the flag, return the refusal message or the "already declared by the user" message
     - _Requirements: 13.4, 16.6_
 

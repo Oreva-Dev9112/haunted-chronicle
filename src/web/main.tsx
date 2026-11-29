@@ -9,10 +9,12 @@ import { IntroOverlay } from "./ui/IntroOverlay";
 import { Toggles } from "./ui/Toggles";
 import { useQuality } from "./state/quality";
 import { ChroniclePanel } from "./ui/ChroniclePanel";
+import { FinishButton } from "./ui/FinishButton";
+import { FinishedBanner } from "./ui/FinishedBanner";
 import { focusCamera } from "./state/cameraFocus";
 
 function App() {
-  const { views, phase, jinxSeq } = useWorldStream();
+  const { views, phase, jinxSeq, finished, canFinish } = useWorldStream();
   const { mode, setMode } = useViewMode(phase);
   const reduced = useReducedMotion();
   const quality = useQuality(views?.cursed.citizens.length ?? 0);
@@ -25,6 +27,8 @@ function App() {
       {view && <IntroOverlay view={view} phase={phase} />}
       {view && <ChroniclePanel view={view} onFocus={focusCamera} />}
       {reveal.playing && <JinxOverlay reducedMotion={reduced} durationMs={revealTiming(reduced).endMs} />}
+      <FinishedBanner finished={finished} reducedMotion={reduced} />
+      <FinishButton canFinish={canFinish} phase={phase} finished={finished} />
       <Toggles mode={mode} phase={phase} onMode={setMode} onSendFirstPrompt={() => void sendFirstPrompt()} quality={quality.tier} onQuality={quality.setCap} />
     </>
   );

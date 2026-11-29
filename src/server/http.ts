@@ -1,10 +1,12 @@
 import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { extname, join, normalize, resolve, sep } from "node:path";
+import { basename, extname, join, normalize, resolve, sep } from "node:path";
 import type { StateResponse } from "@core/api";
+import { finishGate } from "@core/finished";
 import { deriveProblems } from "@core/problems";
 import type { Snapshot, WorldState } from "@core/types";
+import { createToken, injectToken, tokenMatches } from "./token";
 
 /** Everything the HTTP layer needs from the village. Owned by `start.ts`. */
 export interface VillageHub {
@@ -16,6 +18,8 @@ export interface VillageHub {
   getSnapshot(): Snapshot;
   /** Applies a Prompt_Signal (idempotent) and returns the resulting phase. */
   promptSignal(): WorldState["phase"];
+  /** Applies the user's finish declaration (gate already checked by the HTTP layer) and publishes the new world. */
+  declareFinished(): WorldState;
   /** Registers a listener for world updates; returns an unsubscribe function. */
   subscribe(listener: (world: WorldState) => void): () => void;
 }
@@ -30,6 +34,8 @@ export interface HttpOptions {
   strictPort?: boolean;
   /** Clock for `serverTimeMs` in `/api/state`. Defaults to `Date.now`. */
   now?: () => number;
+  /** Finish token. Defaults to a fresh 128-bit token per server start. Exposed only in `index.html`. */
+  token?: string;
 }
 
 export interface RunningHttp {
@@ -67,8 +73,9 @@ export function stateResponse(snapshot: Snapshot, world: WorldState, serverTimeM
   return { snapshot, world, problems: deriveProblems(snapshot, world), serverTimeMs };
 }
 
-export function worldMessage(projectName: string, world: WorldState): string {
-  return `event: world\ndata: ${JSON.stringify({ projectName, world })}\n\n`;
+export function worldMessage(projectName: string, world: WorldState, canFinish = false): string {
+  // `canFinish` is the core finish gate evaluated on the same Snapshot, so the page needs no second source.
+  return `event: world\ndata: ${JSON.stringify({ projectName, world, canFinish })}\n\n`;
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -85,7 +92,12 @@ function drain(req: IncomingMessage): Promise<void> {
   });
 }
 
-async function serveStatic(webRoot: string | undefined, urlPath: string, res: ServerResponse): Promise<void> {
+async function serveStatic(
+  webRoot: string | undefined,
+  urlPath: string,
+  res: ServerResponse,
+  token: string,
+): Promise<void> {
   if (!webRoot) return notFound(res);
   let rel: string;
   try {
@@ -101,6 +113,12 @@ async function serveStatic(webRoot: string | undefined, urlPath: string, res: Se
     const info = await stat(file);
     const target = info.isDirectory() ? join(file, "index.html") : file;
     const data = await readFile(target);
+    if (basename(target) === "index.html") {
+      // The only place the finish token is ever sent (req 13.6).
+      res.writeHead(200, { "content-type": MIME[".html"]!, "cache-control": "no-store" });
+      res.end(injectToken(data.toString("utf8"), token));
+      return;
+    }
     res.writeHead(200, {
       "content-type": MIME[extname(target)] ?? "application/octet-stream",
       "cache-control": "no-cache",
@@ -119,6 +137,7 @@ function notFound(res: ServerResponse): void {
 function createHandler(opts: HttpOptions, getPort: () => number) {
   const { hub, webRoot } = opts;
   const now = opts.now ?? Date.now;
+  const token = opts.token ?? createToken();
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     // Reject foreign Host headers (DNS rebinding) on every route, before routing (req 23.9).
     // Only `127.0.0.1:<port>` and `localhost:<port>` pass; a missing Host fails too.
@@ -154,9 +173,9 @@ function createHandler(opts: HttpOptions, getPort: () => number) {
         "cache-control": "no-cache, no-transform",
         connection: "keep-alive",
       });
-      res.write(worldMessage(hub.projectName, hub.getWorld()));
+      res.write(worldMessage(hub.projectName, hub.getWorld(), finishGate(hub.getSnapshot(), hub.getWorld()).ok));
       const unsubscribe = hub.subscribe((world) => {
-        res.write(worldMessage(hub.projectName, world));
+        res.write(worldMessage(hub.projectName, world, finishGate(hub.getSnapshot(), world).ok));
       });
       const beat = setInterval(() => res.write(": ping\n\n"), HEARTBEAT_MS);
       beat.unref();
@@ -180,13 +199,51 @@ function createHandler(opts: HttpOptions, getPort: () => number) {
       return;
     }
 
+    // Read-only status for the MCP server. Sets nothing and needs no token (req 13.4).
+    if (url.pathname === "/api/finish-status") {
+      if (method !== "GET") {
+        res.writeHead(405, { allow: "GET" });
+        res.end();
+        return;
+      }
+      const gate = finishGate(hub.getSnapshot(), hub.getWorld());
+      sendJson(res, 200, { finished: hub.getWorld().finished, canFinish: gate.ok });
+      return;
+    }
+
+    if (url.pathname === "/api/finish") {
+      if (method !== "POST") {
+        res.writeHead(405, { allow: "POST" });
+        res.end();
+        return;
+      }
+      await drain(req);
+      // Same-origin check: a missing Origin is rejected too. No CORS headers are ever sent, and the
+      // token travels in a custom header, never a cookie, so a cross-site page cannot forge this.
+      const origin = req.headers.origin;
+      const originOk = origin === `http://127.0.0.1:${port}` || origin === `http://localhost:${port}`;
+      const header = req.headers["x-haunted-token"];
+      if (!originOk || typeof header !== "string" || !tokenMatches(token, header)) {
+        sendJson(res, 403, { error: "forbidden" });
+        return;
+      }
+      const gate = finishGate(hub.getSnapshot(), hub.getWorld());
+      if (!gate.ok) {
+        sendJson(res, 409, { error: "gate_closed", blockers: gate.blockers });
+        return;
+      }
+      const world = hub.declareFinished();
+      sendJson(res, 200, { finished: world.finished });
+      return;
+    }
+
     if (method !== "GET" && method !== "HEAD") {
       res.writeHead(405);
       res.end();
       return;
     }
     if (url.pathname.startsWith("/api/")) return notFound(res);
-    await serveStatic(webRoot, url.pathname, res);
+    await serveStatic(webRoot, url.pathname, res, token);
   };
 }
 

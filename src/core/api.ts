@@ -279,3 +279,30 @@ export function parseStateResponse(input: unknown): StateResponseParseResult {
     return { error: 'invalid field "(root)": unreadable' };
   }
 }
+
+/** Reply of `GET /api/finish-status` (read-only, no token). */
+export interface FinishStatusResponse {
+  finished: boolean;
+  canFinish: boolean;
+}
+
+export type FinishStatusParseResult = { response: FinishStatusResponse } | { error: string };
+
+/** Validates an untrusted `/api/finish-status` reply (JSON text or parsed value). Never throws. */
+export function parseFinishStatus(input: unknown): FinishStatusParseResult {
+  let raw: unknown = input;
+  if (typeof input === "string") {
+    try {
+      raw = JSON.parse(input);
+    } catch {
+      return { error: 'invalid field "(root)": not valid JSON' };
+    }
+  }
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return { error: 'invalid field "(root)": expected an object' };
+  }
+  const o = raw as Record<string, unknown>;
+  if (typeof o.finished !== "boolean") return { error: 'invalid field "finished": expected a boolean' };
+  if (typeof o.canFinish !== "boolean") return { error: 'invalid field "canFinish": expected a boolean' };
+  return { response: { finished: o.finished, canFinish: o.canFinish } };
+}

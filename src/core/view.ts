@@ -155,8 +155,9 @@ export function cursedView(ws: WorldState, projectName: string | null = null): V
       seedAnchor: d.seedAnchor,
       dark: styled && d.dark,
       redGlow: styled && d.sick,
-      lanterns: d.freed,
-      decor: d.freed ? DECORS[citizenSeed(d.id) % DECORS.length]! : null,
+      // Finished lights every District with lanterns (req 13.3).
+      lanterns: d.freed || ws.finished,
+      decor: d.freed || ws.finished ? DECORS[citizenSeed(d.id) % DECORS.length]! : null,
     })),
     castle: { dark: styled && ws.castle.dark, whiteEyes: styled && ws.castle.dark },
     tombstones: ws.tombstones,

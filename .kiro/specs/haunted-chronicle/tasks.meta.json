@@ -1216,6 +1216,49 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1795963681975
       }
+    ],
+    "17.1 Implement the finish gate and token-protected endpoint": [
+      {
+        "executionId": "02afdfdf-d1ee-48ab-b18c-0a5c0c1833e4",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795964050840
+      },
+      {
+        "executionId": "02afdfdf-d1ee-48ab-b18c-0a5c0c1833e4",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795964258008
+      }
+    ],
+    "17.2 Add the \"It is finished\" button and lit village": [
+      {
+        "executionId": "02afdfdf-d1ee-48ab-b18c-0a5c0c1833e4",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795964259019
+      },
+      {
+        "executionId": "02afdfdf-d1ee-48ab-b18c-0a5c0c1833e4",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795967714583
+      }
+    ],
+    "17.3 Finish `declare_finished` in the MCP server": [
+      {
+        "executionId": "02afdfdf-d1ee-48ab-b18c-0a5c0c1833e4",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795964259238
+      },
+      {
+        "executionId": "02afdfdf-d1ee-48ab-b18c-0a5c0c1833e4",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795967713876
+      }
+    ],
+    "17. Finish gate": [
+      {
+        "executionId": "02afdfdf-d1ee-48ab-b18c-0a5c0c1833e4",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795967714724
+      }
     ]
   }
 }

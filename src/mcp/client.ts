@@ -13,7 +13,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseStateResponse, type StateResponse } from "@core/api";
+import { parseFinishStatus, parseStateResponse, type FinishStatusResponse, type StateResponse } from "@core/api";
 import {
   PING_PATH,
   SERVER_INFO_FILE,
@@ -30,6 +30,9 @@ export const START_WAIT_MS = 10_000;
 export const STATE_TIMEOUT_MS = 3_000;
 /** Upper bound on an `/api/state` body; a larger reply is treated as malformed. */
 export const MAX_STATE_BYTES = 64 * 1024 * 1024;
+
+/** Upper bound on an `/api/finish-status` body (it is a two-field object). */
+export const MAX_FINISH_STATUS_BYTES = 4 * 1024;
 
 export class VillageError extends Error {
   constructor(message: string) {
@@ -214,6 +217,45 @@ export class VillageClient {
       throw new VillageError("unexpected reply from the village server");
     }
     return parsed.response;
+  }
+
+  private async fetchFinishStatusFrom(port: number): Promise<FinishStatusResponse> {
+    let text: string;
+    try {
+      const res = await this.deps.fetch(`http://127.0.0.1:${port}/api/finish-status`, {
+        method: "GET",
+        signal: AbortSignal.timeout(STATE_TIMEOUT_MS),
+        headers: { accept: "application/json" },
+      });
+      if (res.status !== 200) throw new VillageError(`unexpected reply from the village server (HTTP ${res.status})`);
+      text = await res.text();
+    } catch (err) {
+      if (err instanceof VillageError) throw err;
+      throw new VillageError(`The Haunted Chronicle village server is not reachable at 127.0.0.1:${port}`);
+    }
+    if (text.length > MAX_FINISH_STATUS_BYTES) throw new VillageError("unexpected reply from the village server (reply too large)");
+    const parsed = parseFinishStatus(text);
+    if ("error" in parsed) {
+      this.deps.log(`malformed /api/finish-status reply: ${parsed.error}`);
+      throw new VillageError("unexpected reply from the village server");
+    }
+    return parsed.response;
+  }
+
+  /**
+   * Read-only `GET /api/finish-status` plus the live village URL. Sends no token and never
+   * calls `/api/finish`. Nothing is cached.
+   */
+  async getFinishStatus(): Promise<FinishStatusResponse & { url: string }> {
+    const port = await this.ensureServer();
+    try {
+      return { ...(await this.fetchFinishStatusFrom(port)), url: villageUrl(port) };
+    } catch (err) {
+      if (!(err instanceof VillageError) || !err.message.includes("not reachable")) throw err;
+      this.deps.log(err.message);
+      const retryPort = await this.ensureServer();
+      return { ...(await this.fetchFinishStatusFrom(retryPort)), url: villageUrl(retryPort) };
+    }
   }
 
   /**

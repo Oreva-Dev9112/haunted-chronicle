@@ -12,10 +12,27 @@ import type { VillageClient } from "./client";
 
 export const TOOL_NAMES = ["whats_haunting", "world_status", "declare_finished"] as const;
 
-/** Refusal returned by `declare_finished` (req 13.4, 16.6). The tool never sets the Finished flag. */
-export const DECLARE_FINISHED_REFUSAL =
-  "Only the user can declare the project finished, by clicking \"It is finished\" on the village page. " +
-  "This tool does not set the Finished flag.";
+/** Returned by `declare_finished` when the user has already declared the project finished (req 16.6). */
+export const DECLARE_FINISHED_ALREADY = "The user has already declared this project finished. Nothing more to do.";
+
+/**
+ * Refusal returned by `declare_finished` (req 13.4, 16.6). The tool never sets the Finished flag;
+ * it tells the user to press the button in the village themselves.
+ */
+export function declareFinishedRefusal(status: { canFinish: boolean }, url: string | null): string {
+  const where = url ? `Open the village at ${url} and press` : "Open the village and press";
+  return [
+    `Only you can declare this project finished. I cannot do it for you. ${where} the "It is finished" button yourself.`,
+    status.canFinish
+      ? 'The button is ready.'
+      : "The village still has problems, so the button is not ready yet. `whats_haunting` lists them.",
+  ].join("\n");
+}
+
+/** Text of the `declare_finished` result for a `/api/finish-status` reply. */
+export function declareFinishedText(status: { finished: boolean; canFinish: boolean }, url: string | null): string {
+  return status.finished ? DECLARE_FINISHED_ALREADY : declareFinishedRefusal(status, url);
+}
 
 export interface HauntingItem {
   path: string | null;
@@ -152,9 +169,18 @@ export function registerTools(server: McpServer, client: VillageClient): void {
     "declare_finished",
     {
       title: "Declare finished",
-      description: "Ask to declare the project finished. Only the user can do this, on the village page; this tool never sets the flag.",
+      description:
+        "Ask whether the project is declared finished. This tool cannot set the Finished flag: only the user can, by pressing the \"It is finished\" button on the village page. " +
+        "It reports a refusal telling the user to do that, or that the user already did.",
       annotations: { readOnlyHint: true },
     },
-    async (): Promise<CallToolResult> => ({ content: [{ type: "text", text: DECLARE_FINISHED_REFUSAL }] }),
+    async (): Promise<CallToolResult> => {
+      try {
+        const status = await client.getFinishStatus();
+        return { content: [{ type: "text", text: declareFinishedText(status, status.url) }] };
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
   );
 }
