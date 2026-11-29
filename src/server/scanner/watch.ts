@@ -57,6 +57,8 @@ function toPosix(p: string): string {
 export async function watchProject(
   root: string,
   onSnapshot: (snapshot: Snapshot) => void,
+  /** Called with the project-relative POSIX path of every raw file system event. */
+  onChange?: (path: string) => void,
 ): Promise<ProjectWatcher> {
   const absRoot = resolve(root);
   let closed = false;
@@ -109,7 +111,10 @@ export async function watchProject(
       return isAlwaysExcluded(rel);
     },
   });
-  watcher.on("all", schedule);
+  watcher.on("all", (_event: string, path: string) => {
+    onChange?.(toPosix(relative(absRoot, path)));
+    schedule();
+  });
   watcher.on("error", () => {});
   await new Promise<void>((done) => watcher.once("ready", () => done()));
 

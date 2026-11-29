@@ -27,7 +27,15 @@ export function houseNightTints(view: Pick<VillageViewModel, "ambience" | "distr
   const out = new Map<string, THREE.Color>();
   if (byDistrict.size === 0) return out;
   const dark = new THREE.Color(NIGHT_DARK);
-  for (const c of view.citizens) out.set(key(c.tile), byDistrict.get(c.districtId) ?? dark);
+  const sick = new THREE.Color(NIGHT_SICK);
+  for (const c of view.citizens) out.set(key(c.tile), c.redTint ? sick : (byDistrict.get(c.districtId) ?? dark));
+  return out;
+}
+
+/** Castle tint at night: dark when the view says so, otherwise none. Empty map means no tint. */
+export function castleNightTints(view: Pick<VillageViewModel, "ambience" | "castle">, tile: { q: number; r: number }): Map<string, THREE.Color> {
+  const out = new Map<string, THREE.Color>();
+  if (view.ambience === "night" && view.castle.dark) out.set(key(tile), new THREE.Color(NIGHT_DARK));
   return out;
 }
 

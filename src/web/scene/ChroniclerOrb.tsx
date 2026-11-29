@@ -1,12 +1,16 @@
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import type * as THREE from "three";
+import { CASTLE_MODEL } from "@core/kit";
 import { CASTLE_TILE } from "@core/layout";
 import type { VillageViewModel } from "@core/view";
 import { useReducedMotion } from "../state/reducedMotion";
 import { tileToWorld } from "./tiles";
+import { useKit } from "./kit";
+import { CASTLE_HEIGHT_FALLBACK, orbHeightFor } from "./sceneMath";
 
-export const ORB_HEIGHT = 5.2;
+/** Orb height when the kit is not loaded: two castle heights of the measured castle model. */
+export const ORB_HEIGHT = orbHeightFor(CASTLE_HEIGHT_FALLBACK);
 export const ORB_RADIUS = 0.55;
 
 /** Eye scale-y at time t (seconds). Constant 1 under reduced motion; otherwise a short blink every ~4s. */
@@ -26,6 +30,17 @@ export function ringIntensity(t: number, reducedMotion: boolean): number {
 export function ChroniclerOrb({ view, reducedMotion }: { view: VillageViewModel; reducedMotion?: boolean }) {
   const system = useReducedMotion();
   const reduced = reducedMotion ?? system;
+  const kit = useKit();
+  // Two castle heights up, measured from the kit's castle model (not guessed).
+  const baseHeight = useMemo(() => {
+    if (!kit || kit === "failed") return ORB_HEIGHT;
+    let top = 0;
+    for (const p of kit.parts(CASTLE_MODEL)) {
+      p.geometry.computeBoundingBox();
+      top = Math.max(top, p.geometry.boundingBox?.max.y ?? 0);
+    }
+    return orbHeightFor(top);
+  }, [kit]);
   const group = useRef<THREE.Group>(null);
   const eyeL = useRef<THREE.Mesh>(null);
   const eyeR = useRef<THREE.Mesh>(null);
@@ -33,7 +48,7 @@ export function ChroniclerOrb({ view, reducedMotion }: { view: VillageViewModel;
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
-    if (group.current) group.current.position.y = ORB_HEIGHT + (reduced ? 0 : Math.sin(t * 0.8) * 0.15);
+    if (group.current) group.current.position.y = baseHeight + (reduced ? 0 : Math.sin(t * 0.8) * 0.15);
     const open = eyeOpenness(t, reduced);
     if (eyeL.current) eyeL.current.scale.y = open;
     if (eyeR.current) eyeR.current.scale.y = open;
@@ -43,7 +58,7 @@ export function ChroniclerOrb({ view, reducedMotion }: { view: VillageViewModel;
   if (!view.chronicler) return null;
   const [x, z] = tileToWorld(CASTLE_TILE);
   return (
-    <group ref={group} position={[x, ORB_HEIGHT, z]} name="chronicler-orb">
+    <group ref={group} position={[x, baseHeight, z]} name="chronicler-orb">
       <mesh>
         <sphereGeometry args={[ORB_RADIUS, 24, 18]} />
         <meshStandardMaterial color="#120a18" roughness={0.35} metalness={0.4} />

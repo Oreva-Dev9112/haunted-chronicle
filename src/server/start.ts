@@ -6,6 +6,17 @@ import { applyPromptSignal, deriveWorldState } from "@core/world";
 import type { WorldState } from "@core/types";
 import { startHttp, type VillageHub } from "./http";
 import { watchProject } from "./scanner/watch";
+import {
+  initialSchedulerState,
+  reduceScheduler,
+  startupEvent,
+  type SchedulerEvent,
+  type SchedulerState,
+} from "./test-runner/scheduler";
+import { detectVitest, runTests } from "./test-runner/runner";
+
+/** How often the scheduler is ticked so due runs start. */
+export const SCHEDULER_TICK_MS = 250;
 
 export interface StartOptions {
   projectRoot?: string;
@@ -63,10 +74,40 @@ export async function startVillage(options: StartOptions = {}): Promise<RunningV
     for (const l of [...listeners]) l(w);
   };
 
-  const watcher = await watchProject(projectRoot, (snapshot) => {
-    projectName = snapshot.projectName;
-    publish(deriveWorldState(snapshot, world, clock()).world);
-  });
+  // Test scheduling (req 22). The Scanner picks up the report the runner writes.
+  let sched: SchedulerState = initialSchedulerState;
+  let stopped = false;
+  const abort = new AbortController();
+  let runPromise: Promise<void> | undefined;
+
+  const feed = (event: SchedulerEvent): void => {
+    if (stopped) return;
+    const prev = sched;
+    sched = reduceScheduler(sched, event, Date.now());
+    if (prev.kind !== "running" && prev.kind !== "runningWithFollowUp" && sched.kind === "running") {
+      runPromise = (async () => {
+        try {
+          if (await detectVitest(projectRoot)) await runTests(projectRoot, { signal: abort.signal });
+        } catch {
+          // runTests never throws; guard anyway so the scheduler cannot wedge
+        }
+        feed({ type: "run_completed" });
+      })();
+    }
+  };
+
+  const watcher = await watchProject(
+    projectRoot,
+    (snapshot) => {
+      projectName = snapshot.projectName;
+      publish(deriveWorldState(snapshot, world, clock()).world);
+    },
+    (path) => feed({ type: "file_changed", path }),
+  );
+
+  const tick = setInterval(() => feed({ type: "clock_tick" }), SCHEDULER_TICK_MS);
+  tick.unref();
+  feed(startupEvent);
 
   const hub: VillageHub = {
     get projectName() {
@@ -88,6 +129,9 @@ export async function startVillage(options: StartOptions = {}): Promise<RunningV
   try {
     http = await startHttp({ hub, webRoot: options.webRoot ?? findWebRoot(), port: options.port ?? DEFAULT_PORT });
   } catch (err) {
+    stopped = true;
+    clearInterval(tick);
+    abort.abort();
     await watcher.close();
     throw err;
   }
@@ -99,7 +143,11 @@ export async function startVillage(options: StartOptions = {}): Promise<RunningV
     url,
     port: http.port,
     async close() {
+      stopped = true;
+      clearInterval(tick);
+      abort.abort();
       await watcher.close();
+      await runPromise;
       await http.close();
     },
   };

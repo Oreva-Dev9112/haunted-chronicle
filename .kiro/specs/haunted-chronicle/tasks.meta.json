@@ -43,6 +43,10 @@
     "7.9 Write property test for Dark and Sick independence": {
       "status": "passed",
       "lastRunTimestamp": 1795900631879
+    },
+    "11.4 Write property test for the scheduler model": {
+      "status": "passed",
+      "lastRunTimestamp": 1795911275629
     }
   },
   "executionHistory": {
@@ -730,6 +734,16 @@
         "executionId": "6006876c-c20d-4208-8ddf-0b61c127828d",
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1795902264111
+      },
+      {
+        "executionId": "25e46c8c-4259-4761-a98e-662fac005dc7",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795907824534
+      },
+      {
+        "executionId": "25e46c8c-4259-4761-a98e-662fac005dc7",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795911181056
       }
     ],
     "9.15 Add bats in the cursed view": [
@@ -843,6 +857,80 @@
         "executionId": "a610d9c4-fb68-4c0c-9605-13aae8736088",
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1795906516290
+      }
+    ],
+    "10.1 Render cursed-state visuals": [
+      {
+        "executionId": "43025422-1d07-4247-81f9-7993bba0f8ce",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795911225643
+      },
+      {
+        "executionId": "43025422-1d07-4247-81f9-7993bba0f8ce",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795911304212
+      }
+    ],
+    "11.1 Implement the scheduler reducer": [
+      {
+        "executionId": "43025422-1d07-4247-81f9-7993bba0f8ce",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795911225804
+      },
+      {
+        "executionId": "43025422-1d07-4247-81f9-7993bba0f8ce",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795911305122
+      }
+    ],
+    "10.2 Add heal animation": [
+      {
+        "executionId": "43025422-1d07-4247-81f9-7993bba0f8ce",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795911311947
+      },
+      {
+        "executionId": "43025422-1d07-4247-81f9-7993bba0f8ce",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795911367760
+      }
+    ],
+    "10. Sickness and healing visuals": [
+      {
+        "executionId": "43025422-1d07-4247-81f9-7993bba0f8ce",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795911367984
+      }
+    ],
+    "11.2 Implement the runner and Vitest detection": [
+      {
+        "executionId": "43025422-1d07-4247-81f9-7993bba0f8ce",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795911370547
+      },
+      {
+        "executionId": "43025422-1d07-4247-81f9-7993bba0f8ce",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795911416662
+      }
+    ],
+    "11.3 Wire scheduler and runner into the server": [
+      {
+        "executionId": "43025422-1d07-4247-81f9-7993bba0f8ce",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795911417387
+      },
+      {
+        "executionId": "43025422-1d07-4247-81f9-7993bba0f8ce",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795911920231
+      }
+    ],
+    "11. Automatic test runs": [
+      {
+        "executionId": "43025422-1d07-4247-81f9-7993bba0f8ce",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1795911920340
       }
     ]
   }

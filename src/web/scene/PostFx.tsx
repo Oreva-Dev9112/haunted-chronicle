@@ -6,6 +6,8 @@ import { BlendFunction, Effect, EffectAttribute } from "postprocessing";
 import { FACE_LAYER } from "./Citizen";
 import { qualityFlags, type QualityTier } from "../state/quality";
 import { useReducedMotion } from "../state/reducedMotion";
+import type { Ambience } from "@core/view";
+import { grainAmountFor } from "./sceneMath";
 
 /** Bloom never goes above this intensity or below this threshold, so nothing can flash. */
 export const MAX_BLOOM_INTENSITY = 0.6;
@@ -42,6 +44,12 @@ export class GrainEffect extends Effect {
         ["uAmount", new THREE.Uniform(amount)],
       ]),
     });
+  }
+  get amount(): number {
+    return this.uniforms.get("uAmount")!.value as number;
+  }
+  set amount(v: number) {
+    this.uniforms.get("uAmount")!.value = v;
   }
   override update(_r: THREE.WebGLRenderer, _i: THREE.WebGLRenderTarget, deltaTime: number): void {
     if (!this.animated) return;
@@ -193,6 +201,8 @@ export function FaceOverlay({ composer }: { composer: boolean }) {
 
 export interface PostFxProps {
   tier: QualityTier;
+  /** Day or night; sets the grain strength (much lighter at night). */
+  ambience?: Ambience;
   /** Requested bloom intensity. Always capped. */
   bloomIntensity?: number;
 }
@@ -201,7 +211,7 @@ export interface PostFxProps {
  * Postprocessing for the Village. Effects follow `qualityFlags(tier)`.
  * `low` uses the hull outline and no composer; `off` renders plain.
  */
-export function PostFx({ tier, bloomIntensity = 0.5 }: PostFxProps) {
+export function PostFx({ tier, ambience = "day", bloomIntensity = 0.5 }: PostFxProps) {
   const flags = qualityFlags(tier);
   const reduced = useReducedMotion();
   const grain = useMemo(() => new GrainEffect(), []);
@@ -209,6 +219,9 @@ export function PostFx({ tier, bloomIntensity = 0.5 }: PostFxProps) {
   useEffect(() => {
     grain.animated = !reduced;
   }, [grain, reduced]);
+  useEffect(() => {
+    grain.amount = grainAmountFor(ambience);
+  }, [grain, ambience]);
   useEffect(
     () => () => {
       grain.dispose();

@@ -6,7 +6,7 @@ import type { Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { useKit, type Kit, type KitPart } from "./kit";
 import { tileToWorld } from "./tiles";
-import { houseNightTints, tileKey } from "./tint";
+import { castleNightTints, houseNightTints, tileKey } from "./tint";
 
 export interface HousePlacement {
   path: string;
@@ -97,9 +97,13 @@ export function Houses({ view }: { view: VillageViewModel }) {
   const tintsOrUndefined = tints.size > 0 ? tints : undefined;
   const castle = castlePlacement();
   const castleTiles = useMemo(() => [castle.tile], [castle.tile]);
+  const castleTints = useMemo(() => {
+    const t = castleNightTints(view, castle.tile);
+    return t.size > 0 ? t : undefined;
+  }, [view.ambience, view.castle, castle.tile]);
   return (
     <group>
-      <ModelGroup kit={kit} model={castle.model} tiles={castleTiles} fallback={CASTLE_FALLBACK} />
+      <ModelGroup kit={kit} model={castle.model} tiles={castleTiles} fallback={CASTLE_FALLBACK} tints={castleTints} />
       {[...groups].map(([model, items]) => (
         <ModelGroup key={model} kit={kit} model={model} tiles={items.map((p) => p.tile)} tints={tintsOrUndefined} />
       ))}

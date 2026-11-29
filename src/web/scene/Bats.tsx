@@ -1,9 +1,10 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { CASTLE_TILE, hexDistance } from "@core/layout";
 import type { VillageViewModel } from "@core/view";
 import { useReducedMotion } from "../state/reducedMotion";
+import { islandRadiusOf, islandScale } from "./camera";
+import { BAT_SCALE, batOrbitPoint, keepAwayFrom } from "./sceneMath";
 
 export interface BatParams {
   count: number;
@@ -31,27 +32,28 @@ const WING = (() => {
 })();
 const MATERIAL = new THREE.MeshBasicMaterial({ color: "#150d1c", side: THREE.DoubleSide });
 
-function Bat({ index, params, radius }: { index: number; params: BatParams; radius: number }) {
+function Bat({ index, params, islandRadius, scale }: { index: number; params: BatParams; islandRadius: number; scale: number }) {
   const body = useRef<THREE.Group>(null);
   const left = useRef<THREE.Mesh>(null);
   const right = useRef<THREE.Mesh>(null);
-  const phase = (index / params.count) * Math.PI * 2;
-  const orbit = radius * (0.55 + 0.12 * (index % 3));
-  const height = 5 + (index % 4) * 0.8;
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     const t = clock.getElapsedTime();
-    const a = phase + t * params.speed;
+    const orbit = batOrbitPoint(index, params.count, t, params.speed, islandRadius, scale);
+    const cam = camera.position;
+    // A bat that would come close to the camera (for example when the user zooms in) is pushed out.
+    const p = keepAwayFrom(orbit, [cam.x, cam.y, cam.z]);
     const g = body.current;
     if (g) {
-      g.position.set(Math.cos(a) * orbit, height + Math.sin(t * 0.7 + index) * 0.4, Math.sin(a) * orbit);
-      g.rotation.y = -a;
+      g.position.set(p[0], p[1], p[2]);
+      const next = batOrbitPoint(index, params.count, t + 0.05, params.speed, islandRadius, scale);
+      g.rotation.y = Math.PI / 2 - Math.atan2(next[2] - orbit[2], next[0] - orbit[0]);
     }
     const flap = Math.sin(t * params.flapHz * Math.PI * 2 + index) * 0.6;
     if (left.current) left.current.rotation.z = flap;
     if (right.current) right.current.rotation.z = -flap;
   });
   return (
-    <group ref={body} scale={params.scale}>
+    <group ref={body} scale={params.scale * BAT_SCALE}>
       <mesh ref={left} geometry={WING} material={MATERIAL} />
       <mesh ref={right} geometry={WING} material={MATERIAL} scale={[-1, 1, 1]} />
     </group>
@@ -62,17 +64,14 @@ function Bat({ index, params, radius }: { index: number; params: BatParams; radi
 export function Bats({ view, reducedMotion }: { view: VillageViewModel; reducedMotion?: boolean }) {
   const system = useReducedMotion();
   const reduced = reducedMotion ?? system;
-  const radius = useMemo(() => {
-    let max = 2;
-    for (const c of view.citizens) max = Math.max(max, hexDistance(CASTLE_TILE, c.tile));
-    return (max + 1) * 1.7 + 2;
-  }, [view.citizens]);
+  const islandRadius = useMemo(() => islandRadiusOf(view), [view.citizens, view.tombstones]);
+  const scale = islandScale(islandRadius);
   if (!view.bats) return null;
   const params = batParams(reduced);
   return (
     <group>
       {Array.from({ length: params.count }, (_, i) => (
-        <Bat key={i} index={i} params={params} radius={radius} />
+        <Bat key={i} index={i} params={params} islandRadius={islandRadius} scale={scale} />
       ))}
     </group>
   );

@@ -342,13 +342,13 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - The check itself is done by a person looking at the running Village; it is not an automated task
     - _Requirements: 6.4, 6.5_
 
-- [ ] 10. Sickness and healing visuals
-  - [ ] 10.1 Render cursed-state visuals
+- [x] 10. Sickness and healing visuals
+  - [x] 10.1 Render cursed-state visuals
     - In `src/web/scene`: red tint on the materials of Sick Citizens' houses, red glow on Sick Districts, dark Districts, dark Castle with glowing white eyes, Gravestones, Tombstones; all driven only by `cursedView`
     - Not here, because task 9 covers them: sick, scared, and praying faces (9.16), broken houses and scaffolding (9.11), lanterns and jack-o'-lanterns (9.12), and the Chronicler orb (9.17)
     - _Requirements: 9.5, 9.6, 10.13, 10.14, 11.3, 11.4, 12.8, 12.9, 24.4, 24.5_
 
-  - [ ] 10.2 Add heal animation
+  - [x] 10.2 Add heal animation
     - Play a heal animation on Sick-to-healthy transitions in the Cursed view only; use a non-flashing colour transition when reduced motion is on; play none in the Cozy view
     - _Requirements: 7.15, 12.2, 12.7_
 
@@ -356,16 +356,16 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Create `tests/web/transitions.test.ts`: heal transition detection, no heal in Cozy, gravestone removed when finding disappears
     - _Requirements: 7.15, 11.4, 12.2_
 
-- [ ] 11. Automatic test runs
-  - [ ] 11.1 Implement the scheduler reducer
+- [x] 11. Automatic test runs
+  - [x] 11.1 Implement the scheduler reducer
     - Create `src/server/test-runner/scheduler.ts`: pure `(state, event, nowMs) -> state'` with 2 s debounce, one run at a time, exactly one follow-up, `.haunted` changes ignored, initial run at startup; no Node imports
     - _Requirements: 22.2, 22.3, 22.4, 22.6, 22.7_
 
-  - [ ] 11.2 Implement the runner and Vitest detection
+  - [x] 11.2 Implement the runner and Vitest detection
     - Create `src/server/test-runner/runner.ts`: detect Vitest in `package.json` or config, run `vitest run --reporter=json` to a temp file in `.haunted`, rename atomically on success, kill and discard after 120 s or on crash, keep prior report
     - _Requirements: 22.1, 22.5, 22.8, 22.9, 22.11_
 
-  - [ ] 11.3 Wire scheduler and runner into the server
+  - [x] 11.3 Wire scheduler and runner into the server
     - In `src/server/start.ts`: feed file changes and run completions to the scheduler, start the runner when due, rely on the Scanner picking up the new report
     - _Requirements: 22.2, 22.3, 22.10_
 

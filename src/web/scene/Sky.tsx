@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { Ambience, CloudStyle } from "@core/view";
 import { useKit, type KitPart } from "./kit";
 import { useReducedMotion } from "../state/reducedMotion";
+import { CLOUD_OPACITY, cloudPlacement, cloudScale, cloudSlots } from "./sceneMath";
 
 export const CLOUD_MODELS = [31, 32] as const;
 
@@ -59,29 +60,14 @@ export function fogRange(cameraDistance = REFERENCE_DISTANCE): [number, number] 
   return [FOG_NEAR * k, FOG_FAR * k];
 }
 
-/** Nine clouds like the prototype (Big3.tsx): low and close to the camera, 1.1 to 1.9 in size. Fixed pseudo-random table. */
 const CLOUD_COUNT = 9;
-const CLOUD_SLOTS = (() => {
-  let seed = 41;
-  const rand = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  return Array.from({ length: CLOUD_COUNT }, (_, i) => ({
-    model: i % 3 ? 1 : 0,
-    x: (rand() - 0.5) * 34,
-    z: (rand() - 0.5) * 30,
-    y: 6.5 + rand() * 2,
-    s: 1.1 + rand() * 0.8,
-    speed: 0.15 + rand() * 0.2,
-  }));
-})();
-const WRAP = 22;
+const CLOUD_SLOTS = cloudSlots(CLOUD_COUNT);
 
-function Clouds({ style, still, k }: { style: CloudStyle; still: boolean; k: number }) {
-  // Small islands get fewer, smaller clouds so they do not hide the village.
-  const count = Math.max(4, Math.min(CLOUD_COUNT, Math.round(CLOUD_COUNT * k)));
-  const size = Math.min(1, 0.55 + 0.45 * k);
+/**
+ * Small, high, semi-transparent clouds that drift around a ring outside the island, so they never
+ * cross the village from the default camera. Clouds neither write depth nor cast shadows.
+ */
+function Clouds({ style, still, islandRadius, scale }: { style: CloudStyle; still: boolean; islandRadius: number; scale: number }) {
   const kit = useKit();
   const refs = useRef<(THREE.Group | null)[]>([]);
   const parts = useMemo(() => {
@@ -89,7 +75,7 @@ function Clouds({ style, still, k }: { style: CloudStyle; still: boolean; k: num
     return CLOUD_MODELS.map((m) => kit.parts(m));
   }, [kit]);
 
-  // Dark clouds use cloned materials so the shared kit materials stay untouched.
+  // Cloned materials keep the shared kit materials untouched.
   const styled = useMemo(() => {
     if (!parts) return null;
     return parts.map((list) =>
@@ -100,7 +86,8 @@ function Clouds({ style, still, k }: { style: CloudStyle; still: boolean; k: num
           if (style === "dark" && c.color) c.color = new THREE.Color("#3a3644");
           if (style === "dark" && "emissive" in c) c.emissive = new THREE.Color("#000000");
           c.transparent = true;
-          c.opacity = style === "dark" ? 0.92 : 0.95;
+          c.opacity = style === "dark" ? CLOUD_OPACITY.night : CLOUD_OPACITY.day;
+          c.depthWrite = false;
           return c;
         });
         return { geometry: p.geometry, material: Array.isArray(p.material) ? cloned : cloned[0]! };
@@ -116,40 +103,43 @@ function Clouds({ style, still, k }: { style: CloudStyle; still: boolean; k: num
     [styled],
   );
 
-  useFrame((_, dt) => {
-    if (still) return;
-    const step = Math.min(dt, 0.1);
+  const place = (t: number) => {
     CLOUD_SLOTS.forEach((slot, i) => {
       const g = refs.current[i];
       if (!g) return;
-      g.position.x += slot.speed * k * step;
-      if (g.position.x > WRAP * k) g.position.x = -WRAP * k;
+      const c = cloudPlacement(slot, i, CLOUD_COUNT, t, islandRadius, scale);
+      g.position.set(c.x, c.y, c.z);
     });
-  });
+  };
 
-  // Reduced motion: put clouds back at their start positions.
+  // Drift is the elapsed time; under reduced motion the clouds stay at their start positions.
+  useFrame(({ clock }) => {
+    if (!still) place(clock.elapsedTime);
+  });
   useLayoutEffect(() => {
-    if (!still) return;
-    CLOUD_SLOTS.forEach((slot, i) => refs.current[i]?.position.set(slot.x * k, (slot.y - (style === "dark" ? 1.5 : 0)) * k, slot.z * k));
-  }, [still, k, style]);
+    if (still) place(0);
+  });
 
   if (!styled) return null;
   return (
     <group>
-      {CLOUD_SLOTS.slice(0, count).map((slot, i) => (
-        <group
-          key={i}
-          ref={(g) => {
-            refs.current[i] = g;
-          }}
-          position={[slot.x * k, (slot.y - (style === "dark" ? 1.5 : 0)) * k, slot.z * k]}
-          scale={slot.s * k * size}
-        >
-          {styled[slot.model]!.map((p, j) => (
-            <mesh key={j} geometry={p.geometry} material={p.material} castShadow />
-          ))}
-        </group>
-      ))}
+      {CLOUD_SLOTS.map((slot, i) => {
+        const c = cloudPlacement(slot, i, CLOUD_COUNT, 0, islandRadius, scale);
+        return (
+          <group
+            key={i}
+            ref={(g) => {
+              refs.current[i] = g;
+            }}
+            position={[c.x, c.y, c.z]}
+            scale={cloudScale(slot, scale)}
+          >
+            {styled[slot.model]!.map((p, j) => (
+              <mesh key={j} geometry={p.geometry} material={p.material} renderOrder={2} />
+            ))}
+          </group>
+        );
+      })}
     </group>
   );
 }
@@ -280,7 +270,7 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
         shadow-camera-near={1}
         shadow-camera-far={120 * k}
       />
-      <Clouds style={clouds} still={reduced} k={Math.max(k, 0.6)} />
+      <Clouds style={clouds} still={reduced} islandRadius={islandRadius} scale={k} />
     </>
   );
 }

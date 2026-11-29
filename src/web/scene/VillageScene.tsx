@@ -13,6 +13,7 @@ import { StatsCard } from "../ui/StatsCard";
 import { Houses } from "./Houses";
 import { HouseStates } from "./HouseStates";
 import { FreedDecor } from "./FreedDecor";
+import { CursedMarkers } from "./CursedMarkers";
 import { Scenery } from "./Scenery";
 import { Sky } from "./Sky";
 import { Bats } from "./Bats";
@@ -20,6 +21,7 @@ import { ChroniclerOrb } from "./ChroniclerOrb";
 import { PostFx } from "./PostFx";
 import { districtNightTints, NIGHT_DARK } from "./tint";
 import { DistrictGlow } from "./DistrictGlow";
+import { HealEffect } from "./HealEffect";
 import { REFERENCE_FOV, fitCamera, islandRadiusOf } from "./camera";
 import { useReducedMotion } from "../state/reducedMotion";
 import type { QualityTier } from "../state/quality";
@@ -131,10 +133,12 @@ function Island({
       <Houses view={view} />
       <HouseStates view={view} />
       <FreedDecor view={view} />
+      <CursedMarkers view={view} />
       <Scenery view={view} />
       <Bats view={view} reducedMotion={reducedMotion} />
       <ChroniclerOrb view={view} reducedMotion={reducedMotion} />
       <DistrictGlow view={view} />
+      <HealEffect view={view} reducedMotion={reducedMotion} />
       <Sky ambience={view.ambience} clouds={view.clouds} islandRadius={radius} cameraDistance={fit.distance} />
       {view.citizens.map((c) => (
         <Citizen
@@ -146,7 +150,7 @@ function Island({
           onSelect={(p) => setSelected((cur) => (cur === p ? null : p))}
         />
       ))}
-      <PostFx tier={quality} />
+      <PostFx tier={quality} ambience={view.ambience} />
       <OrbitControls ref={controls} target={[0, 0, 0]} minDistance={4} maxDistance={fit.distance * 2} maxPolarAngle={Math.PI / 2.1} />
     </group>
   );

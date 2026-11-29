@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { SCENERY_MODELS, deriveScenery } from "@core/scenery";
@@ -62,6 +62,63 @@ function ModelGroup({ index, items, fallback, cast = true, tint, scale }: { inde
   );
 }
 
+/** Radius of the open water plane around the island. Fog hides its rim long before the camera far plane. */
+const HORIZON_RADIUS = 700;
+
+/**
+ * Open water beyond the hex water ring. Without it the ring's stair-stepped outline shows against
+ * the sky. The plane reuses the kit's water material and the UV of a water top face, so its colour,
+ * lighting and night tint match the ring exactly, and fog fades it into the sky colour.
+ */
+export function WaterHorizon({ tint }: { tint?: THREE.Color }) {
+  const kit = useKit();
+  const made = useMemo(() => {
+    if (!kit || kit === "failed") return null;
+    let best: { uv: [number, number]; y: number; material: THREE.Material } | null = null;
+    for (const p of kit.parts(SCENERY_MODELS.water)) {
+      const pos = p.geometry.getAttribute("position");
+      const nor = p.geometry.getAttribute("normal");
+      const uv = p.geometry.getAttribute("uv");
+      if (!pos || !nor || !uv) continue;
+      const material = Array.isArray(p.material) ? p.material[0]! : p.material;
+      for (let i = 0; i < pos.count; i++) {
+        if (nor.getY(i) < 0.9) continue;
+        if (!best || pos.getY(i) > best.y) best = { uv: [uv.getX(i), uv.getY(i)], y: pos.getY(i), material };
+      }
+    }
+    if (!best) return null;
+    const geometry = new THREE.CircleGeometry(HORIZON_RADIUS, 64).rotateX(-Math.PI / 2);
+    const count = geometry.getAttribute("position").count;
+    const uvs = new Float32Array(count * 2);
+    for (let i = 0; i < count; i++) {
+      uvs[i * 2] = best.uv[0];
+      uvs[i * 2 + 1] = best.uv[1];
+    }
+    geometry.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+    const material = best.material.clone() as THREE.MeshStandardMaterial;
+    return { geometry, material, y: best.y - 0.005 };
+  }, [kit]);
+
+  const material = useMemo(() => {
+    if (!made) return null;
+    const m = made.material.clone() as THREE.MeshStandardMaterial;
+    if (tint && m.color) m.color.multiply(tint);
+    return m;
+  }, [made, tint]);
+
+  useEffect(
+    () => () => {
+      made?.geometry.dispose();
+      made?.material.dispose();
+    },
+    [made],
+  );
+  useEffect(() => () => material?.dispose(), [material]);
+
+  if (!made || !material) return null;
+  return <mesh geometry={made.geometry} material={material} position={[0, made.y, 0]} receiveShadow />;
+}
+
 /** Trees, hills, rocks, fences, and the water ring (req 6.1, 18.1). */
 export function Scenery({ view }: { view: VillageViewModel }) {
   const reduced = useReducedMotion();
@@ -101,6 +158,7 @@ export function Scenery({ view }: { view: VillageViewModel }) {
         <ModelGroup key={model} index={model} items={items} fallback={FALLBACK} tint={tint} scale={deadModels.has(model) ? DEAD_TREE_SCALE : 1} />
       ))}
       <group ref={waterRef}>
+        <WaterHorizon tint={tint} />
         <ModelGroup index={SCENERY_MODELS.water} items={water} fallback={WATER_FALLBACK} cast={false} tint={tint} />
       </group>
     </group>
