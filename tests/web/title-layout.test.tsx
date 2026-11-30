@@ -12,9 +12,8 @@ import { TOOLBAR_ID, titleLayout } from "../../src/web/state/titleLayout";
 import { setDawn } from "../../src/web/state/dawnStore";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// Approximate rendered widths: the cozy bar has "Send first prompt"; the cursed bar does not (settings sit in a menu).
-const COZY_BAR = 480;
-const CURSED_BAR = 330;
+// Approximate rendered width of the bar: Director and Settings in every phase (the rest sits in the menu).
+const BAR = 230;
 const WELCOME = 520;
 const NEVERMERGE = 300;
 const PROJECT = 300;
@@ -22,13 +21,13 @@ const PROJECT = 300;
 describe("titleLayout", () => {
   it("keeps the title on the top row only while it clears the bar", () => {
     const at = (w: number, title: number, bar: number) => titleLayout(w, title, bar);
-    expect([1600, 1024, 768, 420].map((w) => at(w, WELCOME, COZY_BAR))).toEqual(["inline", "stacked", "stacked", "stacked"]);
-    expect([1600, 1024, 768, 420].map((w) => at(w, NEVERMERGE, CURSED_BAR))).toEqual(["inline", "inline", "stacked", "stacked"]);
-    expect([1600, 1024, 768, 420].map((w) => at(w, PROJECT, CURSED_BAR))).toEqual(["inline", "inline", "stacked", "stacked"]);
+    expect([1600, 1024, 768, 420].map((w) => at(w, WELCOME, BAR))).toEqual(["inline", "stacked", "stacked", "stacked"]);
+    for (const title of [NEVERMERGE, PROJECT])
+      expect([1600, 1024, 768, 420].map((w) => at(w, title, BAR))).toEqual(["inline", "inline", "stacked", "stacked"]);
   });
   it("never overlaps: inline means the title's right edge is left of the bar", () => {
     for (let w = 320; w <= 2000; w += 7)
-      for (const [title, bar] of [[WELCOME, COZY_BAR], [NEVERMERGE, CURSED_BAR], [PROJECT, CURSED_BAR]] as const)
+      for (const [title, bar] of [[WELCOME, BAR], [NEVERMERGE, BAR], [PROJECT, BAR]] as const)
         if (titleLayout(w, title, bar) === "inline") expect(w / 2 + title / 2).toBeLessThan(w - 12 - bar);
   });
 });
@@ -65,7 +64,7 @@ describe("IntroOverlay placement", () => {
     const view = mode === "cozy" ? cozyView(ws, "haunted-chronicle") : cursedView(ws, "haunted-chronicle");
     act(() =>
       root.render(
-        createElement("div", null, createElement(IntroOverlay, { view, phase: ws.phase }), createElement(Toggles, { mode, phase: ws.phase, onMode: () => {}, onSendFirstPrompt: () => {} })),
+        createElement("div", null, createElement(IntroOverlay, { view, phase: ws.phase }), createElement(Toggles, { mode, onMode: () => {} })),
       ),
     );
     // A browser fires resize (or ResizeObserver) when the window or the title changes size.
@@ -74,12 +73,12 @@ describe("IntroOverlay placement", () => {
   };
 
   it("stacks the Welcome title below the bar on narrow windows and keeps it on top on wide ones", () => {
-    expect(mount(world("cozy"), "cozy", COZY_BAR, WELCOME, 1600).getAttribute("data-layout")).toBe("inline");
-    expect(mount(world("cozy"), "cozy", COZY_BAR, WELCOME, 768).getAttribute("data-layout")).toBe("stacked");
+    expect(mount(world("cozy"), "cozy", BAR, WELCOME, 1600).getAttribute("data-layout")).toBe("inline");
+    expect(mount(world("cozy"), "cozy", BAR, WELCOME, 768).getAttribute("data-layout")).toBe("stacked");
   });
 
   it("re-measures on window resize, for Nevermerge and the finished project-name title", () => {
-    const header = mount(world("cursed"), "cursed", CURSED_BAR, NEVERMERGE, 1600);
+    const header = mount(world("cursed"), "cursed", BAR, NEVERMERGE, 1600);
     expect(header.className).toBe(TITLE_CLASS);
     expect(header.textContent).toBe("Nevermerge");
     expect(header.getAttribute("data-layout")).toBe("inline");
@@ -87,13 +86,13 @@ describe("IntroOverlay placement", () => {
     act(() => window.dispatchEvent(new Event("resize")));
     expect(header.getAttribute("data-layout")).toBe("stacked");
     act(() => setDawn(1));
-    const finished = mount(world("cursed", true), "cursed", CURSED_BAR, PROJECT, 420);
+    const finished = mount(world("cursed", true), "cursed", BAR, PROJECT, 420);
     expect(finished.textContent).toBe("haunted-chronicle");
     expect(finished.getAttribute("data-layout")).toBe("stacked");
   });
 
   it("publishes the bar's bottom edge as --hc-toolbar-bottom for the stacked title", () => {
-    mount(world("cozy"), "cozy", COZY_BAR, WELCOME, 768);
+    mount(world("cozy"), "cozy", BAR, WELCOME, 768);
     expect(document.documentElement.style.getPropertyValue("--hc-toolbar-bottom")).toBe("44px");
   });
 });

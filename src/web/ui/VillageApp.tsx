@@ -27,8 +27,6 @@ export interface VillageAppProps {
   phase: Phase;
   jinxSeq: number | null;
   finished: boolean;
-  /** Shown while cozy as "Send first prompt" only when given. */
-  onSendFirstPrompt?: () => void;
   /** Extra controls rendered between the finished banner and the toggles (e.g. the finish button). */
   children?: ReactNode;
 }
@@ -36,7 +34,7 @@ export interface VillageAppProps {
 /** Hidden UI keeps its state (panel scroll, banner fade); `contents` leaves the layout unchanged when shown. */
 const hideWhile = (hidden: boolean) => ({ display: hidden ? "none" : "contents" }) as const;
 
-export function VillageApp({ views, phase, jinxSeq, finished, onSendFirstPrompt, children }: VillageAppProps) {
+export function VillageApp({ views, phase, jinxSeq, finished, children }: VillageAppProps) {
   const { mode, setMode } = useViewMode(phase);
   const reduced = useReducedMotion();
   const quality = useQuality(views?.cursed.citizens.length ?? 0);
@@ -74,7 +72,7 @@ export function VillageApp({ views, phase, jinxSeq, finished, onSendFirstPrompt,
       <div style={hideWhile(directing)}>
         <FinishedBanner finished={finished} reducedMotion={reduced} />
         {children}
-        <Toggles mode={mode} phase={phase} onMode={setMode} onSendFirstPrompt={onSendFirstPrompt} quality={quality.tier} onQuality={quality.setCap} sound={sound} onSound={onSound} reducedMotion={reduced} onReducedMotion={setReducedMotion} onDirector={startDirector} />
+        <Toggles mode={mode} onMode={setMode} quality={quality.tier} onQuality={quality.setCap} sound={sound} onSound={onSound} reducedMotion={reduced} onReducedMotion={setReducedMotion} onDirector={startDirector} />
       </div>
       {directing && <Letterbox />}
     </>

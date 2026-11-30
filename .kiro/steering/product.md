@@ -26,8 +26,8 @@ The intro line shown on the intro screen (requirement 7.9) and in the demo (19.7
 ## The story: cozy to cursed
 
 - The village starts in the `cozy` phase: daylight, bright colours, happy faces, welcome title "Welcome to <project name>". It conceals all problems and always looks happy.
-- The first prompt the user sends to Kiro (a Kiro Prompt Submit hook calls the tool) triggers the JINX sequence once: a flash, the word JINX, and the change to the `cursed` phase with the title "Nevermerge", night lighting, and dark clouds. The Reveal shows the real state all at once, without replaying earlier history.
-- The phase changes only on a prompt signal, only once, and survives restarts: the phase, JINX state, Chronicle, and finished flag are saved in `.haunted/state.json` and restored on start. The village starts `cozy` with an empty Chronicle only when no valid saved state exists or `start --fresh` is used.
+- The first sign of work triggers the JINX sequence once: the first prompt the user sends to Kiro (a Kiro Prompt Submit hook calls the tool) or the first change to a tracked file after start (not the initial scan, the tool's own `.haunted/` outputs, or gitignored paths). The JINX is a flash, the word JINX, and the change to the `cursed` phase with the title "Nevermerge", night lighting, and dark clouds. The Reveal shows the real state all at once, without replaying earlier history.
+- The phase changes only on that first sign of work, only once, and survives restarts: the phase, JINX state, Chronicle, and finished flag are saved in `.haunted/state.json` and restored on start. The village starts `cozy` with an empty Chronicle only when no valid saved state exists or `start --fresh` is used.
 - The Cozy and Cursed toggle is a presentation choice (View_Mode). It never changes the phase or the world state. Choosing Cursed before the curse previews the real state.
 - The story ends only when the user declares it finished (see below).
 - Reduced motion replaces flashes and fast motion with fades and cuts.

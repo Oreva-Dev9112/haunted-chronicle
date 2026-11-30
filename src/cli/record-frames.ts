@@ -15,6 +15,33 @@ export interface FrameRecorder {
   lastAtMs: number;
   promptRecorded: boolean;
   wasFinished: boolean;
+  /** Bumped on every new or merged frame, so the writer knows when to save again. */
+  revision: number;
+}
+/** Frames closer than this to the last kept frame are merged into it (task 23.8). */
+export const MERGE_MS = 1000;
+/**
+ * Adds `frame` to `frames`, merging it into the last kept frame when it arrives less than
+ * `mergeMs` after it: the last frame keeps its earlier `atMs` and takes the newer Snapshot, so time
+ * never goes backwards. Signals are never lost: the merged frame keeps whichever signal either
+ * had; two signals are never merged; and a `finish` frame keeps the Snapshot the finish was
+ * declared on (a newer one could fail the declaration on replay). Mutates `frames`; returns true
+ * when a new frame was appended, false when it was merged.
+ */
+export function pushFrame(frames: RecordingFrame[], frame: RecordingFrame, mergeMs = MERGE_MS): boolean {
+  const last = frames[frames.length - 1];
+  const mergeable =
+    last !== undefined &&
+    frame.atMs - last.atMs < mergeMs &&
+    !(last.signal !== undefined && frame.signal !== undefined) &&
+    last.signal !== 'finish';
+  if (!mergeable) {
+    frames.push(frame);
+    return true;
+  }
+  const signal = last.signal ?? frame.signal;
+  frames[frames.length - 1] = { atMs: last.atMs, snapshot: frame.snapshot, ...(signal !== undefined ? { signal } : {}) };
+  return false;
 }
 
 /**
@@ -30,6 +57,7 @@ export function startRecorder(first: StateResponse): FrameRecorder {
     lastAtMs: 0,
     promptRecorded: false,
     wasFinished: false,
+    revision: 0,
   };
   addState(rec, first, true);
   return rec;
@@ -38,7 +66,8 @@ export function startRecorder(first: StateResponse): FrameRecorder {
 /**
  * Adds one state reply. Records a frame when the Snapshot changed, a `prompt` frame the first time
  * the phase is `cursed`, and a `finish` frame each time `finished` turns true. `atMs` is the server
- * clock minus the recording start, clamped so it never decreases. Returns the number of new frames.
+ * clock minus the recording start, clamped so it never decreases. A frame less than 1 s after the
+ * last kept frame is merged into it (see `pushFrame`). Returns the number of new frames.
  */
 export function addState(rec: FrameRecorder, state: StateResponse, force = false): number {
   const before = rec.frames.length;
@@ -51,7 +80,8 @@ export function addState(rec: FrameRecorder, state: StateResponse, force = false
   const push = (signal?: RecordingFrame['signal']): void => {
     const frame: RecordingFrame = { atMs, snapshot: state.snapshot };
     if (signal) frame.signal = signal;
-    rec.frames.push(frame);
+    if (pushFrame(rec.frames, frame)) rec.lastAtMs = atMs;
+    rec.revision++;
   };
 
   if (prompt && finish) {
@@ -68,7 +98,6 @@ export function addState(rec: FrameRecorder, state: StateResponse, force = false
   if (prompt) rec.promptRecorded = true;
   rec.wasFinished = state.world.finished;
   rec.lastSnapshotText = snapshotText;
-  if (rec.frames.length > before) rec.lastAtMs = atMs;
   return rec.frames.length - before;
 }
 

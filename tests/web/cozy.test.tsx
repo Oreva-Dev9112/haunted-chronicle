@@ -38,7 +38,7 @@ function Harness({ ws, name }: { ws: WorldState; name: string }) {
     createElement("output", { "data-testid": "phase" }, ws.phase),
     createElement("output", { "data-testid": "files" }, String(ws.citizens.length)),
     createElement(IntroOverlay, { view, phase: ws.phase }),
-    createElement(Toggles, { mode, phase: ws.phase, onMode: setMode, onSendFirstPrompt: () => {} }),
+    createElement(Toggles, { mode, onMode: setMode }),
   );
 }
 
@@ -46,9 +46,12 @@ let host: HTMLDivElement;
 let root: Root;
 const render = (ws: WorldState) => act(() => root.render(createElement(Harness, { ws, name: "demo" })));
 const text = (id: string) => host.querySelector(`[data-testid=${id}]`)!.textContent;
-const click = (label: string) =>
+/** Opens Settings and picks a View_Mode in its "Preview" group. */
+const preview = (label: "Cozy" | "Cursed") =>
   act(() => {
-    [...host.querySelectorAll("button")].find((b) => b.textContent === label)!.click();
+    host.querySelector<HTMLButtonElement>("button[aria-controls]")!.click();
+    const group = [...host.querySelectorAll('[role="group"][aria-labelledby]')].find((g) => g.textContent?.startsWith("Preview"))!;
+    [...group.querySelectorAll("button")].find((b) => b.textContent === label)!.click();
   });
 
 beforeEach(() => {
@@ -72,7 +75,7 @@ describe("cozy flow", () => {
 
   it("previewing Cursed during cozy changes the view but not Phase or world (8.14)", () => {
     render(world(3, "cozy", null));
-    click("Cursed");
+    preview("Cursed");
     expect(text("mode")).toBe("cursed");
     expect(text("phase")).toBe("cozy");
     expect(text("files")).toBe("3");
@@ -83,7 +86,7 @@ describe("cozy flow", () => {
   it("choosing Cozy during cursed changes the view but not Phase or world (8.15)", () => {
     render(world(2, "cursed", 4));
     expect(text("mode")).toBe("cursed");
-    click("Cozy");
+    preview("Cozy");
     expect(text("mode")).toBe("cozy");
     expect(text("phase")).toBe("cursed");
     expect(text("files")).toBe("2");

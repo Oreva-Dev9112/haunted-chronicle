@@ -55,8 +55,34 @@ export function initialWorldState(): WorldState {
  * `jinxSeq` (req 8.4, 8.9). On a cursed world it is a no-op with no events (req 8.7).
  */
 export function applyPromptSignal(world: WorldState, ctx: EngineCtx): DeriveResult {
+  return curse(world, ctx, undefined);
+}
+
+/**
+ * Work_Signal: the first change to a tracked File_Node after start (req 8.1, 8.4). Same JINX as a
+ * Prompt_Signal (once, same `jinxSeq` rule); the `first_prompt` event carries the changed `path`
+ * so the Chronicler can tell the two apart. No-op with no events on a cursed world (req 8.7).
+ */
+export function applyWorkSignal(world: WorldState, path: string, ctx: EngineCtx): DeriveResult {
+  return curse(world, ctx, path);
+}
+
+/**
+ * The raw watcher paths that name a File_Node of `before` or `after` (changed, added, or
+ * removed), in input order without duplicates. The Tool's own outputs, `.git`, `node_modules`,
+ * and gitignored paths are never File_Nodes, so they never count (req 8.1).
+ */
+export function trackedChanges(paths: readonly string[], before: Snapshot | null, after: Snapshot): string[] {
+  const tracked = new Set([...(before?.files ?? []), ...after.files].map((f) => f.path));
+  return [...new Set(paths)].filter((p) => tracked.has(p));
+}
+
+function curse(world: WorldState, ctx: EngineCtx, path: string | undefined): DeriveResult {
   if (world.phase === "cursed") return { world, events: [] };
-  const event: Event = { type: "first_prompt", seq: world.nextSeq, atMs: ctx.nowMs };
+  const event: Event =
+    path === undefined
+      ? { type: "first_prompt", seq: world.nextSeq, atMs: ctx.nowMs }
+      : { type: "first_prompt", path, seq: world.nextSeq, atMs: ctx.nowMs };
   return {
     world: {
       ...world,

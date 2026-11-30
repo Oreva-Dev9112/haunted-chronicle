@@ -5,9 +5,8 @@ import { fileURLToPath } from "node:url";
 import { reduceChronicle } from "@core/chronicle";
 import { applyFinishDeclaration } from "@core/finished";
 import { sameStory, seedWorld, storyOf } from "@core/persisted";
-import { applyPromptSignal, deriveWorldState, type DeriveResult } from "@core/world";
+import { applyPromptSignal, applyWorkSignal, deriveWorldState, type DeriveResult } from "@core/world";
 import type { Snapshot, WorldState } from "@core/types";
-import { watchHookFile } from "./hook-status";
 import { startHttp, type RunningHttp, type VillageHub } from "./http";
 import { claimServerInfo, villageUrl, type ClaimOptions, type ServerClaim } from "./server-info";
 import { watchProject, type ProjectWatcher } from "./scanner/watch";
@@ -194,12 +193,15 @@ async function bootVillage(
       publish(derived);
     },
     (path) => feed({ type: "file_changed", path }),
+    // The first change to a tracked File_Node after start curses the village once (req 8.1, 8.4).
+    (paths) => {
+      if (world === null || world.phase === "cursed") return;
+      const ctx = clock();
+      const result = applyWorkSignal(world, paths[0]!, ctx);
+      if (result.events.length > 0) publish(withChronicle(result, ctx));
+    },
   );
 
-  // The hook file may be gitignored, so it is tracked on its own path. A flip re-streams the world.
-  const hookWatcher = await watchHookFile(projectRoot, () => {
-    if (world !== null) for (const l of [...listeners]) l(world);
-  });
 
   // One timer drives the scheduler and closes quiet Chronicle groups (req 14.7). The reducer
   // returns the same world when nothing closed, so identical worlds are not streamed.
@@ -239,7 +241,6 @@ async function bootVillage(
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    hookInstalled: () => hookWatcher.installed(),
   };
 
   let http: RunningHttp | undefined;
@@ -252,7 +253,6 @@ async function bootVillage(
   } catch (err) {
     stopped = true;
     clearInterval(tick);
-    hookWatcher.close();
     abort.abort();
     await watcher.close();
     await runPromise;
@@ -271,7 +271,6 @@ async function bootVillage(
     async close() {
       stopped = true;
       clearInterval(tick);
-      hookWatcher.close();
       abort.abort();
       await watcher.close();
       await runPromise;

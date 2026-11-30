@@ -1663,6 +1663,42 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796073995762
       }
+    ],
+    "23.8 Fit the replay to about 3 minutes": [
+      {
+        "executionId": "9bd9f448-71c1-4d3b-a5c6-9b96dfe84e53",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796074540445
+      },
+      {
+        "executionId": "9bd9f448-71c1-4d3b-a5c6-9b96dfe84e53",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796075577450
+      }
+    ],
+    "23.9 Curse on the first sign of work": [
+      {
+        "executionId": "9bd9f448-71c1-4d3b-a5c6-9b96dfe84e53",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796074541051
+      },
+      {
+        "executionId": "9bd9f448-71c1-4d3b-a5c6-9b96dfe84e53",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796075577708
+      }
+    ],
+    "23.10 Clean top bar": [
+      {
+        "executionId": "9bd9f448-71c1-4d3b-a5c6-9b96dfe84e53",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796075578159
+      },
+      {
+        "executionId": "9bd9f448-71c1-4d3b-a5c6-9b96dfe84e53",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796076006562
+      }
     ]
   }
 }

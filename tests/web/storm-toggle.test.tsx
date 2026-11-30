@@ -30,7 +30,7 @@ describe("sound toggle", () => {
   it("renders off by default and flips aria-pressed and the label on click", () => {
     let sound = false;
     const render = () =>
-      root.render(createElement(Toggles, { mode: "cursed", phase: "cursed", onMode: () => {}, onSendFirstPrompt: () => {}, sound, onSound: (on: boolean) => { sound = on; render(); } }));
+      root.render(createElement(Toggles, { mode: "cursed", onMode: () => {}, sound, onSound: (on: boolean) => { sound = on; render(); } }));
     act(render);
     act(() => host.querySelector<HTMLButtonElement>('button[aria-controls]')!.click());
     const button = host.querySelector<HTMLButtonElement>('[role="group"][aria-label="Settings"] button[aria-label^="Sound"]')!;

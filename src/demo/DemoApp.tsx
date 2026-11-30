@@ -8,8 +8,10 @@ import { HANDWRITTEN_FONT, UI_BUTTON_CLASS, parchmentCard } from "../web/ui/them
 import bundled from "./recording.json";
 import {
   advancePlayer,
-  compressTimeline,
   createPlayback,
+  fitTimeline,
+  formatClock,
+  framesDue,
   pausePlayback,
   playPlayback,
   playbackTime,
@@ -36,12 +38,16 @@ export function DemoApp({ input = bundled as unknown }: { input?: unknown }) {
 }
 
 function DemoPlayer({ recording }: { recording: Recording }) {
-  // Playback runs on the compressed timeline (idle gaps over 2 s play in 2 s); the player and core
-  // still see each frame's recorded atMs.
-  const timeline = useMemo(() => compressTimeline(recording.frames), [recording]);
+  // Playback runs on the fitted timeline (idle gaps capped at 2 s, then sped up to about 3 minutes,
+  // each frame on screen for at least 0.3 s); the player and core still see each frame's recorded atMs.
+  const timeline = useMemo(() => fitTimeline(recording.frames), [recording]);
   const durationMs = timeline.durationMs;
+  // Whole seconds, so the progress text re-renders at most once a second.
+  const totalS = Math.round(durationMs / 1000);
+  const [elapsedS, setElapsedS] = useState(0);
+  const showTime = (t: number) => setElapsedS(t >= durationMs ? totalS : Math.min(totalS, Math.floor(t / 1000)));
   const [playback, setPlayback] = useState<Playback>(() => createPlayback(wallNow()));
-  const [player, setPlayer] = useState<PlayerState>(() => advancePlayer(recording, startPlayer(), 0));
+  const [player, setPlayer] = useState<PlayerState>(() => advancePlayer(recording, startPlayer(), 0, framesDue(timeline, 0)));
   // A restart remounts the Village so the view mode and the Reveal start over from the cozy start.
   const [run, setRun] = useState(0);
   const playbackRef = useRef(playback);
@@ -51,7 +57,8 @@ function DemoPlayer({ recording }: { recording: Recording }) {
     if (!playback.playing) return;
     const id = setInterval(() => {
       const t = playbackTime(playbackRef.current, wallNow(), durationMs);
-      setPlayer((s) => advancePlayer(recording, s, toRecordedTime(timeline, t)));
+      setPlayer((s) => advancePlayer(recording, s, toRecordedTime(timeline, t), framesDue(timeline, t)));
+      showTime(t);
     }, TICK_MS);
     return () => clearInterval(id);
   }, [playback.playing, recording, timeline, durationMs]);
@@ -65,7 +72,8 @@ function DemoPlayer({ recording }: { recording: Recording }) {
 
   const restart = () => {
     setPlayback((p) => restartPlayback(p, wallNow()));
-    setPlayer(advancePlayer(recording, startPlayer(), 0));
+    setPlayer(advancePlayer(recording, startPlayer(), 0, framesDue(timeline, 0)));
+    setElapsedS(0);
     setRun((n) => n + 1);
   };
 
@@ -78,12 +86,19 @@ function DemoPlayer({ recording }: { recording: Recording }) {
         <button type="button" className={UI_BUTTON_CLASS} aria-label="Play replay" disabled={playback.playing} onClick={() => setPlayback((p) => playPlayback(p, wallNow(), durationMs))}>
           Play
         </button>
-        <button type="button" className={UI_BUTTON_CLASS} aria-label="Pause replay" disabled={!playback.playing} onClick={() => setPlayback((p) => pausePlayback(p, wallNow(), durationMs))}>
+        <button type="button" className={UI_BUTTON_CLASS} aria-label="Pause replay" disabled={!playback.playing} onClick={() => {
+            const p = pausePlayback(playbackRef.current, wallNow(), durationMs);
+            setPlayback(p);
+            showTime(p.baseMs);
+          }}>
           Pause
         </button>
         <button type="button" className={UI_BUTTON_CLASS} aria-label="Restart replay" onClick={restart}>
           Restart
         </button>
+        <span aria-label="Replay progress" style={{ ...parchmentCard, padding: "4px 12px", display: "flex", alignItems: "center", fontVariantNumeric: "tabular-nums" }}>
+          {formatClock(elapsedS * 1000)} / {formatClock(totalS * 1000)}
+        </span>
       </nav>
     </VillageApp>
   );

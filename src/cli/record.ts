@@ -93,15 +93,15 @@ export async function run(args: string[]): Promise<number> {
   }
 
   // --- saving ---
-  let writtenCount = -1;
+  let writtenRevision = -1;
   let writing: Promise<void> = Promise.resolve();
   const save = (): Promise<void> => {
     writing = writing.then(async () => {
-      const count = rec.frames.length;
-      if (count === writtenCount) return;
+      const revision = rec.revision;
+      if (revision === writtenRevision) return;
       try {
         await writeAtomic(out, printRecording(toRecording(rec), 'v2'));
-        writtenCount = count;
+        writtenRevision = revision;
       } catch (err) {
         log(`could not write ${out}: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -190,5 +190,5 @@ export async function run(args: string[]): Promise<number> {
   if (inflight) await inflight;
   await save();
   log(`${stopReason}; saved ${rec.frames.length} frame(s) to ${out}`);
-  return writtenCount === rec.frames.length ? 0 : 1;
+  return writtenRevision === rec.revision ? 0 : 1;
 }

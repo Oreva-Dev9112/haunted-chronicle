@@ -27,7 +27,7 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memor
 - **District**: A group of houses representing one folder.
 - **Castle**: The central building that owns tasks mentioning no folder or file.
 - **Village**: The 3D browser scene rendered from World_State.
-- **Phase**: One of `cozy` (happy), `cursed`. The Phase is part of World_State and changes only by a Prompt_Signal.
+- **Phase**: One of `cozy` (happy), `cursed`. The Phase is part of World_State and changes only by the first Prompt_Signal or the first change to a tracked File_Node after start.
 - **View_Mode**: The view the user chose with the Cozy and Cursed toggle, either Cozy or Cursed. It is a presentation setting and is not part of World_State. It equals the Phase on page load and is set to Cursed when the JINX_Sequence starts.
 - **Cozy_View**: The visual model the Village derives from a World_State when the View_Mode is Cozy. It shows houses, Districts, happy Citizen faces, and daylight, and hides sickness, Gravestones, Dark District styling, red glow, dark Castle eyes, Tombstones, Lanterns, and the Chronicle panel.
 - **Cursed_View**: The visual model the Village derives from a World_State when the View_Mode is Cursed. It shows the full World_State.
@@ -143,7 +143,7 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memor
 6. WHEN the user hovers or selects a house, THE Village SHALL show the file's project-relative path and Citizen name.
 7. THE Village SHALL provide zoom in and zoom out buttons.
 8. THE Village SHALL show a stats card with the Project name, the File_Node count, the District count, and, in the Cursed_View only, the Freed District count out of the total.
-9. THE Village SHALL provide a Cozy and Cursed toggle that sets the View_Mode, and THE toggle SHALL NOT change the Phase or the World_State (see Requirements 7 and 8).
+9. THE Village SHALL provide a Cozy and Cursed toggle, labelled "Preview" as the first item of the Settings menu, that sets the View_Mode, and THE toggle SHALL NOT change the Phase or the World_State (see Requirements 7 and 8). The top bar SHALL hold only the Director and Settings buttons.
 
 ### Requirement 7: Cozy welcome
 
@@ -153,9 +153,8 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memor
 
 1. WHEN the Village page loads in the `cozy` Phase, THE Village SHALL show the title "Welcome to <project name>" and a subtitle stating the File_Node count in the form "<N> files. <N> happy little lives."
 2. WHILE the View_Mode is Cozy, THE Village SHALL render bright colours, daylight, and happy Citizen faces.
-3. WHILE the Phase is `cozy`, THE Village SHALL show a "Send first prompt" button with a note that real use sends the signal from Kiro.
-   - THE Village SHALL show the "Send first prompt" button only when the Kiro hook file `.kiro/hooks/haunted-chronicle.json` is not found, and the Demo SHALL never show it.
-4. WHEN the user clicks "Send first prompt", THE Tool SHALL handle the action as a Prompt_Signal.
+3. THE Village and THE Demo SHALL show no "Send first prompt" button; the curse comes from the Kiro hook's Prompt_Signal or the first change to a tracked File_Node after start (Requirement 8.1).
+4. THE Village SHALL offer no control that sends a Prompt_Signal.
 5. WHILE the Phase is `cozy`, THE Village SHALL show a "Skip intro" button.
 6. WHEN the user clicks "Skip intro", THE Village SHALL end the intro animation and show the Village without the title overlay.
 7. WHEN the intro has ended, THE Village SHALL show a "Replay intro" button.
@@ -176,13 +175,13 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memor
 
 #### Acceptance Criteria
 
-1. THE Tool SHALL provide a Kiro Prompt Submit Hook definition that runs a shell command to send a Prompt_Signal to the Tool.
+1. THE Tool SHALL provide a Kiro Prompt Submit Hook definition that runs a shell command to send a Prompt_Signal to the Tool, and SHALL also treat the first change to a tracked File_Node after start (never the initial scan, the Tool's own outputs, or ignored paths) as the first sign of work.
 2. THE Hook command SHALL exit with status 0 in all cases, including when the Tool is not running.
 3. THE Hook command SHALL complete within 2 seconds.
-4. WHEN the Tool receives a Prompt_Signal while the Phase is `cozy`, THE World_Engine SHALL set the Phase to `cursed`.
+4. WHEN the Tool receives a Prompt_Signal, or a tracked File_Node changes after start, while the Phase is `cozy`, THE World_Engine SHALL set the Phase to `cursed`.
 5. WHEN the Phase changes from `cozy` to `cursed`, THE Village SHALL play the JINX_Sequence once.
 6. WHILE the Phase is `cursed` and the View_Mode is Cursed, THE Village SHALL show the title "Nevermerge", night lighting, and dark clouds, and SHALL render each Dark District dark.
-7. WHEN the Tool receives a Prompt_Signal while the Phase is `cursed`, THE Tool SHALL leave the Phase unchanged and not replay the JINX_Sequence.
+7. WHEN the Tool receives a Prompt_Signal, or a tracked File_Node changes, while the Phase is `cursed`, THE Tool SHALL leave the Phase unchanged and not replay the JINX_Sequence.
 8. WHILE Reduced_Motion is enabled, THE Village SHALL replace the JINX_Sequence flash with a non-flashing fade to the `cursed` Phase.
 9. WHEN the Tool restarts, THE Tool SHALL restore the saved Phase, JINX_Sequence, Chronicle, and Finished flag from `.haunted/state.json`, and SHALL start in the `cozy` Phase with an empty Chronicle only when no valid saved state exists or `start --fresh` is used.
 10. WHEN the JINX_Sequence plays, THE Village SHALL perform the Reveal by switching from the Cozy_View to the Cursed_View of the World_State at that moment, showing all sick houses and faces, Gravestones, Dark Districts, red glow, dark Castle eyes, and Tombstones at once.
@@ -470,7 +469,7 @@ These are candidates for property-based tests using Vitest with fast-check. Each
 | P11 | Chronicle determinism: equal Events give equal entries | Idempotence | 14.6 |
 | P12 | Chronicle grouping: N same-type Events (including born and died) within 3 seconds produce one entry, and the file reference is one of the N files | Metamorphic | 14.7 |
 | P13 | Finished gate: for all sequences of Snapshots, Prompt_Signals, and MCP calls without a user declaration, Finished stays false. After a declaration, Finished becomes false when a Task is unticked, a Citizen turns Sick, or a secret finding appears | Invariant (sequence) | 13.1 to 13.6, 16.6 |
-| P14 | JINX once: for all sequences of Prompt_Signals, the Phase changes from `cozy` to `cursed` exactly once | Idempotence | 8.4, 8.7 |
+| P14 | JINX once: for all sequences of Prompt_Signals and tracked file changes, the Phase changes from `cozy` to `cursed` exactly once | Idempotence | 8.4, 8.7 |
 | P15 | Snapshot round trip: `parse(print(parse(print(S))))` equals `parse(print(S))`, and equals S for valid S | Round trip | 20.3 |
 | P16 | Recording round trip: `read(write(R))` equals R | Round trip | 19.8 |
 | P17 | Invalid input: for generated invalid JSON, the parser returns an error and does not throw | Error conditions | 20.4, 10.15 |

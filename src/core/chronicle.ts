@@ -149,6 +149,10 @@ const FAMILIES: Record<EventType, Family> = {
   },
 };
 
+/** The `first_prompt` text when the first change to a tracked house, not a prompt, cursed the village (req 8.1). */
+const FIRST_TOUCH: Template = (s) =>
+  `You touched ${s}, and the sky went black. The bells of Nevermerge rang once. I opened my book.`;
+
 /** Placeholder for the substituted name in `templateTexts()`. */
 export const SUBJECT_SLOT = "{subject}";
 
@@ -165,6 +169,7 @@ export function templateTexts(): string[] {
       if (t !== "") out.push(t);
     }
   }
+  out.push(FIRST_TOUCH(SUBJECT_SLOT));
   return out;
 }
 
@@ -178,6 +183,8 @@ interface Resolved {
   subject: string;
   /** Fixed variant for events with no file of their own (first_prompt, finished). */
   fixedVariant: boolean;
+  /** Replaces the family's variants (the first-change JINX). */
+  variant?: Template;
 }
 
 /** Lowest `citizenSeed`, ties by path. */
@@ -231,6 +238,17 @@ function resolve(e: Event, world: WorldState, current: ReadonlySet<string>, ever
         : live(path, { detail: `district ${e.districtId} freed`, subject: districtName(e.districtId), fixedVariant: false });
     }
     case "first_prompt":
+      // A first-change JINX names the changed house while it still stands; a removed one falls
+      // back to the Castle anchor, still told as a touch.
+      if (e.path !== undefined) {
+        const touched = live(e.path, { detail: "the Castle: first change", subject: baseName(e.path), fixedVariant: true, variant: FIRST_TOUCH });
+        if (touched !== null) return touched;
+        const path = lowestSeed(current);
+        return path === undefined
+          ? null
+          : live(path, { detail: `the Castle: first change, ${e.path} removed`, subject: "the village", fixedVariant: true, variant: FIRST_TOUCH });
+      }
+    // falls through
     case "finished": {
       // No file of its own: anchored on the Castle, named through a real current file.
       const path = lowestSeed(current);
@@ -257,7 +275,7 @@ function closeGroup(group: OpenGroup, world: WorldState, current: ReadonlySet<st
   }
   if (rep === null) return null;
   const family = FAMILIES[group.type];
-  const variant = family.variants[rep.fixedVariant ? 0 : repSeed % family.variants.length]!;
+  const variant = rep.variant ?? family.variants[rep.fixedVariant ? 0 : repSeed % family.variants.length]!;
   const k = group.events.length - 1;
   const text = fit(k > 0 ? `${variant(rep.subject)} ${family.others(k)}` : variant(rep.subject));
   const evidence: ChronicleEntry["evidence"] = { path: rep.path };

@@ -6,6 +6,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { DemoApp } from "../../src/demo/DemoApp";
 import { UI_BUTTON_CLASS } from "../../src/web/ui/theme";
+import { syntheticSession } from "./synthetic-session";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -49,6 +50,7 @@ describe("DemoApp", () => {
     await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Pause replay"]')!.click());
     expect(host.querySelector('button[aria-label="Play replay"]')!.hasAttribute("disabled")).toBe(false);
     await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Restart replay"]')!.click());
+    expect(host.querySelector('[aria-label="Replay progress"]')!.textContent).toMatch(/^0:00 \/ \d+:\d\d$/);
     // Only the demo's own model asset may be requested.
     expect(fetched.every((u) => u.endsWith("models/kit.glb"))).toBe(true);
   });
@@ -56,5 +58,28 @@ describe("DemoApp", () => {
   it("shows a clear error when the recording does not parse", async () => {
     await act(async () => root.render(createElement(DemoApp, { input: { frames: "nope" } })));
     expect(host.querySelector('[role="alert"]')!.textContent).toContain('invalid field "frames"');
+  });
+});
+describe("DemoApp replay progress (task 23.8)", () => {
+  it("shows 0:00 / total at the start, updates while playing, freezes on pause, resets on restart", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "performance"] });
+    try {
+      // The bundled recording is a single frame; use a 10-minute session.
+      const input = syntheticSession({ files: 5, frames: 30, durationMs: 10 * 60_000, seed: 4 });
+      await act(async () => root.render(createElement(DemoApp, { input })));
+      const progress = () => host.querySelector('[aria-label="Replay progress"]')!.textContent;
+      const total = progress()!.split(" / ")[1];
+      expect(progress()).toBe(`0:00 / ${total}`);
+      expect(total).not.toBe("0:00");
+      await act(async () => vi.advanceTimersByTime(2100));
+      expect(progress()).toBe(`0:02 / ${total}`);
+      await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Pause replay"]')!.click());
+      await act(async () => vi.advanceTimersByTime(3000));
+      expect(progress()).toBe(`0:02 / ${total}`);
+      await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Restart replay"]')!.click());
+      expect(progress()).toBe(`0:00 / ${total}`);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

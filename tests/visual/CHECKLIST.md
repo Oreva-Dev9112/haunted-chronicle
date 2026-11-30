@@ -6,7 +6,7 @@ Requirements: 6.4 (ink-outline style), 6.5 (30 fps with 300 files).
 ## Setup
 
 1. `npm run build`, then `node dist/cli.js start --no-open` in a project (this repo works). Open the printed URL.
-2. Use the Cozy / Cursed buttons (top right) for the view. "Send first prompt" starts the JINX sequence.
+2. Use Settings (top right), then "Preview: Cozy / Cursed", for the view. A Kiro prompt (hook) or the first edit to a tracked file starts the JINX sequence.
 3. Open each reference image in `reference/screenshots/` next to the browser and compare the elements below.
 4. Open the browser console. It must show no errors or warnings from the scene.
 

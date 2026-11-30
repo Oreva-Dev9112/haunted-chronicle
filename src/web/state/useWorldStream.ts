@@ -12,8 +12,6 @@ export interface WorldStream {
   finished: boolean;
   /** Core finish gate computed by the server on the real Snapshot; independent of View_Mode. */
   canFinish: boolean;
-  /** The Kiro hook file is installed, so "Send first prompt" is not offered. False when absent (fallback shown). */
-  hookInstalled: boolean;
   /** Both projections of the same world. The selected View_Mode picks one. */
   views: { cozy: VillageViewModel; cursed: VillageViewModel } | null;
 }
@@ -21,7 +19,7 @@ export interface WorldStream {
 /** Subscribes to `GET /api/events` (SSE event `world`, data `{projectName, world}`). */
 export function useWorldStream(url = "/api/events"): WorldStream {
   const [connected, setConnected] = useState(false);
-  const [message, setMessage] = useState<{ projectName: string; world: WorldState; canFinish: boolean; hookInstalled: boolean } | null>(null);
+  const [message, setMessage] = useState<{ projectName: string; world: WorldState; canFinish: boolean } | null>(null);
 
   useEffect(() => {
     const source = new EventSource(url);
@@ -33,9 +31,8 @@ export function useWorldStream(url = "/api/events"): WorldStream {
           projectName: string;
           world: WorldState;
           canFinish?: boolean;
-          hookInstalled?: boolean;
         };
-        setMessage({ ...data, canFinish: data.canFinish === true, hookInstalled: data.hookInstalled === true });
+        setMessage({ ...data, canFinish: data.canFinish === true });
       } catch {
         // Ignore malformed messages; the next one replaces them.
       }
@@ -48,5 +45,5 @@ export function useWorldStream(url = "/api/events"): WorldStream {
     const { world, projectName } = message;
     return { cozy: cozyView(world, projectName), cursed: cursedView(world, projectName) };
   }, [message]);
-  return { connected, projectName: message?.projectName ?? null, phase: message?.world.phase ?? "cozy", jinxSeq: message?.world.jinxSeq ?? null, finished: message?.world.finished ?? false, canFinish: message?.canFinish ?? false, hookInstalled: message?.hookInstalled ?? false, views };
+  return { connected, projectName: message?.projectName ?? null, phase: message?.world.phase ?? "cozy", jinxSeq: message?.world.jinxSeq ?? null, finished: message?.world.finished ?? false, canFinish: message?.canFinish ?? false, views };
 }

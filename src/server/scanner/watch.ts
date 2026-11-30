@@ -3,6 +3,7 @@ import { basename, relative, resolve, sep } from "node:path";
 import chokidar from "chokidar";
 import { printSnapshot } from "@core/snapshot";
 import type { Snapshot } from "@core/types";
+import { trackedChanges } from "@core/world";
 import { buildImportEdges, loadAliasConfig } from "./imports";
 import { scanSecrets } from "./secrets";
 import { extractTasks } from "./tasks";
@@ -61,6 +62,12 @@ export async function watchProject(
   onSnapshot: (snapshot: Snapshot) => void,
   /** Called with the project-relative POSIX path of every raw file system event. */
   onChange?: (path: string) => void,
+  /**
+   * Called after a rescan (and after `onSnapshot`, if it published) with the raw event paths
+   * since the previous scan that name a File_Node of the previous or new Snapshot (req 8.1).
+   * Never called for the initial scan, the Tool's own outputs, or ignored paths.
+   */
+  onTrackedChange?: (paths: string[]) => void,
 ): Promise<ProjectWatcher> {
   const absRoot = resolve(root);
   let closed = false;
@@ -68,6 +75,8 @@ export async function watchProject(
   let scanning = false;
   let dirty = false;
   let last: string | undefined;
+  let lastSnapshot: Snapshot | null = null;
+  let pending: string[] = [];
 
   async function publish(): Promise<void> {
     if (scanning) {
@@ -78,17 +87,25 @@ export async function watchProject(
     try {
       do {
         dirty = false;
+        const changed = pending;
+        pending = [];
         let snapshot: Snapshot;
         try {
           snapshot = await scanProject(absRoot);
         } catch {
+          pending = [...changed, ...pending];
           continue;
         }
         if (closed) return;
+        const before = lastSnapshot;
+        lastSnapshot = snapshot;
         const key = printSnapshot(snapshot);
-        if (key === last) continue;
-        last = key;
-        onSnapshot(snapshot);
+        if (key !== last) {
+          last = key;
+          onSnapshot(snapshot);
+        }
+        const tracked = before === null ? [] : trackedChanges(changed, before, snapshot);
+        if (tracked.length > 0) onTrackedChange?.(tracked);
       } while (dirty && !closed);
     } finally {
       scanning = false;
@@ -114,7 +131,9 @@ export async function watchProject(
     },
   });
   watcher.on("all", (_event: string, path: string) => {
-    onChange?.(toPosix(relative(absRoot, path)));
+    const rel = toPosix(relative(absRoot, path));
+    if (lastSnapshot !== null) pending.push(rel);
+    onChange?.(rel);
     schedule();
   });
   watcher.on("error", () => {});

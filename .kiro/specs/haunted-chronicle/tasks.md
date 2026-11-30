@@ -681,6 +681,19 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - The Demo player compresses idle gaps longer than 2 s down to 2 s; if a Recording of a long session (about 220 files, 1-2 hours) would exceed about 2 MB, store frames as diffs
     - _Requirements: 19.3, 19.5, 19.8, 19.9_
 
+  - [x] 23.8 Fit the replay to about 3 minutes
+    - `record` merges frames less than 1 s apart; the Demo player caps idle gaps at 2 s, then scales the whole replay to about 3 minutes while showing no frame for less than 0.3 s; show elapsed / total next to Play, Pause, and Restart
+    - _Requirements: 19.3, 19.4, 19.8, 19.9_
+
+  - [x] 23.9 Curse on the first sign of work
+    - Find why an earlier Kiro prompt did not curse the village (did the hook fire, which port, was the curse lost on restart)
+    - The curse starts on the first Prompt_Signal or the first change to a tracked file after start, ignoring the Tool's own outputs and anything gitignored; with saved state an already cursed project opens cursed
+    - _Requirements: 8.1, 8.4, 8.7, 8.9_
+
+  - [x] 23.10 Clean top bar
+    - Remove "Send first prompt"; move Cozy and Cursed into Settings as "Preview: Cozy / Cursed" (preview only, never changes the Phase); the main bar keeps only Director and Settings, in the live village and the Demo
+    - _Requirements: 6.9, 8.14, 8.15, 19.7_
+
 - [x] 24. Steering files
   - [x] 24.1 Create the product steering file
     - Create `.kiro/steering/product.md`: what Haunted Chronicle is, who it is for (the intro line of requirement 7.9), the cozy to cursed story, the rule that only the user declares the project finished, and the rule that the world never lies; describe only behaviour that exists in the code at this point
@@ -798,6 +811,8 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 6201, "tasks": ["23.4"] },
     { "id": 6202, "tasks": ["23.5"] },
     { "id": 6203, "tasks": ["23.6", "23.7"] },
+    { "id": 6204, "tasks": ["23.8", "23.9"] },
+    { "id": 6205, "tasks": ["23.10"] },
     { "id": 63, "tasks": ["24.1", "24.2", "24.3"] },
     { "id": 64, "tasks": ["25.1"] },
     { "id": 65, "tasks": ["25.2"] },

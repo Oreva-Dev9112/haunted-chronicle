@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { useWorldStream } from "./state/useWorldStream";
 import { LiveVillage } from "./ui/LiveVillage";
 function App() {
-  const { views, phase, jinxSeq, finished, canFinish, hookInstalled } = useWorldStream();
-  return <LiveVillage views={views} phase={phase} jinxSeq={jinxSeq} finished={finished} canFinish={canFinish} hookInstalled={hookInstalled} />;
+  const { views, phase, jinxSeq, finished, canFinish } = useWorldStream();
+  return <LiveVillage views={views} phase={phase} jinxSeq={jinxSeq} finished={finished} canFinish={canFinish} />;
 }
 createRoot(document.getElementById("root")!).render(<App />);

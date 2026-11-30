@@ -92,7 +92,8 @@ export type EventBase = { seq: number; atMs: number };
 
 export type Event = EventBase &
   (
-    | { type: "first_prompt" }
+    /** `path` is set when the first change to a tracked File_Node (not a prompt) cursed the village. */
+    | { type: "first_prompt"; path?: string }
     | { type: "citizen_sick"; path: string }
     | { type: "sickness_spread"; path: string; fromPath: string }
     | { type: "citizen_healed"; path: string }

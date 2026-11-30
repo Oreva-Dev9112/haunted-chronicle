@@ -20,10 +20,8 @@ const LINE = "For people building with AI agents who lose track of what the agen
 let host: HTMLDivElement;
 let root: Root;
 let fetchCalls: number;
-let prompts: number;
 beforeEach(() => {
   fetchCalls = 0;
-  prompts = 0;
   vi.stubGlobal("fetch", () => {
     fetchCalls++;
     return Promise.reject(new Error("network disabled in test"));
@@ -48,7 +46,7 @@ function LiveApp({ phase = firstWorld.phase }: { phase?: "cozy" | "cursed" }) {
   const views = { cozy: cozyView(firstWorld, "demo"), cursed: cursedView(firstWorld, "demo") };
   return createElement(
     VillageApp,
-    { views, phase, jinxSeq: phase === "cursed" ? 1 : null, finished: false, onSendFirstPrompt: () => prompts++ },
+    { views, phase, jinxSeq: phase === "cursed" ? 1 : null, finished: false },
     createElement(FinishButton, { canFinish: false, phase, finished: false }),
   );
 }
@@ -91,10 +89,8 @@ for (const [name, App] of [["live village", Live], ["demo", Demo]] as const) {
       expect(host.querySelector('[data-testid="intro-line"]')?.textContent).toBe(LINE);
       expect(button("Skip intro")).not.toBeNull();
 
-      // Still cozy: same View_Mode, "Send first prompt" still offered (live), no signal or request sent.
+      // Still cozy: same View_Mode, no request sent.
       expect(pressed()).toEqual(modeBefore);
-      if (name === "live village") expect(button("Send first prompt")).not.toBeNull();
-      expect(prompts).toBe(0);
       expect(fetchCalls).toBe(0);
     });
 

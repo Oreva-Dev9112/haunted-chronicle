@@ -51,7 +51,7 @@ function snap(files: readonly string[], window: number | null): Snapshot {
 const pathsOf = (events: Event[], type: "citizen_born" | "citizen_died"): string[] =>
   events
     .filter((e) => e.type === type)
-    .map((e) => ("path" in e ? e.path : ""))
+    .map((e) => ("path" in e ? (e.path ?? "") : ""))
     .sort(cmp);
 
 const minus = (a: Iterable<string>, b: ReadonlySet<string>): string[] =>

@@ -184,6 +184,7 @@ function event(v: unknown, at: string): Event {
   const type = oneOf(o, "type", p, EVENT_TYPES);
   switch (type) {
     case "first_prompt":
+      return o.path === undefined ? { ...base, type } : { ...base, type, path: str(o, "path", p) };
     case "finished":
       return { ...base, type };
     case "citizen_sick":

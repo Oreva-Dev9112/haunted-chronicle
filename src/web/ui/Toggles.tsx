@@ -1,15 +1,12 @@
-import type { Phase } from "@core/types";
 import type { ViewMode } from "@core/view";
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { QUALITY_TIERS, isQualityTier, type QualityTier } from "../state/quality";
 import { TOOLBAR_ID, TOOLBAR_MARGIN, useToolbarMetrics } from "../state/titleLayout";
 import { HANDWRITTEN_FONT, UI_BUTTON_CLASS, parchmentCard } from "./theme";
 export interface TogglesProps {
+  /** View_Mode, set by "Preview: Cozy / Cursed" in Settings. It never touches the Phase or the world. */
   mode: ViewMode;
-  phase: Phase;
   onMode: (m: ViewMode) => void;
-  /** The "Send first prompt" button shows while cozy only when given. */
-  onSendFirstPrompt?: () => void;
   /** Current render quality tier. The quality switch shows only when `onQuality` is given. */
   quality?: QualityTier;
   onQuality?: (q: QualityTier) => void;
@@ -23,14 +20,13 @@ export interface TogglesProps {
   onDirector?: () => void;
 }
 /**
- * Cozy/Cursed switch (View_Mode, never touches Phase), Director and the first-prompt button, plus a
- * "Settings" disclosure holding Quality, Sound and Reduce motion. The settings panel is absolutely
- * positioned, so it does not change the bar's measured size (title layout, `--hc-toolbar-bottom`).
+ * The top bar: Director and a "Settings" disclosure holding Preview (Cozy / Cursed View_Mode), Quality,
+ * Sound and Reduce motion. The settings panel is absolutely positioned, so it does not change the bar's
+ * measured size (title layout, `--hc-toolbar-bottom`).
  */
-export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQuality, sound = false, onSound, reducedMotion = false, onReducedMotion, onDirector }: TogglesProps) {
+export function Toggles({ mode, onMode, quality, onQuality, sound = false, onSound, reducedMotion = false, onReducedMotion, onDirector }: TogglesProps) {
   const ref = useRef<HTMLElement>(null);
   useToolbarMetrics(ref);
-  const hasSettings = Boolean(onQuality || onSound || onReducedMotion);
   return (
     <nav
       ref={ref}
@@ -50,35 +46,23 @@ export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQua
         font: `700 19px ${HANDWRITTEN_FONT}`,
       }}
     >
-      <button type="button" className={UI_BUTTON_CLASS} aria-pressed={mode === "cozy"} onClick={() => onMode("cozy")}>
-        Cozy
-      </button>
-      <button type="button" className={UI_BUTTON_CLASS} aria-pressed={mode === "cursed"} onClick={() => onMode("cursed")}>
-        Cursed
-      </button>
       {onDirector && (
         <button type="button" className={UI_BUTTON_CLASS} aria-label="Director mode" aria-pressed={false} title="Play the director shots (D). Escape stops." onClick={onDirector}>
           Director
         </button>
       )}
-      {phase === "cozy" && onSendFirstPrompt && (
-        <button type="button" className={UI_BUTTON_CLASS} onClick={onSendFirstPrompt}>
-          Send first prompt
-        </button>
-      )}
-      {hasSettings && (
-        <SettingsMenu quality={quality} onQuality={onQuality} sound={sound} onSound={onSound} reducedMotion={reducedMotion} onReducedMotion={onReducedMotion} />
-      )}
+      <SettingsMenu mode={mode} onMode={onMode} quality={quality} onQuality={onQuality} sound={sound} onSound={onSound} reducedMotion={reducedMotion} onReducedMotion={onReducedMotion} />
     </nav>
   );
 }
 
-type SettingsProps = Pick<TogglesProps, "quality" | "onQuality" | "sound" | "onSound" | "reducedMotion" | "onReducedMotion">;
+type SettingsProps = Pick<TogglesProps, "mode" | "onMode" | "quality" | "onQuality" | "sound" | "onSound" | "reducedMotion" | "onReducedMotion">;
 
 /** WAI-ARIA disclosure: a button with aria-expanded/aria-controls and a named group of form controls. */
-function SettingsMenu({ quality, onQuality, sound = false, onSound, reducedMotion = false, onReducedMotion }: SettingsProps) {
+function SettingsMenu({ mode, onMode, quality, onQuality, sound = false, onSound, reducedMotion = false, onReducedMotion }: SettingsProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const previewId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -130,6 +114,17 @@ function SettingsMenu({ quality, onQuality, sound = false, onSound, reducedMotio
           whiteSpace: "nowrap",
         }}
       >
+        <div role="group" aria-labelledby={previewId} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, paddingLeft: 4 }}>
+          <span id={previewId}>Preview</span>
+          <span style={{ display: "flex", gap: 6 }}>
+            <button type="button" className={UI_BUTTON_CLASS} aria-pressed={mode === "cozy"} onClick={() => onMode("cozy")}>
+              Cozy
+            </button>
+            <button type="button" className={UI_BUTTON_CLASS} aria-pressed={mode === "cursed"} onClick={() => onMode("cursed")}>
+              Cursed
+            </button>
+          </span>
+        </div>
         {onQuality && (
           <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, paddingLeft: 4 }}>
             Quality

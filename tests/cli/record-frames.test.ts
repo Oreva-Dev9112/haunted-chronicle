@@ -4,7 +4,8 @@ import { parseRecording, printRecording } from '@core/recording';
 import type { Snapshot } from '@core/types';
 import { initialWorldState } from '@core/world';
 import { parseRecordArgs } from '../../src/cli/args';
-import { addState, splitSse, startRecorder, toRecording } from '../../src/cli/record-frames';
+import type { RecordingFrame } from '@core/recording';
+import { addState, pushFrame, splitSse, startRecorder, toRecording } from '../../src/cli/record-frames';
 
 const snap = (files: string[]): Snapshot => ({
   projectName: 'p',
@@ -27,14 +28,13 @@ describe('frame recorder', () => {
   it('measures atMs from the first reply and records only changes and signals', () => {
     const rec = startRecorder(state(10_000, ['a.ts']));
     expect(addState(rec, state(10_200, ['a.ts']))).toBe(0); // unchanged
-    expect(addState(rec, state(10_500, ['a.ts', 'b.ts']))).toBe(1);
+    expect(addState(rec, state(10_500, ['a.ts', 'b.ts']))).toBe(0); // merged into frame 0 (< 1 s)
     expect(addState(rec, state(11_000, ['a.ts', 'b.ts'], 'cursed'))).toBe(1);
     expect(addState(rec, state(11_500, ['a.ts', 'b.ts'], 'cursed'))).toBe(0); // prompt only once
     expect(addState(rec, state(12_000, ['a.ts'], 'cursed', true))).toBe(1);
     expect(addState(rec, state(12_500, ['a.ts'], 'cursed', true))).toBe(0); // finish only on the turn
     expect(rec.frames.map((f) => [f.atMs, f.signal ?? null])).toEqual([
       [0, null],
-      [500, null],
       [1000, 'prompt'],
       [2000, 'finish'],
     ]);
@@ -46,7 +46,8 @@ describe('frame recorder', () => {
     const rec = startRecorder(state(5_000, ['a.ts']));
     addState(rec, state(6_000, ['b.ts']));
     addState(rec, state(5_500, ['c.ts']));
-    expect(rec.frames.map((f) => f.atMs)).toEqual([0, 1000, 1000]);
+    expect(rec.frames.map((f) => f.atMs)).toEqual([0, 1000]);
+    expect(rec.frames[1]!.snapshot.files).toEqual([{ path: 'c.ts' }]);
   });
 
   it('puts the signals on the first frames when recording starts after the curse', () => {
@@ -55,6 +56,53 @@ describe('frame recorder', () => {
   });
 });
 
+describe('pushFrame (task 23.8)', () => {
+  const f = (atMs: number, tag: string, signal?: 'prompt' | 'finish'): RecordingFrame => ({ atMs, snapshot: snap([tag]), ...(signal ? { signal } : {}) });
+  const run = (input: RecordingFrame[]) => {
+    const frames: RecordingFrame[] = [];
+    for (const x of input) pushFrame(frames, x);
+    return frames.map((x) => [x.atMs, x.snapshot.files[0]!.path, x.signal ?? null]);
+  };
+  it('merges frames less than 1 s after the last kept frame, keeping its atMs and the newer Snapshot', () => {
+    expect(run([f(0, 'a'), f(400, 'b'), f(999, 'c'), f(1000, 'd'), f(2500, 'e'), f(3400, 'f')])).toEqual([
+      [0, 'c', null],
+      [1000, 'd', null],
+      [2500, 'f', null],
+    ]);
+  });
+  it('keeps every signal: carries one over, never merges two, never overwrites a finish', () => {
+    expect(run([f(0, 'a'), f(300, 'b', 'prompt'), f(600, 'c')])).toEqual([[0, 'c', 'prompt']]);
+    expect(run([f(0, 'a', 'prompt'), f(0, 'a', 'finish')])).toEqual([
+      [0, 'a', 'prompt'],
+      [0, 'a', 'finish'],
+    ]);
+    expect(run([f(0, 'a', 'finish'), f(500, 'b')])).toEqual([
+      [0, 'a', 'finish'],
+      [500, 'b', null],
+    ]);
+  });
+  it('keeps atMs non-decreasing and every signal for generated bursts', () => {
+    let seed = 1;
+    const r = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+    for (let k = 0; k < 100; k++) {
+      let t = 0;
+      const input = Array.from({ length: 30 }, (_, i) => {
+        t += Math.floor(r() * 1500);
+        const x = r();
+        return f(t, `p${i}`, x < 0.05 ? 'prompt' : x < 0.1 ? 'finish' : undefined);
+      });
+      const out: RecordingFrame[] = [];
+      for (const x of input) pushFrame(out, x);
+      for (let i = 1; i < out.length; i++) expect(out[i]!.atMs).toBeGreaterThanOrEqual(out[i - 1]!.atMs);
+      const signals = (xs: RecordingFrame[]) => xs.flatMap((x) => (x.signal ? [x.signal] : []));
+      expect(signals(out)).toEqual(signals(input));
+      expect(out.at(-1)!.snapshot).toBe(input.at(-1)!.snapshot); // the latest state is never lost
+      for (let i = 1; i < out.length; i++) {
+        if (out[i]!.atMs - out[i - 1]!.atMs < 1000) expect(out[i - 1]!.signal === 'finish' || (out[i - 1]!.signal && out[i]!.signal)).toBeTruthy();
+      }
+    }
+  });
+});
 describe('splitSse', () => {
   it('returns complete event names, skips comments, and keeps the rest', () => {
     const { events, rest } = splitSse('event: world\ndata: {}\n\n: ping\n\ndata: x\r\n\r\nevent: wor');

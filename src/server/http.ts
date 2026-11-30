@@ -22,8 +22,6 @@ export interface VillageHub {
   declareFinished(): WorldState;
   /** Registers a listener for world updates; returns an unsubscribe function. */
   subscribe(listener: (world: WorldState) => void): () => void;
-  /** Whether `.kiro/hooks/haunted-chronicle.json` installs the prompt hook. Only this boolean is exposed. */
-  hookInstalled?(): boolean;
 }
 
 export interface HttpOptions {
@@ -75,10 +73,9 @@ export function stateResponse(snapshot: Snapshot, world: WorldState, serverTimeM
   return { snapshot, world, problems: deriveProblems(snapshot, world), serverTimeMs };
 }
 
-export function worldMessage(projectName: string, world: WorldState, canFinish = false, hookInstalled = false): string {
+export function worldMessage(projectName: string, world: WorldState, canFinish = false): string {
   // `canFinish` is the core finish gate evaluated on the same Snapshot, so the page needs no second source.
-  // `hookInstalled` hides the "Send first prompt" fallback when the Kiro hook sends the signal (req 7.3).
-  return `event: world\ndata: ${JSON.stringify({ projectName, world, canFinish, hookInstalled })}\n\n`;
+  return `event: world\ndata: ${JSON.stringify({ projectName, world, canFinish })}\n\n`;
 }
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
@@ -177,7 +174,7 @@ function createHandler(opts: HttpOptions, getPort: () => number) {
         connection: "keep-alive",
       });
       const message = (world: WorldState): string =>
-        worldMessage(hub.projectName, world, finishGate(hub.getSnapshot(), world).ok, hub.hookInstalled?.() ?? false);
+        worldMessage(hub.projectName, world, finishGate(hub.getSnapshot(), world).ok);
       res.write(message(hub.getWorld()));
       const unsubscribe = hub.subscribe((world) => {
         res.write(message(world));

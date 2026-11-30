@@ -35,7 +35,7 @@ function LiveApp() {
   const recording = (parseRecording(bundled) as { recording: Recording }).recording;
   const world = advancePlayer(recording, startPlayer(), 0).world!;
   const views = { cozy: cozyView(world, "demo"), cursed: cursedView(world, "demo") };
-  return createElement(VillageApp, { views, phase: world.phase, jinxSeq: world.jinxSeq, finished: world.finished, onSendFirstPrompt: () => {} },
+  return createElement(VillageApp, { views, phase: world.phase, jinxSeq: world.jinxSeq, finished: world.finished },
     createElement(FinishButton, { canFinish: false, phase: world.phase, finished: world.finished }));
 }
 
