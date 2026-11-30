@@ -39,11 +39,22 @@ export interface CloudLook {
   speed: number;
 }
 
-/** Cozy: white, a bit above the castle, slow. Cursed: darker, lower, bigger, more opaque, faster. */
+/**
+ * Cozy: white, a bit above the castle, slow. Cursed: dark blue-grey (never black), at least as high
+ * above the castle as the cozy clouds, a little bigger, soft and partly see-through, and faster.
+ */
 export const CLOUD_LOOK: Record<CloudStyle, CloudLook> = {
   white: { color: "#ffffff", opacity: 0.86, clearance: 1.3, heightRange: 0.9, size: 0.72, speed: 0.32 },
-  dark: { color: "#2b2833", opacity: 0.94, clearance: 0.45, heightRange: 0.5, size: 1.0, speed: 0.85 },
+  dark: { color: "#3a4658", opacity: 0.52, clearance: 1.6, heightRange: 0.9, size: 0.9, speed: 0.85 },
 };
+/** Share of the cursed cloud colour added as emissive, so night lighting and tone mapping never push them to black. */
+export const CLOUD_NIGHT_EMISSIVE = 0.45;
+/** Moon centre in world units (cursed only): behind the island on the left, above the cloud layer. */
+export function moonPosition(islandRadius: number, scale: number): [number, number, number] {
+  return [-islandRadius * 0.72, 10.5 * Math.max(scale, 0.8), -islandRadius * 0.82];
+}
+/** Moon disc radius in world units. */
+export const moonRadius = (scale: number): number => 0.8 * scale;
 
 export interface CloudSlot {
   /** Lane position, 0 to 1, mapped onto the z ranges that never hide the castle. */
@@ -468,16 +479,21 @@ export function cappedGlowIntensity(requested: number, lightHeight: number, roof
 }
 
 /** Point light over a sick (red) or freed (warm) district of the given world radius. */
+/** Freed lantern pools stay this small (world units), however big the district, so no warm haze covers the island. */
+export const FREED_POOL_MAX = 3.2;
 export function glowLightFor(kind: "sick" | "freed", radius: number): GlowLight {
-  const height = kind === "sick" ? 3.6 : 3.4;
-  const requested = kind === "sick" ? 30 : 8;
+  const height = kind === "sick" ? 3.6 : 3.0;
+  const requested = kind === "sick" ? 30 : 5;
   return {
     height,
     intensity: cappedGlowIntensity(requested, height),
-    distance: Math.max(radius, 2.4) + (kind === "sick" ? 3 : 1.5),
+    distance: kind === "sick" ? Math.max(radius, 2.4) + 3 : Math.min(Math.max(radius, 2.4), FREED_POOL_MAX) + 0.6,
     decay: GLOW_DECAY,
   };
 }
+/** Ground glow disc radius: a sick district's disc covers it; a freed one is a small, bounded pool. */
+export const glowDiscRadius = (kind: "sick" | "freed", radius: number): number =>
+  kind === "sick" ? radius : Math.min(radius * 0.6, FREED_POOL_MAX * 0.75);
 
 // ---- Paths and shoreline geometry ---------------------------------------------------------
 

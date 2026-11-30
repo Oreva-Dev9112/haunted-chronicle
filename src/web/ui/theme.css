@@ -44,3 +44,14 @@ select.hc-btn option {
   color: #3b2414;
   background: #f6e9c8;
 }
+/*
+ * Title box (IntroOverlay). Centred on the top row while it clears the top-right button bar;
+ * IntroOverlay measures both and sets data-layout="stacked" when it would not, which moves the
+ * title below the bar. --hc-toolbar-bottom is the bar's measured bottom edge (set by Toggles).
+ */
+.hc-title {
+  top: 14px;
+}
+.hc-title[data-layout="stacked"] {
+  top: calc(var(--hc-toolbar-bottom, 52px) + 10px);
+}

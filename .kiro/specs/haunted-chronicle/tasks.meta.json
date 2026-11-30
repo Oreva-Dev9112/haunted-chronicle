@@ -1327,6 +1327,30 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1795988339708
       }
+    ],
+    "17.9 Pass 1.7 - cursed clouds, readable night, and stronger lightning": [
+      {
+        "executionId": "a31ba75a-0fbf-4dca-a793-fe10091ae92a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796031958641
+      },
+      {
+        "executionId": "a31ba75a-0fbf-4dca-a793-fe10091ae92a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796032318730
+      }
+    ],
+    "17.10 Pass 1.7 - Chronicle tab and title placement": [
+      {
+        "executionId": "a31ba75a-0fbf-4dca-a793-fe10091ae92a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796031959044
+      },
+      {
+        "executionId": "a31ba75a-0fbf-4dca-a793-fe10091ae92a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796035750547
+      }
     ]
   }
 }

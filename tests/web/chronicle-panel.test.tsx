@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-// Unit tests for the Chronicle panel and camera focus (task 12.4).
+// Unit tests for the Chronicle panel and camera focus (tasks 12.4, 17.10).
 // **Validates: Requirements 15.1, 15.2, 15.3, 15.4, 15.5, 15.7, 15.8**
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { cozyView, cursedView } from "@core/view";
 import type { ChronicleEntry, Tile, WorldState } from "@core/types";
+import { UI_BUTTON_CLASS } from "../../src/web/ui/theme";
 import { ChroniclePanel, HANDWRITTEN_FONT, MONO_FONT, evidenceLine } from "../../src/web/ui/ChroniclePanel";
 import { focusCamera, focusTileFor, getFocusRequest } from "../../src/web/state/cameraFocus";
 import { easeFocus, focusPose } from "../../src/web/scene/camera";
@@ -97,6 +98,45 @@ describe("ChroniclePanel", () => {
     expect(onFocus).toHaveBeenLastCalledWith({ q: -3, r: 2 });
     act(() => buttons[1]!.click());
     expect(onFocus).toHaveBeenLastCalledWith({ q: 2, r: 1 });
+  });
+});
+
+describe("ChroniclePanel tab (task 17.10)", () => {
+  const toggle = () => host.querySelector<HTMLButtonElement>("[data-part=toggle]")!;
+  const body = () => document.getElementById(toggle().getAttribute("aria-controls")!)!;
+  const isOpen = () => toggle().getAttribute("aria-expanded") === "true" && !body().hidden;
+
+  it("starts as a collapsed The Chronicle tab with no entries and opens on the first entry", () => {
+    render(world([], 2), "cursed");
+    expect(toggle().textContent).toBe("The Chronicle");
+    expect(toggle().className).toBe(UI_BUTTON_CLASS);
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(body().hidden).toBe(true);
+    render(world([entry(2, "first_prompt", "src/a.ts")], 2), "cursed");
+    expect(isOpen()).toBe(true);
+    expect(texts()).toEqual(["Entry 2"]);
+  });
+
+  it("collapses and expands on click, and a later entry does not reopen it after a collapse", () => {
+    render(world([entry(2, "first_prompt", "src/a.ts")], 2), "cursed");
+    act(() => toggle().click());
+    expect(isOpen()).toBe(false);
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    render(world([entry(2, "first_prompt", "src/a.ts"), entry(5, "citizen_sick", "src/a.ts")], 2), "cursed");
+    expect(isOpen()).toBe(false);
+    act(() => toggle().click());
+    expect(isOpen()).toBe(true);
+    expect(texts()).toEqual(["Entry 5", "Entry 2"]);
+  });
+
+  it("keeps the same focusable button across toggles", () => {
+    render(world([], 2), "cursed");
+    const btn = toggle();
+    btn.focus();
+    act(() => btn.click());
+    expect(toggle()).toBe(btn);
+    expect(document.activeElement).toBe(btn);
+    expect(isOpen()).toBe(true);
   });
 });
 

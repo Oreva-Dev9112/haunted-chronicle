@@ -197,6 +197,7 @@ function Island({
           active={c.path === hovered || c.path === selected}
           onHover={setHovered}
           onSelect={(p) => setSelected((cur) => (cur === p ? null : p))}
+          night={view.ambience === "night"}
         />
       ))}
       <PostFx tier={quality} ambience={view.ambience} fitDistance={fit.distance} controls={controls} />

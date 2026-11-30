@@ -2,13 +2,14 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import type { VillageViewModel } from "@core/view";
 import { tileToWorld } from "./tiles";
-import { glowLightFor } from "./sceneMath";
+import { glowDiscRadius, glowLightFor } from "./sceneMath";
 
 /** Point lights are limited so the shader stays cheap; glow discs cover every district. */
 export const MAX_GLOW_LIGHTS = 12;
 
 const RED = "#ff2a18";
-const WARM = "#ffae50";
+/** Warm amber lantern light, kept to small pools. */
+const WARM = "#ff9640";
 
 export interface Glow {
   id: string;
@@ -83,12 +84,12 @@ export function DistrictGlow({ view }: { view: VillageViewModel }) {
             />
           )}
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]} renderOrder={1}>
-            <circleGeometry args={[g.radius, 32]} />
+            <circleGeometry args={[glowDiscRadius(g.kind, g.radius), 32]} />
             <meshBasicMaterial
               map={map}
               color={g.kind === "sick" ? RED : WARM}
               transparent
-              opacity={g.kind === "sick" ? 0.35 : 0.1}
+              opacity={g.kind === "sick" ? 0.35 : 0.14}
               blending={THREE.AdditiveBlending}
               depthWrite={false}
               toneMapped={false}

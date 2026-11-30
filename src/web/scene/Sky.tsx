@@ -5,10 +5,10 @@ import type { Ambience, CloudStyle } from "@core/view";
 import { CASTLE_MODEL } from "@core/kit";
 import { useKit, type Kit, type KitPart } from "./kit";
 import { useReducedMotion } from "../state/reducedMotion";
-import { CASTLE_HEIGHT_FALLBACK, CLOUD_COUNT, CLOUD_LOOK, cloudFrameFor, cloudPlacement, cloudSlots, type CloudPlacement } from "./sceneMath";
+import { CASTLE_HEIGHT_FALLBACK, CLOUD_COUNT, CLOUD_LOOK, CLOUD_NIGHT_EMISSIVE, cloudFrameFor, cloudPlacement, cloudSlots, moonPosition, moonRadius, type CloudPlacement } from "./sceneMath";
 import { cloudDawnColor, cloudDawnOpacity, dawnFogRange, dawnLook, dawnSky } from "../state/dawn";
 import { getDawn } from "../state/dawnStore";
-import { STORM_SEED, lightningFrame } from "./weather";
+import { STORM_SEED, flashBoost, lightningFrame } from "./weather";
 import { stormElapsedMs } from "../state/storm";
 import { LightningBolt } from "./LightningBolt";
 
@@ -56,6 +56,18 @@ export const NIGHT: Look = {
 };
 
 export const lookFor = (a: Ambience): Look => (a === "night" ? NIGHT : DAY);
+/** Extra cursed-only light that keeps the night readable. No shadows. Positions are for the prototype island. */
+export interface ExtraLight {
+  color: string;
+  intensity: number;
+  pos: readonly [number, number, number];
+}
+/** Cold blue moonlight from the camera side and above, so roofs keep their (desaturated) colours. */
+export const NIGHT_FILL: ExtraLight = { color: "#9db8e6", intensity: 0.9, pos: [8, 30, 22] };
+/** Cool rim light from the far side of the island (the camera sits at +z), outlining roofs and walls. */
+export const NIGHT_RIM: ExtraLight = { color: "#8fb2e8", intensity: 1.3, pos: [12, 16, -26] };
+/** Extra lights per ambience: none by day, so the cozy look is unchanged. */
+export const extraLightsFor = (a: Ambience): ExtraLight[] => (a === "night" ? [NIGHT_FILL, NIGHT_RIM] : []);
 
 /** Prototype camera distance, sqrt(30^2 + 27^2). Fog and shadow bounds scale with the real distance over this. */
 export const REFERENCE_DISTANCE = Math.hypot(30, 27);
@@ -85,8 +97,9 @@ export function castleHeightOf(kit: Kit): number {
 
 /**
  * Clouds drift over the island a bit above the castle top, in lanes that keep the castle and the
- * orb in view from the default camera. They cast soft sun shadows. Cursed clouds are darker,
- * lower, bigger and faster. Under reduced motion they stay at their start positions.
+ * orb in view from the default camera. Cozy clouds cast soft sun shadows. Cursed clouds are dark
+ * blue-grey, soft and see-through, cast no shadow on the roofs, and drift faster. Under reduced
+ * motion they stay at their start positions.
  */
 function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: CloudStyle; still: boolean; islandRadius: number; scale: number; cameraDistance: number }) {
   const kit = useKit();
@@ -108,7 +121,11 @@ function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: 
         const cloned = mats.map((m) => {
           const c = m.clone() as THREE.MeshStandardMaterial;
           if (style === "dark" && c.color) c.color = new THREE.Color(CLOUD_LOOK.dark.color);
-          if (style === "dark" && "emissive" in c) c.emissive = new THREE.Color("#000000");
+          // A share of the colour as emissive keeps the dark clouds blue-grey under the dim night light.
+          if (style === "dark" && "emissive" in c) {
+            c.emissive = new THREE.Color(CLOUD_LOOK.dark.color);
+            c.emissiveIntensity = CLOUD_NIGHT_EMISSIVE;
+          }
           c.transparent = true;
           c.opacity = CLOUD_LOOK[style].opacity;
           c.depthWrite = false;
@@ -150,6 +167,7 @@ function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: 
         for (const m of Array.isArray(p.material) ? p.material : [p.material]) {
           const sm = m as THREE.MeshStandardMaterial;
           if (style === "dark" && sm.color) sm.color.set(color);
+          if (style === "dark" && sm.emissive) sm.emissive.set(color);
           sm.opacity = opacity;
         }
   };
@@ -182,7 +200,7 @@ function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: 
             scale={Math.max(c.scale, 1e-4)}
           >
             {styled[slot.model]!.map((p, j) => (
-              <mesh key={j} geometry={p.geometry} material={p.material} renderOrder={2} castShadow />
+              <mesh key={j} geometry={p.geometry} material={p.material} renderOrder={2} castShadow={style === "white"} />
             ))}
           </group>
         );
@@ -203,10 +221,10 @@ function Moon({ islandRadius, scale }: { islandRadius: number; scale: number }) 
     const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; return texture;
   }, []);
   useEffect(() => () => halo.dispose(), [halo]);
-  const position: [number, number, number] = [-islandRadius * 0.72, 10.5 * Math.max(scale, 0.8), -islandRadius * 0.82];
+  const position = moonPosition(islandRadius, scale);
   return <group position={position} name="moon">
     <sprite scale={[4.8 * scale, 4.8 * scale, 1]}><spriteMaterial map={halo} color="#b9d9d3" transparent opacity={0.7} depthWrite={false} /></sprite>
-    <mesh><sphereGeometry args={[0.8 * scale, 24, 16]} /><meshBasicMaterial color="#d4e5dd" toneMapped={false} /></mesh>
+    <mesh><sphereGeometry args={[moonRadius(scale), 24, 16]} /><meshBasicMaterial color="#d4e5dd" toneMapped={false} /></mesh>
   </group>;
 }
 
@@ -364,16 +382,17 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
 
   useFrame((_, dt) => {
     const flash = lightningFrame(STORM_SEED, stormElapsedMs(), storm && ambience === "night", reduced).flash;
-    if (lightning.current) lightning.current.intensity = flash * 2.2;
+    const boost = flashBoost(flash);
+    if (lightning.current) lightning.current.intensity = boost.light;
     step(dt);
     // A strike adds a brief cold boost on top of the eased look. The next frame's `apply` resets it.
     if (flash > 0 || flashed.current) {
       const c = cur.current;
       if (hemi.current) {
-        hemi.current.intensity = c.hI + flash * 1.4;
-        hemi.current.color.copy(c.hs).lerp(COLD_FLASH, flash);
+        hemi.current.intensity = c.hI + boost.hemi;
+        hemi.current.color.copy(c.hs).lerp(COLD_FLASH, boost.tint);
       }
-      gl.toneMappingExposure = c.exposure * (1 + flash * 0.5);
+      gl.toneMappingExposure = c.exposure * boost.exposure;
       flashed.current = flash > 0;
     }
   });
@@ -427,6 +446,9 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
         shadow-camera-near={1}
         shadow-camera-far={120 * k}
       />
+      {extraLightsFor(ambience).map((l, i) => (
+        <directionalLight key={i} position={[l.pos[0] * k, l.pos[1] * k, l.pos[2] * k]} color={l.color} intensity={l.intensity} />
+      ))}
       {ambience === "night" && <Moon islandRadius={islandRadius} scale={k} />}
       {ambience === "night" && <directionalLight ref={lightning} position={[8 * k, 18 * k, 5 * k]} color="#cfe0ff" intensity={0} />}
       {ambience === "night" && <LightningBolt active={storm} reduced={reduced} islandRadius={islandRadius} />}

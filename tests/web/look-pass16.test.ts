@@ -80,16 +80,11 @@ describe("clouds", () => {
     );
   });
 
-  it("are darker, lower, bigger and faster when cursed", () => {
+  it("are darker, bigger and faster when cursed (pass 1.7 raised them; see look-pass17)", () => {
     const { white, dark } = CLOUD_LOOK;
     expect(linearLuma(dark.color)).toBeLessThan(linearLuma(white.color) * 0.2);
-    expect(dark.clearance).toBeLessThan(white.clearance);
     expect(dark.size).toBeGreaterThan(white.size);
     expect(dark.speed).toBeGreaterThan(white.speed * 2);
-    const frame = cloudFrameFor(fitCamera(9).distance, CASTLE_HEIGHT_FALLBACK);
-    const slots = cloudSlots();
-    const meanY = (look: typeof white) => slots.reduce((s, slot) => s + cloudPlacement(slot, look, 0, 9, 1, frame).y, 0) / slots.length;
-    expect(meanY(dark)).toBeLessThan(meanY(white));
   });
 
   it("stay put when time stands still (reduced motion passes t = 0)", () => {

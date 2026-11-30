@@ -2,7 +2,7 @@
 // **Validates: Requirements 7.10, 8.5, 18.1, 18.2**
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  BOLT_FADE_MS, FLASH_MAX, FLASH_PULSES, STORM_SEED, THUNDER_DELAY_MS,
+  BOLT_FADE_FROM_MS, BOLT_MS, FLASH_EXPOSURE_MAX, FLASH_MAX, FLASH_PULSES, STORM_SEED, THUNDER_DELAY_MS,
   boltOpacityAt, boltPath, lightningFrame, maxFlashesInWindow, strikeTimeMs, strikeTimesUntil,
 } from "../../src/web/scene/weather";
 import { createStormAudio } from "../../src/web/audio/storm";
@@ -42,16 +42,22 @@ describe("lightning schedule", () => {
     for (const e of edges) expect(edges.filter((x) => x >= e && x < e + 1000).length).toBeLessThanOrEqual(3);
   });
 
-  it("flashes two cold pulses capped below a white-out and fades the bolt within ~300 ms", () => {
+  it("flashes two 120 ms cold pulses at about 0.7, capped below a white-out, and shows the bolt for 0.5 s", () => {
     const t = strikeTimeMs(STORM_SEED, 0);
+    expect(FLASH_PULSES).toEqual([[0, 120], [240, 360]]);
     expect(lightningFrame(STORM_SEED, t + 40, true, false)).toMatchObject({ flash: FLASH_MAX, strike: 0 });
-    expect(lightningFrame(STORM_SEED, t + 120, true, false).flash).toBe(0);
-    expect(lightningFrame(STORM_SEED, t + 230, true, false).flash).toBe(FLASH_MAX);
-    expect(FLASH_MAX).toBeLessThanOrEqual(0.5);
+    expect(lightningFrame(STORM_SEED, t + 119, true, false).flash).toBe(FLASH_MAX);
+    expect(lightningFrame(STORM_SEED, t + 180, true, false).flash).toBe(0);
+    expect(lightningFrame(STORM_SEED, t + 300, true, false).flash).toBe(FLASH_MAX);
+    expect(lightningFrame(STORM_SEED, t + 360, true, false).flash).toBe(0);
+    expect(FLASH_MAX).toBeCloseTo(0.7);
+    expect(FLASH_EXPOSURE_MAX).toBeLessThanOrEqual(1.25);
     expect(boltOpacityAt(0)).toBe(1);
-    expect(boltOpacityAt(150)).toBeCloseTo(0.5);
-    expect(BOLT_FADE_MS).toBeLessThanOrEqual(300);
-    expect(lightningFrame(STORM_SEED, t + 300, true, false)).toEqual({ flash: 0, bolt: 0, strike: -1 });
+    expect(boltOpacityAt(BOLT_FADE_FROM_MS - 1)).toBe(1);
+    expect(boltOpacityAt(400)).toBeCloseTo(0.5);
+    expect(BOLT_MS).toBe(500);
+    expect(lightningFrame(STORM_SEED, t + 450, true, false).bolt).toBeGreaterThan(0);
+    expect(lightningFrame(STORM_SEED, t + 500, true, false)).toEqual({ flash: 0, bolt: 0, strike: -1 });
     expect(lightningFrame(STORM_SEED, t - 1, true, false).strike).toBe(-1);
   });
 

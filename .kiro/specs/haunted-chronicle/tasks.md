@@ -540,6 +540,16 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - OFL gothic font from `@fontsource` for "Nevermerge" and Caveat for "Welcome to <project>", both credited in `CREDITS.md`; a soft dark backdrop behind the title; stats card and all buttons styled like the Chronicle panel
     - _Requirements: 7.1, 7.13, 8.6_
 
+  - [x] 17.9 Pass 1.7 - cursed clouds, readable night, and stronger lightning
+    - Cursed clouds sit above the castle, dark blue-grey, soft and partly see-through with the moon visible through gaps; cursed houses keep readable shapes, roof colours and faces under cold blue moonlight and a rim light; freed-district lantern pools are smaller and warmer with no island-wide haze
+    - Lightning: two flashes of about 120 ms at peak about 0.7, never a white-out, at least 15 s between strikes; the bolt stays visible for 0.5 s
+    - _Requirements: 7.10, 12.4, 18.2_
+
+  - [x] 17.10 Pass 1.7 - Chronicle tab and title placement
+    - The Chronicle panel collapses to a small "The Chronicle" tab while it has no entries, opens automatically on the first entry, and can be collapsed or expanded by the user at any time
+    - The title box never overlaps the top-right buttons and moves below them on narrow windows
+    - _Requirements: 7.1, 8.6, 15.1, 15.2_
+
 - [ ] 18. Recording and hosted demo
   - [ ] 18.1 Implement the Recording codec
     - Create `src/core/recording.ts`: `Recording` with frames `{ atMs, snapshot, signal? }`, `printRecording`, `parseRecording` rejecting decreasing `atMs` and naming the field
@@ -730,7 +740,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 45, "tasks": ["15.2", "15.3"] },
     { "id": 46, "tasks": ["15.4", "15.5", "15.6"] },
     { "id": 47, "tasks": ["16"] },
-    { "id": 48, "tasks": ["17.1", "17.5", "17.6", "17.7", "17.8"] },
+    { "id": 48, "tasks": ["17.1", "17.5", "17.6", "17.7", "17.8", "17.9", "17.10"] },
     { "id": 49, "tasks": ["17.2", "17.3"] },
     { "id": 50, "tasks": ["17.4"] },
     { "id": 51, "tasks": ["18.1"] },

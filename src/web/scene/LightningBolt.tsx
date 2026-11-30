@@ -34,7 +34,7 @@ function boltGeometry(seed: number, index: number): THREE.BufferGeometry {
 /**
  * A jagged emissive bolt in the sky on the far side of the island from the camera, so it always
  * reads as behind the village. Bright enough (above 1, not tone mapped) for bloom to pick up, and
- * gone within BOLT_FADE_MS. Hidden in reduced motion, cozy and finished (via `lightningFrame`).
+ * shown for BOLT_MS (fading over the last part). Hidden in reduced motion, cozy and finished (via `lightningFrame`).
  */
 export function LightningBolt({ active, reduced, islandRadius }: { active: boolean; reduced: boolean; islandRadius: number }) {
   const mesh = useRef<THREE.Mesh>(null);

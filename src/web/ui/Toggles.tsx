@@ -1,6 +1,8 @@
 import type { Phase } from "@core/types";
 import type { ViewMode } from "@core/view";
+import { useRef } from "react";
 import { QUALITY_TIERS, isQualityTier, type QualityTier } from "../state/quality";
+import { TOOLBAR_ID, TOOLBAR_MARGIN, useToolbarMetrics } from "../state/titleLayout";
 import { HANDWRITTEN_FONT, UI_BUTTON_CLASS, parchmentCard } from "./theme";
 export interface TogglesProps {
   mode: ViewMode;
@@ -16,10 +18,25 @@ export interface TogglesProps {
 }
 /** Cozy/Cursed switch (View_Mode, never touches Phase) and the first-prompt button. */
 export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQuality, sound = false, onSound }: TogglesProps) {
+  const ref = useRef<HTMLElement>(null);
+  useToolbarMetrics(ref);
   return (
     <nav
+      ref={ref}
+      id={TOOLBAR_ID}
       aria-label="View controls"
-      style={{ position: "fixed", top: 12, right: 12, display: "flex", alignItems: "center", gap: 6, font: `700 19px ${HANDWRITTEN_FONT}` }}
+      style={{
+        position: "fixed",
+        top: TOOLBAR_MARGIN,
+        right: TOOLBAR_MARGIN,
+        maxWidth: `calc(100vw - ${2 * TOOLBAR_MARGIN}px)`,
+        display: "flex",
+        flexWrap: "wrap",
+        justifyContent: "flex-end",
+        alignItems: "center",
+        gap: 6,
+        font: `700 19px ${HANDWRITTEN_FONT}`,
+      }}
     >
       <button type="button" className={UI_BUTTON_CLASS} aria-pressed={mode === "cozy"} onClick={() => onMode("cozy")}>
         Cozy

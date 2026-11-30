@@ -267,7 +267,7 @@ export interface PostFxProps {
 }
 
 export function vignetteFor(ambience: Ambience): { offset: number; darkness: number } {
-  return ambience === "night" ? { offset: 0.18, darkness: 0.82 } : { offset: 0.25, darkness: 0.6 };
+  return ambience === "night" ? { offset: 0.24, darkness: 0.66 } : { offset: 0.25, darkness: 0.6 };
 }
 
 /**

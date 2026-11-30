@@ -22,6 +22,6 @@ describe("scene loading gate", () => {
 describe("cursed weather and grading", () => {
   it("strengthens only the cursed vignette (lightning is covered in storm.test.ts)", () => {
     expect(vignetteFor("day")).toEqual({ offset: 0.25, darkness: 0.6 });
-    expect(vignetteFor("night")).toEqual({ offset: 0.18, darkness: 0.82 });
+    expect(vignetteFor("night")).toEqual({ offset: 0.24, darkness: 0.66 });
   });
 });

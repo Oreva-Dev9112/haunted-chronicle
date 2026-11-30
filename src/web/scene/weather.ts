@@ -2,7 +2,7 @@
  * Cursed storm schedule. Pure and deterministic: every value comes from a seed and the time since
  * the storm started (the first moment the cursed view is shown, normally the JINX Reveal swap).
  *
- * Photosensitivity: each strike has at most 2 flashes inside 260 ms, and strikes are at least
+ * Photosensitivity: each strike has at most 2 flashes inside 360 ms, and strikes are at least
  * 15 s apart, so no 1 s window can hold more than 3 flashes (in practice at most 2).
  */
 export const STORM_SEED = 0x57a2e1;
@@ -10,11 +10,20 @@ export const FIRST_STRIKE_MIN_MS = 3000;
 export const FIRST_STRIKE_MAX_MS = 5000;
 export const STRIKE_GAP_MIN_MS = 15000;
 export const STRIKE_GAP_MAX_MS = 30000;
-/** Two quick cold flashes: on 0-80 ms, off 80-200 ms, on 200-260 ms. */
-export const FLASH_PULSES: readonly (readonly [number, number])[] = [[0, 80], [200, 260]];
-/** Peak flash strength (0..1). Kept faint-to-moderate: never a white-out. */
-export const FLASH_MAX = 0.45;
-export const BOLT_FADE_MS = 300;
+/** Two clear cold flashes: on 0-120 ms, off 120-240 ms, on 240-360 ms. */
+export const FLASH_PULSES: readonly (readonly [number, number])[] = [[0, 120], [240, 360]];
+/** Peak flash strength (0..1). Clearly visible; flashBoost keeps it short of a white-out. */
+export const FLASH_MAX = 0.7;
+/** The bolt is shown for BOLT_MS: full until BOLT_FADE_FROM_MS, then fading to 0. */
+export const BOLT_MS = 500;
+export const BOLT_FADE_FROM_MS = 300;
+/** Exposure never rises above this factor during a flash, so no frame turns white. */
+export const FLASH_EXPOSURE_MAX = 1.25;
+/** Lighting boost for a flash strength: strike light intensity, extra hemisphere intensity, cold tint share and exposure factor. */
+export function flashBoost(flash: number): { light: number; hemi: number; tint: number; exposure: number } {
+  const f = Number.isFinite(flash) ? Math.min(Math.max(flash, 0), FLASH_MAX) : 0;
+  return { light: f * 2.4, hemi: f * 1.1, tint: f * 0.8, exposure: Math.min(1 + f * 0.35, FLASH_EXPOSURE_MAX) };
+}
 export const THUNDER_DELAY_MS = 1000;
 
 /** Murmur3-style finalizer: a stable 0..1 value per (seed, index, salt). */
@@ -69,10 +78,11 @@ export function flashAt(ageMs: number): number {
   return 0;
 }
 
-/** Bolt opacity `ageMs` after a strike: 1 at the strike, 0 from BOLT_FADE_MS on. */
+/** Bolt opacity `ageMs` after a strike: 1 until BOLT_FADE_FROM_MS, fading to 0 at BOLT_MS. */
 export function boltOpacityAt(ageMs: number): number {
-  if (ageMs < 0 || ageMs >= BOLT_FADE_MS) return 0;
-  return 1 - ageMs / BOLT_FADE_MS;
+  if (ageMs < 0 || ageMs >= BOLT_MS) return 0;
+  if (ageMs < BOLT_FADE_FROM_MS) return 1;
+  return 1 - (ageMs - BOLT_FADE_FROM_MS) / (BOLT_MS - BOLT_FADE_FROM_MS);
 }
 
 export interface LightningFrame {

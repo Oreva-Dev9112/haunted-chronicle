@@ -172,10 +172,12 @@ export interface CitizenProps {
   active: boolean;
   onHover: (path: string | null) => void;
   onSelect: (path: string) => void;
+  /** Cursed night: the face is not fogged, so far faces stay visible against the dark fog. */
+  night?: boolean;
 }
 
 /** A small bubbly face in front of the house door. Hover and click reveal the tooltip. */
-export function Citizen({ citizen, active, onHover, onSelect }: CitizenProps) {
+export function Citizen({ citizen, active, onHover, onSelect, night = false }: CitizenProps) {
   const reduced = useReducedMotion();
   const map = useMemo(() => faceTexture(citizen.seed, citizen.expression), [citizen.seed, citizen.expression]);
   const shadow = useMemo(shadowTexture, []);
@@ -224,8 +226,8 @@ export function Citizen({ citizen, active, onHover, onSelect }: CitizenProps) {
           onSelect(citizen.path);
         }}
       >
-        {/* World-space sprite: shrinks with distance, fogged like its house, hidden by houses in front (depthTest) but writes no depth. */}
-        <spriteMaterial map={map} transparent depthTest depthWrite={false} toneMapped={false} fog />
+        {/* World-space sprite: shrinks with distance, fogged like its house by day (not at night), hidden by houses in front (depthTest) but writes no depth. */}
+        <spriteMaterial key={night ? "n" : "d"} map={map} transparent depthTest depthWrite={false} toneMapped={false} fog={!night} />
       </sprite>
       {active && (
         <Html center position={[0, faceSize + 0.3, 0]} style={{ pointerEvents: "none" }}>
