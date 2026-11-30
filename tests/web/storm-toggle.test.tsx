@@ -32,7 +32,8 @@ describe("sound toggle", () => {
     const render = () =>
       root.render(createElement(Toggles, { mode: "cursed", phase: "cursed", onMode: () => {}, onSendFirstPrompt: () => {}, sound, onSound: (on: boolean) => { sound = on; render(); } }));
     act(render);
-    const button = host.querySelector<HTMLButtonElement>('button[aria-label^="Sound"]')!;
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-controls]')!.click());
+    const button = host.querySelector<HTMLButtonElement>('[role="group"][aria-label="Settings"] button[aria-label^="Sound"]')!;
     expect(button.getAttribute("aria-pressed")).toBe("false");
     expect(button.getAttribute("aria-label")).toBe("Sound off");
     expect(button.className).toBe(UI_BUTTON_CLASS);

@@ -81,6 +81,7 @@ for (const [name, App] of [["live village", LiveApp], ["demo", DemoApp]] as cons
 
     it("ignores D typed into a form field", async () => {
       await act(async () => root.render(createElement(App)));
+      act(() => host.querySelector<HTMLButtonElement>('nav[aria-label="View controls"] button[aria-controls]')!.click());
       const select = host.querySelector<HTMLSelectElement>('select[aria-label="Render quality"]')!;
       press("d", select);
       expect(host.querySelector('[data-testid="letterbox"]')).toBeNull();

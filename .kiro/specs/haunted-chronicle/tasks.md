@@ -648,6 +648,10 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Create `tests/web/intro.test.tsx`: skip, replay, intro line text in live app and demo
     - _Requirements: 7.6, 7.8, 7.9, 19.7_
 
+  - [x] 22.3 Group settings in the top bar
+    - Keep Cozy, Cursed, Director, and Send first prompt in the top bar; move Quality, Sound, and Reduce motion into one "Settings" button (`hc-btn`) that opens a small parchment menu; keyboard and screen-reader accessible, Escape closes it; same in the live village and the Demo
+    - _Requirements: 6.9, 18.1, 19.7_
+
 - [ ] 23. End-to-end test on a fresh project
   - [ ] 23.1 Create the e2e harness
     - Create `tests/e2e/harness.ts`: temp project with a small Vitest suite, a `.kiro/specs/demo/tasks.md`, built CLI start, helpers to read `/api/state`, edit files, and call the MCP client; the e2e tests use their own fixture project and never read the shipped demo recording
@@ -771,6 +775,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 57, "tasks": ["20.1"] },
     { "id": 58, "tasks": ["20.2", "21.1"] },
     { "id": 59, "tasks": ["21.2", "22.1"] },
+    { "id": 5900, "tasks": ["22.3"] },
     { "id": 60, "tasks": ["22.2"] },
     { "id": 61, "tasks": ["23.1"] },
     { "id": 62, "tasks": ["23.2", "23.3"] },

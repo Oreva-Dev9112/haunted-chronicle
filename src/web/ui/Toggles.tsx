@@ -1,6 +1,6 @@
 import type { Phase } from "@core/types";
 import type { ViewMode } from "@core/view";
-import { useRef } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { QUALITY_TIERS, isQualityTier, type QualityTier } from "../state/quality";
 import { TOOLBAR_ID, TOOLBAR_MARGIN, useToolbarMetrics } from "../state/titleLayout";
 import { HANDWRITTEN_FONT, UI_BUTTON_CLASS, parchmentCard } from "./theme";
@@ -22,10 +22,15 @@ export interface TogglesProps {
   /** Starts Director_Mode (req 17.1). The button shows only when given. */
   onDirector?: () => void;
 }
-/** Cozy/Cursed switch (View_Mode, never touches Phase) and the first-prompt button. */
+/**
+ * Cozy/Cursed switch (View_Mode, never touches Phase), Director and the first-prompt button, plus a
+ * "Settings" disclosure holding Quality, Sound and Reduce motion. The settings panel is absolutely
+ * positioned, so it does not change the bar's measured size (title layout, `--hc-toolbar-bottom`).
+ */
 export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQuality, sound = false, onSound, reducedMotion = false, onReducedMotion, onDirector }: TogglesProps) {
   const ref = useRef<HTMLElement>(null);
   useToolbarMetrics(ref);
+  const hasSettings = Boolean(onQuality || onSound || onReducedMotion);
   return (
     <nav
       ref={ref}
@@ -35,6 +40,7 @@ export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQua
         position: "fixed",
         top: TOOLBAR_MARGIN,
         right: TOOLBAR_MARGIN,
+        zIndex: 30,
         maxWidth: `calc(100vw - ${2 * TOOLBAR_MARGIN}px)`,
         display: "flex",
         flexWrap: "wrap",
@@ -50,42 +56,6 @@ export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQua
       <button type="button" className={UI_BUTTON_CLASS} aria-pressed={mode === "cursed"} onClick={() => onMode("cursed")}>
         Cursed
       </button>
-      {onQuality && (
-        <label style={{ ...parchmentCard, display: "flex", alignItems: "center", gap: 6, padding: "2px 4px 2px 10px" }}>
-          Quality
-          <select
-            aria-label="Render quality"
-            className={UI_BUTTON_CLASS}
-            value={quality ?? "high"}
-            onChange={(e) => {
-              if (isQualityTier(e.target.value)) onQuality(e.target.value);
-            }}
-          >
-            {QUALITY_TIERS.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {onReducedMotion && (
-        <button
-          type="button"
-          className={UI_BUTTON_CLASS}
-          aria-pressed={reducedMotion}
-          aria-label="Reduce motion"
-          title="Fades and cuts instead of flashes and fast motion"
-          onClick={() => onReducedMotion(!reducedMotion)}
-        >
-          Reduce motion
-        </button>
-      )}
-      {onSound && (
-        <button type="button" className={UI_BUTTON_CLASS} aria-pressed={sound} aria-label={sound ? "Sound on" : "Sound off"} onClick={() => onSound(!sound)}>
-          Sound
-        </button>
-      )}
       {onDirector && (
         <button type="button" className={UI_BUTTON_CLASS} aria-label="Director mode" aria-pressed={false} title="Play the director shots (D). Escape stops." onClick={onDirector}>
           Director
@@ -96,6 +66,107 @@ export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQua
           Send first prompt
         </button>
       )}
+      {hasSettings && (
+        <SettingsMenu quality={quality} onQuality={onQuality} sound={sound} onSound={onSound} reducedMotion={reducedMotion} onReducedMotion={onReducedMotion} />
+      )}
     </nav>
+  );
+}
+
+type SettingsProps = Pick<TogglesProps, "quality" | "onQuality" | "sound" | "onSound" | "reducedMotion" | "onReducedMotion">;
+
+/** WAI-ARIA disclosure: a button with aria-expanded/aria-controls and a named group of form controls. */
+function SettingsMenu({ quality, onQuality, sound = false, onSound, reducedMotion = false, onReducedMotion }: SettingsProps) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // Opening moves focus to the first control.
+  useEffect(() => {
+    if (open) panelRef.current?.querySelector<HTMLElement>("select, button")?.focus();
+  }, [open]);
+
+  // A click outside closes it, without moving focus.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  const onKeyDown = (e: ReactKeyboardEvent) => {
+    if (open && e.key === "Escape") {
+      e.preventDefault();
+      setOpen(false);
+      buttonRef.current?.focus();
+    }
+  };
+
+  return (
+    <div ref={wrapRef} style={{ position: "relative" }} onKeyDown={onKeyDown}>
+      <button ref={buttonRef} type="button" className={UI_BUTTON_CLASS} aria-expanded={open} aria-controls={panelId} onClick={() => setOpen((o) => !o)}>
+        Settings
+      </button>
+      <div
+        ref={panelRef}
+        id={panelId}
+        role="group"
+        aria-label="Settings"
+        hidden={!open}
+        style={{
+          ...parchmentCard,
+          position: "absolute",
+          top: "calc(100% + 6px)",
+          right: 0,
+          display: open ? "flex" : "none",
+          flexDirection: "column",
+          alignItems: "stretch",
+          gap: 6,
+          padding: 8,
+          whiteSpace: "nowrap",
+        }}
+      >
+        {onQuality && (
+          <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, paddingLeft: 4 }}>
+            Quality
+            <select
+              aria-label="Render quality"
+              className={UI_BUTTON_CLASS}
+              value={quality ?? "high"}
+              onChange={(e) => {
+                if (isQualityTier(e.target.value)) onQuality(e.target.value);
+              }}
+            >
+              {QUALITY_TIERS.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {onSound && (
+          <button type="button" className={UI_BUTTON_CLASS} aria-pressed={sound} aria-label={sound ? "Sound on" : "Sound off"} onClick={() => onSound(!sound)}>
+            Sound
+          </button>
+        )}
+        {onReducedMotion && (
+          <button
+            type="button"
+            className={UI_BUTTON_CLASS}
+            aria-pressed={reducedMotion}
+            aria-label="Reduce motion"
+            title="Fades and cuts instead of flashes and fast motion"
+            onClick={() => onReducedMotion(!reducedMotion)}
+          >
+            Reduce motion
+          </button>
+        )}
+      </div>
+    </div>
   );
 }

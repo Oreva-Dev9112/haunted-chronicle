@@ -12,7 +12,7 @@ import { TOOLBAR_ID, titleLayout } from "../../src/web/state/titleLayout";
 import { setDawn } from "../../src/web/state/dawnStore";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-// Approximate rendered widths: the cozy bar has Quality, Sound and "Send first prompt"; the cursed bar does not.
+// Approximate rendered widths: the cozy bar has "Send first prompt"; the cursed bar does not (settings sit in a menu).
 const COZY_BAR = 480;
 const CURSED_BAR = 330;
 const WELCOME = 520;

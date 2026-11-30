@@ -83,7 +83,8 @@ describe("Reduce motion toggle", () => {
     const render = () =>
       root.render(createElement(Toggles, { mode: "cursed", phase: "cursed", onMode: () => {}, reducedMotion: store.getReducedMotion(), onReducedMotion: (on: boolean) => { store.setReducedMotion(on); render(); } }));
     act(render);
-    const button = host.querySelector<HTMLButtonElement>('button[aria-label="Reduce motion"]')!;
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-controls]')!.click());
+    const button = host.querySelector<HTMLButtonElement>('[role="group"][aria-label="Settings"] button[aria-label="Reduce motion"]')!;
     expect(button.className).toBe(UI_BUTTON_CLASS);
     expect(button.getAttribute("aria-pressed")).toBe("false");
     act(() => button.click());
