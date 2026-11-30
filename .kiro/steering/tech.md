@@ -21,7 +21,8 @@
 | `npm run build:node` | tsup build of `src/cli`, `src/server`, `src/mcp` to `dist` |
 | `npm run build:web` | Vite build of the Village to `dist/web` |
 | `npm run build:demo` | Vite build of the hosted demo to `dist/demo` |
-| `npm test` | `vitest --run` (single run, no watch) |
+| `npm test` | `vitest --run --project unit`: unit and property tests only (single run, no watch) |
+| `npm run test:e2e` | Builds node and web if `dist/` is missing or older than `src/`, then runs the e2e project (`tests/e2e`) sequentially |
 | `npm run lint` | `tsc --noEmit` |
 | `npm run prepare` | `build:node` and `build:web` (runs on install from git) |
 

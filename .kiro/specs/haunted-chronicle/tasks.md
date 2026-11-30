@@ -652,18 +652,22 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Keep Cozy, Cursed, Director, and Send first prompt in the top bar; move Quality, Sound, and Reduce motion into one "Settings" button (`hc-btn`) that opens a small parchment menu; keyboard and screen-reader accessible, Escape closes it; same in the live village and the Demo
     - _Requirements: 6.9, 18.1, 19.7_
 
-- [ ] 23. End-to-end test on a fresh project
-  - [ ] 23.1 Create the e2e harness
+- [x] 23. End-to-end test on a fresh project
+  - [x] 23.1 Create the e2e harness
     - Create `tests/e2e/harness.ts`: temp project with a small Vitest suite, a `.kiro/specs/demo/tasks.md`, built CLI start, helpers to read `/api/state`, edit files, and call the MCP client; the e2e tests use their own fixture project and never read the shipped demo recording
     - _Requirements: 1.1, 22.1_
 
-  - [ ] 23.2 Write the main-loop end-to-end test
+  - [x] 23.2 Write the main-loop end-to-end test
     - Create `tests/e2e/main-loop.test.ts` covering in order: happy village in cozy Phase with real state hidden from Cozy view; first prompt via the hook triggers JINX; a source edit breaks a test and sickness spreads to importers; `whats_haunting` returns the real file and line; the fix heals Citizens and frees the District; the last task is ticked; user declaration via token sets `It is finished`; all Districts lit
     - _Requirements: 8.4, 10.8, 12.1, 12.3, 13.2, 13.3, 16.3, 22.2_
 
   - [ ]* 23.3 Write the packaging smoke test
     - Create `tests/e2e/packaging.test.ts`: `npm pack --dry-run` lists `dist/cli.js`, `dist/web/index.html`, `dist/web/models/kit.glb`; install the tarball in a temp dir and run `haunted-chronicle --help`
     - _Requirements: 1.1, 6.1_
+
+  - [x] 23.4 Split the e2e suite from the unit and property tests
+    - Move the e2e tests into their own sequential Vitest project; `npm test` runs unit and property tests only; `npm run test:e2e` runs the e2e tests and builds first when `dist/` is missing or older than `src/`; the Pages workflow runs `npm test` then `npm run test:e2e`
+    - _Requirements: 1.1, 22.1_
 
 - [x] 24. Steering files
   - [x] 24.1 Create the product steering file
@@ -779,6 +783,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 60, "tasks": ["22.2"] },
     { "id": 61, "tasks": ["23.1"] },
     { "id": 62, "tasks": ["23.2", "23.3"] },
+    { "id": 6201, "tasks": ["23.4"] },
     { "id": 63, "tasks": ["24.1", "24.2", "24.3"] },
     { "id": 64, "tasks": ["25.1"] },
     { "id": 65, "tasks": ["25.2"] },

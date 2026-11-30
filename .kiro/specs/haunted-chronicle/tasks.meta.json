@@ -1574,6 +1574,49 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796054905407
       }
+    ],
+    "23.1 Create the e2e harness": [
+      {
+        "executionId": "f7e3b893-e926-4c36-9946-05e4a6a9eef1",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796055500341
+      },
+      {
+        "executionId": "f7e3b893-e926-4c36-9946-05e4a6a9eef1",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796055824606
+      }
+    ],
+    "23.2 Write the main-loop end-to-end test": [
+      {
+        "executionId": "f7e3b893-e926-4c36-9946-05e4a6a9eef1",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796055825366
+      },
+      {
+        "executionId": "f7e3b893-e926-4c36-9946-05e4a6a9eef1",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796056476829
+      }
+    ],
+    "23. End-to-end test on a fresh project": [
+      {
+        "executionId": "f7e3b893-e926-4c36-9946-05e4a6a9eef1",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796056477074
+      }
+    ],
+    "23.4 Split the e2e suite from the unit and property tests": [
+      {
+        "executionId": "8fbd8b7b-558f-4a9b-a3eb-3da2083d4fb3",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796057515966
+      },
+      {
+        "executionId": "8fbd8b7b-558f-4a9b-a3eb-3da2083d4fb3",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796057938306
+      }
     ]
   }
 }

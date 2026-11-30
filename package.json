@@ -20,7 +20,8 @@
     "build:demo": "vite build -c vite.config.demo.ts",
     "build": "npm run build:node && npm run build:web && npm run build:demo",
     "check:demo": "node scripts/check-demo-base.mjs",
-    "test": "vitest --run",
+    "test": "vitest --run --project unit",
+    "test:e2e": "node scripts/ensure-build.mjs && vitest --run --project e2e",
     "lint": "tsc --noEmit",
     "prepare": "npm run build:node && npm run build:web"
   },
