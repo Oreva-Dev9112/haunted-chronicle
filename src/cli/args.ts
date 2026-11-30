@@ -27,6 +27,10 @@ export const USAGE = [
   '  --dir <path>  Write the Kiro files into <path> instead of the current directory',
   '  --relative    Write `node ./dist/cli.js` commands (for a repository that builds the tool)',
   '',
+  'Record options:',
+  '  --out <path>         Write the Recording JSON to <path> (required)',
+  '  --duration <seconds> Stop after <seconds>; otherwise stop with Ctrl+C',
+  '',
   'Other options:',
   '  -h, --help  Show this help (also: haunted-chronicle help, <command> --help)',
   '',
@@ -115,4 +119,39 @@ export function parseInitArgs(args: readonly string[]): InitArgs {
     }
   }
   return dir === undefined ? { ok: true, relative } : { ok: true, dir, relative };
+}
+
+export type RecordArgs =
+  | { ok: true; out: string; durationMs?: number }
+  | { ok: false; error: string };
+
+/** Parses `record` options: `--out <path>` (required) and `--duration <seconds>`, each also as `--x=v`. */
+export function parseRecordArgs(args: readonly string[]): RecordArgs {
+  let out: string | undefined;
+  let durationMs: number | undefined;
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!;
+    if (arg === '--out' || arg.startsWith('--out=')) {
+      const raw = arg === '--out' ? args[++i] : arg.slice('--out='.length);
+      if (raw === undefined || raw === '') return { ok: false, error: '--out needs a value (a file path)' };
+      out = raw;
+    } else if (arg === '--duration' || arg.startsWith('--duration=')) {
+      const raw = arg === '--duration' ? args[++i] : arg.slice('--duration='.length);
+      const n = raw !== undefined && /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : NaN;
+      if (!(n > 0)) {
+        return {
+          ok: false,
+          error:
+            raw === undefined
+              ? '--duration needs a value (a positive number of seconds)'
+              : `Invalid duration "${raw}": expected a positive number of seconds`,
+        };
+      }
+      durationMs = Math.round(n * 1000);
+    } else {
+      return { ok: false, error: `Unknown option for record: ${arg}` };
+    }
+  }
+  if (out === undefined) return { ok: false, error: 'record needs --out <path>' };
+  return durationMs === undefined ? { ok: true, out } : { ok: true, out, durationMs };
 }

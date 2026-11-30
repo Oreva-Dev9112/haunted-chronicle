@@ -562,20 +562,20 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Smoke and particles are instanced; fewer particles on `low`; no particles with reduced motion; 60 fps with 180 files on `high`
     - _Requirements: 6.1, 6.5, 7.10, 12.4, 18.1, 18.2_
 
-- [ ] 18. Recording and hosted demo
-  - [ ] 18.1 Implement the Recording codec
+- [x] 18. Recording and hosted demo
+  - [x] 18.1 Implement the Recording codec
     - Create `src/core/recording.ts`: `Recording` with frames `{ atMs, snapshot, signal? }`, `printRecording`, `parseRecording` rejecting decreasing `atMs` and naming the field
     - _Requirements: 19.8_
 
-  - [ ] 18.2 Implement the `record` command
+  - [x] 18.2 Implement the `record` command
     - Create `src/cli/record.ts`: connect to the live server (`GET /api/state`, SSE), write `atMs` as time since recording start, save to `--out`
     - _Requirements: 19.9_
 
-  - [ ] 18.3 Build the demo player and static build
+  - [x] 18.3 Build the demo player and static build
     - Create `src/demo/recordingPlayer.ts` (feeds frames to `deriveWorldState` and `applyPromptSignal` with `ctx.nowMs = frame.atMs`) and `src/demo/main.tsx` reusing `src/web` components; play, pause, restart controls; starts at the cozy start; no network calls beyond its own assets
     - _Requirements: 19.1, 19.3, 19.4, 19.5, 19.6_
 
-  - [ ] 18.4 Create the shipped recording
+  - [x] 18.4 Create the shipped recording
     - Do not hand-write a session. Create `src/demo/recording.json` as a tiny placeholder: at most 3 frames, valid for the Recording schema (non-decreasing `atMs`), with a `projectName` of `PLACEHOLDER - record a real session` and one or two obviously fake paths such as `PLACEHOLDER.md`
     - Add a short comment-style notice in `src/demo/README.md` that this file is a placeholder and that the real recording is made with `haunted-chronicle record --out src/demo/recording.json` during a real session (see the Notes section)
     - The demo shows this placeholder until it is replaced. This task does not satisfy requirement 19.2, which stays open until a real recording is committed

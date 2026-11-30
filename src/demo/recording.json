@@ -1,0 +1,20 @@
+{
+  "frames": [
+    {
+      "atMs": 0,
+      "snapshot": {
+        "files": [
+          {
+            "path": "PLACEHOLDER.md"
+          }
+        ],
+        "importEdges": [],
+        "omittedFileCount": 0,
+        "projectName": "PLACEHOLDER - record a real session",
+        "secretFindings": [],
+        "tasks": [],
+        "testFailures": []
+      }
+    }
+  ]
+}

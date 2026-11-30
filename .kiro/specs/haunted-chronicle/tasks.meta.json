@@ -1375,6 +1375,61 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796038670565
       }
+    ],
+    "18.1 Implement the Recording codec": [
+      {
+        "executionId": "d5d48858-0cb2-44b5-aac2-ed329ff69ab2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796038900259
+      },
+      {
+        "executionId": "d5d48858-0cb2-44b5-aac2-ed329ff69ab2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796039429830
+      }
+    ],
+    "18.2 Implement the `record` command": [
+      {
+        "executionId": "d5d48858-0cb2-44b5-aac2-ed329ff69ab2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796039430851
+      },
+      {
+        "executionId": "d5d48858-0cb2-44b5-aac2-ed329ff69ab2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796040958675
+      }
+    ],
+    "18.3 Build the demo player and static build": [
+      {
+        "executionId": "d5d48858-0cb2-44b5-aac2-ed329ff69ab2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796039431683
+      },
+      {
+        "executionId": "d5d48858-0cb2-44b5-aac2-ed329ff69ab2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796041258129
+      }
+    ],
+    "18.4 Create the shipped recording": [
+      {
+        "executionId": "d5d48858-0cb2-44b5-aac2-ed329ff69ab2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796041257179
+      },
+      {
+        "executionId": "d5d48858-0cb2-44b5-aac2-ed329ff69ab2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796041394501
+      }
+    ],
+    "18. Recording and hosted demo": [
+      {
+        "executionId": "d5d48858-0cb2-44b5-aac2-ed329ff69ab2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796041394742
+      }
     ]
   }
 }

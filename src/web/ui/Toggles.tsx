@@ -8,7 +8,8 @@ export interface TogglesProps {
   mode: ViewMode;
   phase: Phase;
   onMode: (m: ViewMode) => void;
-  onSendFirstPrompt: () => void;
+  /** The "Send first prompt" button shows while cozy only when given. */
+  onSendFirstPrompt?: () => void;
   /** Current render quality tier. The quality switch shows only when `onQuality` is given. */
   quality?: QualityTier;
   onQuality?: (q: QualityTier) => void;
@@ -68,7 +69,7 @@ export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQua
           Sound
         </button>
       )}
-      {phase === "cozy" && (
+      {phase === "cozy" && onSendFirstPrompt && (
         <button type="button" className={UI_BUTTON_CLASS} onClick={onSendFirstPrompt}>
           Send first prompt
         </button>
