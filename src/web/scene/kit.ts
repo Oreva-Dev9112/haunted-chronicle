@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { assetUrl } from "../assets";
 
 export interface KitPart {
   geometry: THREE.BufferGeometry;
@@ -19,9 +20,9 @@ export function sceneKitStatus(kit: Kit): SceneKitStatus {
   return REQUIRED_SCENE_MODELS.every((index) => kit.parts(index).length > 0) ? "ready" : "error";
 }
 
-/** Follows Vite's `base`: "/" for the live Village (`/models/kit.glb`), "./" for the static demo. */
+/** Follows Vite's `base`: "/" for the live Village (`/models/kit.glb`), `DEMO_BASE` for the hosted demo. */
 const BASE_URL = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
-export const KIT_URL = `${BASE_URL}models/kit.glb`;
+export const KIT_URL = assetUrl("models/kit.glb", BASE_URL);
 
 let cached: Promise<Kit> | null = null;
 

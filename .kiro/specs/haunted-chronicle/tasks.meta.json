@@ -1430,6 +1430,59 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796041394742
       }
+    ],
+    "19.1 Make the demo base-path aware": [
+      {
+        "executionId": "999e5606-03a9-4a00-bd05-b5cc590a9e3a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796041892855
+      },
+      {
+        "executionId": "999e5606-03a9-4a00-bd05-b5cc590a9e3a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796042025944
+      }
+    ],
+    "19.3 Add the base-path check script": [
+      {
+        "executionId": "999e5606-03a9-4a00-bd05-b5cc590a9e3a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796042026944
+      },
+      {
+        "executionId": "999e5606-03a9-4a00-bd05-b5cc590a9e3a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796042402164
+      }
+    ],
+    "19.5 Add the GitHub Actions workflow": [
+      {
+        "executionId": "999e5606-03a9-4a00-bd05-b5cc590a9e3a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796042402332
+      },
+      {
+        "executionId": "999e5606-03a9-4a00-bd05-b5cc590a9e3a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796042959584
+      },
+      {
+        "executionId": "6258ad61-a1be-490b-9af3-bc51c150b25e",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796043206844
+      },
+      {
+        "executionId": "6258ad61-a1be-490b-9af3-bc51c150b25e",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796043293060
+      }
+    ],
+    "19. Deploy the demo to GitHub Pages": [
+      {
+        "executionId": "999e5606-03a9-4a00-bd05-b5cc590a9e3a",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796042959975
+      }
     ]
   }
 }

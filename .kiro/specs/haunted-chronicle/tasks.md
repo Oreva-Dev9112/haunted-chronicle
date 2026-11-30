@@ -591,8 +591,8 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Add a conditional block that is skipped while the recording is the placeholder (detected by the `PLACEHOLDER` project name) and, once a real recording replaces it, checks the full arc of requirement 19.2: first prompt, test failure, sickness spread, healing, a Gravestone that appears then disappears, last Task ticked, and "It is finished"
     - _Requirements: 19.1, 19.2, 19.6_
 
-- [ ] 19. Deploy the demo to GitHub Pages
-  - [ ] 19.1 Make the demo base-path aware
+- [x] 19. Deploy the demo to GitHub Pages
+  - [x] 19.1 Make the demo base-path aware
     - Create `src/web/assets.ts` with a pure `assetUrl(path, base)` that joins a base such as `/haunted-chronicle/` and a relative path without double slashes; use it for `models/kit.glb` in the kit loader (task 9.10) and for the recording JSON in `src/demo/main.tsx`, with `base` taken from `import.meta.env.BASE_URL`
     - In `vite.config.demo.ts` read the base from `DEMO_BASE`, defaulting to `/haunted-chronicle/` (the repository is `Oreva-Dev9112/haunted-chronicle`); the live web build keeps base `/`
     - _Requirements: 19.1, 6.1_
@@ -601,7 +601,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Create `tests/web/assets.test.ts`: base with and without trailing slash, path with and without leading slash, root base `/`
     - _Requirements: 19.1_
 
-  - [ ] 19.3 Add the base-path check script
+  - [x] 19.3 Add the base-path check script
     - Create `scripts/check-demo-base.mjs`: scan `dist/demo` HTML, JS, and CSS for root-relative URLs that do not start with the base (for example `/models/`, `/assets/`, `/recording`), confirm `dist/demo/models/kit.glb` and the recording JSON exist, and exit non-zero with the offending file and URL
     - Add the npm script `check:demo` and add an empty `.nojekyll` file to the demo output through `public` or the build step
     - _Requirements: 19.1_
@@ -610,7 +610,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Create `tests/demo/base-path.test.ts`: a fixture directory with a bad `/models/kit.glb` reference fails the script; a fixture with `/haunted-chronicle/models/kit.glb` passes
     - _Requirements: 19.1_
 
-  - [ ] 19.5 Add the GitHub Actions workflow
+  - [x] 19.5 Add the GitHub Actions workflow
     - Create `.github/workflows/deploy-demo.yml`: triggers on push to `main` and `workflow_dispatch`; top-level `permissions` of `contents: read`, `pages: write`, `id-token: write`; `concurrency` group `pages`
     - Build job: `actions/checkout`, `actions/setup-node` (Node 20, npm cache), `npm ci`, `npm test`, `npm run build:demo` with `DEMO_BASE=/haunted-chronicle/`, `npm run check:demo`, `actions/configure-pages`, `actions/upload-pages-artifact` with path `dist/demo`
     - Deploy job: needs the build job, environment `github-pages` with the page URL output, step `actions/deploy-pages`
