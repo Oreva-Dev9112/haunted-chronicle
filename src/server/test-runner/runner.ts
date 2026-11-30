@@ -2,9 +2,10 @@
 // Requirements 22.1, 22.5, 22.8, 22.9, 22.11.
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdir, readFile, readdir, rename, rm } from "node:fs/promises";
+import { readFile, readdir, rename, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { TEST_RESULTS_FILE } from "../scanner/test-results";
+import { ensureHauntedDir } from "../haunted-dir";
 
 export const RUN_TIMEOUT_MS = 120_000;
 
@@ -96,7 +97,7 @@ export async function runTests(root: string, options: RunOptions = {}): Promise<
   const discard = () => rm(tmp, { force: true }).catch(() => undefined);
 
   try {
-    await mkdir(dir, { recursive: true });
+    await ensureHauntedDir(absRoot);
     const { cmd, args } = options.command
       ? options.command(tmp)
       : await (async () => {

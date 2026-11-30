@@ -77,9 +77,11 @@ export function deriveWorldState(
   snapshot: Snapshot,
   previous: WorldState | null | undefined,
   ctx: EngineCtx,
+  /** Base for the initial scan (`previous = null`), e.g. a restored story (req 8.9). Still emits no events. */
+  initial?: WorldState,
 ): DeriveResult {
   const prev = previous ?? null;
-  const base = prev ?? initialWorldState();
+  const base = prev ?? initial ?? initialWorldState();
   const paths = [...new Set(snapshot.files.map((f) => f.path))].sort(cmp);
   const present = new Set(paths);
 

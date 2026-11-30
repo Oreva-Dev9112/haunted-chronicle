@@ -8,6 +8,8 @@
 This placeholder does **not** satisfy requirement 19.2. That requirement stays
 open until a real recording is committed.
 
+Playback compresses idle gaps: a gap between frames longer than 2 s plays in 2 s (the player and core still use the recorded times), and `record` writes the version 2 format (a full Snapshot every 100 frames, diffs in between), which `parseRecording` reads alongside version 1.
+
 ## Making the real recording
 
 Run the village, work with Kiro through the whole story (cozy, JINX, cursed,

@@ -254,7 +254,7 @@ All routes bind to `127.0.0.1` only (req 1.3, 23.9). Any request whose `Host` he
 | `GET /__haunted_ping` | start / hook / MCP liveness probe | `{ app: "haunted-chronicle", projectRoot, pid }` |
 | `GET /api/state` | MCP, `record`, tests | `{ snapshot, world, problems, serverTimeMs }`. Contains no token. Real state, never concealed. |
 | `GET /api/events` | Village page, `record` | SSE stream. First message is the full `world`; later messages are `world` updates. Chronicle entries are inside `world.chronicle`. |
-| `POST /api/prompt-signal` | Hook, "Send first prompt" button | Applies `applyPromptSignal` once. Idempotent, returns `{ phase }`. Needs no token, because the hook cannot hold one and a prompt signal only starts the story. |
+| `POST /api/prompt-signal` | Hook, "Send first prompt" button | Applies `applyPromptSignal` once. Idempotent, returns `{ phase }`. Needs no token, because the hook cannot hold one and a prompt signal only starts the story. The button is shown only when the Kiro hook file is not found (`hookInstalled: false` in the SSE `world` message). |
 | `POST /api/finish` | Village page button only | Requires header `X-Haunted-Token` equal to the server token, and an `Origin` header equal to `http://127.0.0.1:<port>` (or `localhost`). On success runs the gate in `finished.ts` and `applyFinishDeclaration`. Returns 403 for a bad token or origin, 409 when the gate conditions do not hold. |
 | `GET /api/finish-status` | MCP `declare_finished` | `{ finished, canDeclare }`. Read-only. |
 | `GET /` and static files | Browser | Serves `dist/web`. `index.html` is served with the token injected. |
@@ -418,7 +418,10 @@ interface StateResponse { snapshot: Snapshot; world: WorldState; problems: Probl
 interface Recording {
   frames: { atMs: number; snapshot: Snapshot; signal?: 'prompt' | 'finish' }[];
 }
+// File format version 2 (`version: 2`): frame 0 and every 100th frame hold `snapshot`, the others
+// `diff` (per-field { at, remove, insert } splices from the previous frame); parseRecording expands it.
 ```
+Gap compression: the demo plays a gap over 2 s between frames in 2 s (`compressTimeline`, `toRecordedTime`); core still gets the recorded `atMs`, and quiet Chronicle groups close before each frame is applied.
 
 `WorldState` is the only thing the Village renders; `Snapshot` and `Event` never reach the browser in the live Tool. Both travel inside a `Recording` for the Demo (events are re-derived there). The demo player calls `deriveWorldState` and `applyPromptSignal` with `ctx.nowMs = frame.atMs`, so a replay is deterministic and independent of the viewer's clock. The `record` command writes `atMs` as the server clock minus the recording start; core does not read a clock.
 
@@ -675,10 +678,11 @@ For all World_States `W`, the view model at the end of the Reveal equals `cursed
 - **MCP: village server not reachable** (connection refused, ping fails, or timeout after the 3 s state fetch): the client runs "ensure the server" once more. If it still fails, the tool returns an MCP error result with text such as "The Haunted Chronicle village server is not reachable at 127.0.0.1:<port>", and never answers from cached or locally computed data.
 - **MCP: start failure** (spawn error, child exits early, or `server.json` shows no port within 10 s): the tool returns an error result that says the village server did not start and includes the child's exit code when known. The details go to stderr. stdout stays clean protocol output.
 - **MCP: malformed `/api/state` reply**: `parseStateResponse` returns an error and the tool reports "unexpected reply from the village server".
-- **MCP: server dies mid-session**: the next tool call finds no live server and starts a new one (the new server begins in the `cozy` phase with no tombstones, per req 8.9 and 24.6). The tool reply reflects that new state.
+- **MCP: server dies mid-session**: the next tool call finds no live server and starts a new one (the new server restores the saved phase, JINX state, Chronicle, and finished flag from `.haunted/state.json` per req 8.9, and starts with no tombstones per req 24.6). The tool reply reflects that new state.
 - **Hook command failure modes**: see Hook. Every failure path exits 0 silently within about 500 ms plus process start-up (req 8.2–8.3).
 - **`POST /api/finish` rejected**: wrong or missing token or foreign `Origin` returns 403; a failed gate returns 409 with the unmet condition. Neither changes state.
 - **`declare_finished` via MCP**: never mutates state; returns the refusal message, or the "already declared by the user" message (req 13.4, 16.6).
+- **Story persistence (req 8.9)**: `src/core/persisted.ts` prints and validates `.haunted/state.json` (`version`, `projectRoot`, `phase`, `jinxSeq`, `nextSeq`, `chronicle`, `chronicleOpen`, `finished`, `savedAtMs`). It holds no file contents, secret values, or token; Chronicle entries carry only paths, lines, and fixed details. `src/server/story-store.ts` reads it at start (unless `start --fresh`) and ignores it with a stderr note when it is unreadable, invalid, or for another project root. The restored fields seed the first derivation, which still has no `previous` (no births) and re-checks the finished flag (req 13.5). Saves are debounced about 500 ms, written through a temp file and rename, and flushed on clean shutdown. Tombstones are never saved.
 - **Finished flag invalidation**: any Snapshot change that reintroduces an unticked task, a sick citizen, or a secret clears `finished` on the next derivation (req 13.5).
 - **SSE client disconnect**: the browser reconnects automatically and receives the full current `world` first, so no state is lost.
 

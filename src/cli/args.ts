@@ -22,6 +22,7 @@ export const USAGE = [
   '  --port <n>  Bind 127.0.0.1:<n> (1-65535). Fails if the port is busy.',
   '              Without --port the default 4173 is tried, then the next free port.',
   '  --no-open   Do not open the village in the browser',
+  '  --fresh     Ignore the saved story (.haunted/state.json) and start cozy',
   '',
   'Init options:',
   '  --dir <path>  Write the Kiro files into <path> instead of the current directory',
@@ -60,7 +61,7 @@ export function parseCli(argv: readonly string[]): CliAction {
 }
 
 export type StartArgs =
-  | { ok: true; open: boolean; port?: number }
+  | { ok: true; open: boolean; port?: number; fresh?: true }
   | { ok: false; error: string };
 
 /** Parses a port string: a decimal integer in 1..65535, or undefined. */
@@ -70,14 +71,17 @@ export function parsePort(value: string | undefined): number | undefined {
   return n >= 1 && n <= 65535 ? n : undefined;
 }
 
-/** Parses `start` options: `--port <n>`, `--port=<n>`, `--no-open`. */
+/** Parses `start` options: `--port <n>`, `--port=<n>`, `--no-open`, `--fresh`. */
 export function parseStartArgs(args: readonly string[]): StartArgs {
   let open = true;
   let port: number | undefined;
+  let fresh = false;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!;
     if (arg === '--no-open') {
       open = false;
+    } else if (arg === '--fresh') {
+      fresh = true;
     } else if (arg === '--port' || arg.startsWith('--port=')) {
       const raw = arg === '--port' ? args[++i] : arg.slice('--port='.length);
       const parsed = parsePort(raw);
@@ -95,7 +99,7 @@ export function parseStartArgs(args: readonly string[]): StartArgs {
       return { ok: false, error: `Unknown option for start: ${arg}` };
     }
   }
-  return port === undefined ? { ok: true, open } : { ok: true, open, port };
+  return { ok: true, open, ...(port === undefined ? {} : { port }), ...(fresh ? { fresh: true as const } : {}) };
 }
 
 export type InitArgs =

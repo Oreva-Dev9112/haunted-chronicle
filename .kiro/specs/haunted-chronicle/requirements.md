@@ -154,6 +154,7 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memor
 1. WHEN the Village page loads in the `cozy` Phase, THE Village SHALL show the title "Welcome to <project name>" and a subtitle stating the File_Node count in the form "<N> files. <N> happy little lives."
 2. WHILE the View_Mode is Cozy, THE Village SHALL render bright colours, daylight, and happy Citizen faces.
 3. WHILE the Phase is `cozy`, THE Village SHALL show a "Send first prompt" button with a note that real use sends the signal from Kiro.
+   - THE Village SHALL show the "Send first prompt" button only when the Kiro hook file `.kiro/hooks/haunted-chronicle.json` is not found, and the Demo SHALL never show it.
 4. WHEN the user clicks "Send first prompt", THE Tool SHALL handle the action as a Prompt_Signal.
 5. WHILE the Phase is `cozy`, THE Village SHALL show a "Skip intro" button.
 6. WHEN the user clicks "Skip intro", THE Village SHALL end the intro animation and show the Village without the title overlay.
@@ -183,7 +184,7 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memor
 6. WHILE the Phase is `cursed` and the View_Mode is Cursed, THE Village SHALL show the title "Nevermerge", night lighting, and dark clouds, and SHALL render each Dark District dark.
 7. WHEN the Tool receives a Prompt_Signal while the Phase is `cursed`, THE Tool SHALL leave the Phase unchanged and not replay the JINX_Sequence.
 8. WHILE Reduced_Motion is enabled, THE Village SHALL replace the JINX_Sequence flash with a non-flashing fade to the `cursed` Phase.
-9. WHEN the Tool restarts, THE Tool SHALL start in the `cozy` Phase.
+9. WHEN the Tool restarts, THE Tool SHALL restore the saved Phase, JINX_Sequence, Chronicle, and Finished flag from `.haunted/state.json`, and SHALL start in the `cozy` Phase with an empty Chronicle only when no valid saved state exists or `start --fresh` is used.
 10. WHEN the JINX_Sequence plays, THE Village SHALL perform the Reveal by switching from the Cozy_View to the Cursed_View of the World_State at that moment, showing all sick houses and faces, Gravestones, Dark Districts, red glow, dark Castle eyes, and Tombstones at once.
 11. THE Reveal SHALL NOT replay the history of events that occurred during the `cozy` Phase.
 12. FOR ALL World_States, THE Cursed_View shown at the end of the Reveal SHALL equal the Cursed_View derived from that same World_State (reveal property).
@@ -366,7 +367,8 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memor
 5. THE Demo SHALL feed Recording Snapshots to the same World_Engine and Village used by the local Tool.
 6. THE Demo SHALL contain only file paths, tasks, and test results that are in the Recording.
 7. THE Demo SHALL show Skip intro, Replay intro, Director_Mode, and Reduced_Motion controls, and SHALL show the intro line "For people building with AI agents who lose track of what the agent broke, what's unfinished and what's risky."
-8. THE Recording SHALL be a JSON file, and THE Recording writer and reader SHALL round-trip a Recording to an equal Recording.
+8. THE Recording SHALL be a JSON file, and THE Recording writer and reader SHALL round-trip a Recording to an equal Recording. A Recording MAY store frames as diffs (format version 2: a full Snapshot every 100 frames, a diff from the previous frame otherwise); THE reader SHALL accept versions 1 and 2, reject an invalid diff naming its frame, and expand both to full Snapshots.
+   The Demo SHALL play any gap longer than 2 s between consecutive frames in 2 s, while still passing each frame's recorded `atMs` to the World_Engine.
 9. THE Tool SHALL provide a command that records a live session into a Recording file.
 
 ### Requirement 20: Snapshot serialization

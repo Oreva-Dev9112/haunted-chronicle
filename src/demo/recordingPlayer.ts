@@ -32,6 +32,9 @@ export function advancePlayer(recording: Recording, state: PlayerState, toMs: nu
   while (applied < recording.frames.length && recording.frames[applied]!.atMs <= toMs) {
     const frame = recording.frames[applied]!;
     const ctx = { nowMs: frame.atMs };
+    // Groups that went quiet before this frame close first, on the world they closed on live (the
+    // server's timer). This keeps the Chronicle independent of how far apart the ticks are.
+    if (world !== null) world = reduceChronicle(world, [], ctx);
     snapshot = frame.snapshot;
     world = step(deriveWorldState(frame.snapshot, world, ctx), ctx.nowMs);
     if (frame.signal === "prompt") world = step(applyPromptSignal(world, ctx), ctx.nowMs);
@@ -45,6 +48,59 @@ export function advancePlayer(recording: Recording, state: PlayerState, toMs: nu
 /** Last frame time; the replay ends there. */
 export function recordingDurationMs(recording: Recording): number {
   return recording.frames.at(-1)?.atMs ?? 0;
+}
+
+// --- Idle-gap compression ---------------------------------------------------------------------
+
+/** Longest quiet stretch the replay shows; longer gaps between frames play in this time. */
+export const MAX_GAP_MS = 2000;
+
+/**
+ * Playback time of each frame. `atMs[i]` is frame i's recorded time, `playMs[i]` its playback
+ * time; both start at an origin of 0 (index 0 here), so the arrays have one entry more than the
+ * Recording has frames. `durationMs` is the compressed length of the replay.
+ */
+export interface Timeline {
+  atMs: number[];
+  playMs: number[];
+  durationMs: number;
+}
+
+/**
+ * Compresses idle gaps: a gap between consecutive frames (or before the first frame) longer than
+ * `maxGapMs` plays in `maxGapMs`; shorter gaps play at real speed. Pure.
+ */
+export function compressTimeline(frames: readonly { atMs: number }[], maxGapMs = MAX_GAP_MS): Timeline {
+  const atMs = [0];
+  const playMs = [0];
+  for (const f of frames) {
+    const gap = Math.max(0, f.atMs - atMs[atMs.length - 1]!);
+    atMs.push(f.atMs);
+    playMs.push(playMs[playMs.length - 1]! + Math.min(gap, maxGapMs));
+  }
+  return { atMs, playMs, durationMs: playMs[playMs.length - 1]! };
+}
+
+/**
+ * Recorded time at playback time `playMs`. Inside a compressed gap the recorded clock runs faster,
+ * so it reaches the next frame's real `atMs` exactly when that frame plays and Chronicle groups
+ * that close on quiet time close on the way. Monotonic; past the end it runs at real speed.
+ */
+export function toRecordedTime(t: Timeline, playMs: number): number {
+  if (playMs <= 0) return Math.max(0, playMs);
+  let lo = 0;
+  let hi = t.playMs.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (t.playMs[mid]! <= playMs) lo = mid;
+    else hi = mid - 1;
+  }
+  const p0 = t.playMs[lo]!;
+  const a0 = t.atMs[lo]!;
+  if (lo === t.playMs.length - 1) return a0 + (playMs - p0);
+  const dp = t.playMs[lo + 1]! - p0;
+  const da = t.atMs[lo + 1]! - a0;
+  return Math.min(t.atMs[lo + 1]!, a0 + ((playMs - p0) * da) / dp);
 }
 
 // --- Playback clock (play, pause, restart) ---------------------------------------------------

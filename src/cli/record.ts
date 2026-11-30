@@ -8,7 +8,9 @@
  * one queued). Frames are built by the pure functions in `record-frames.ts`.
  *
  * The file is written atomically (temp file + rename) every few seconds and on stop (SIGINT,
- * SIGTERM, `--duration`, or the stream ending). Progress goes to stderr only. The CLI never holds
+ * SIGTERM, `--duration`, or the stream ending), always in the version 2 format (keyframes plus
+ * diffs): `auto` would also print the full version 1 text, tens of MB for a long session, on every
+ * flush just to compare sizes. Progress goes to stderr only. The CLI never holds
  * the finish token, and `/api/state` contains none, so it cannot end up in the Recording.
  */
 import { realpathSync } from 'node:fs';
@@ -98,7 +100,7 @@ export async function run(args: string[]): Promise<number> {
       const count = rec.frames.length;
       if (count === writtenCount) return;
       try {
-        await writeAtomic(out, printRecording(toRecording(rec)));
+        await writeAtomic(out, printRecording(toRecording(rec), 'v2'));
         writtenCount = count;
       } catch (err) {
         log(`could not write ${out}: ${err instanceof Error ? err.message : String(err)}`);

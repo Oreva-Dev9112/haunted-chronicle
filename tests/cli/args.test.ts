@@ -42,6 +42,7 @@ describe('parseStartArgs', () => {
     expect(parseStartArgs(['--port', '4391', '--no-open'])).toEqual({ ok: true, open: false, port: 4391 });
     expect(parseStartArgs(['--port=1'])).toEqual({ ok: true, open: true, port: 1 });
     expect(parseStartArgs(['--port', '65535'])).toEqual({ ok: true, open: true, port: 65535 });
+    expect(parseStartArgs(['--fresh', '--no-open'])).toEqual({ ok: true, open: false, fresh: true });
   });
 
   it.each([['0'], ['65536'], ['-1'], ['80.5'], ['abc'], [''], ['1e3']])('rejects port %j', (raw) => {

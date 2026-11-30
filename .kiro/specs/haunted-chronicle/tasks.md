@@ -669,6 +669,18 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Move the e2e tests into their own sequential Vitest project; `npm test` runs unit and property tests only; `npm run test:e2e` runs the e2e tests and builds first when `dist/` is missing or older than `src/`; the Pages workflow runs `npm test` then `npm run test:e2e`
     - _Requirements: 1.1, 22.1_
 
+  - [x] 23.5 Persist the story across restarts
+    - Save Phase, `jinxSeq`, the Chronicle, and the Finished flag in `.haunted/state.json` and restore them on start, so a restart never resets a cursed village to cozy; `start --fresh` ignores saved state; never store secret values or the token; Tombstones stay in memory only
+    - _Requirements: 8.9, 13.5, 14.1, 24.6_
+
+  - [x] 23.6 Show "Send first prompt" only without the Kiro hook
+    - Hide the button when `.kiro/hooks/haunted-chronicle.json` exists, keep it as a fallback when no hook is found, never show it in the Demo
+    - _Requirements: 8.1, 19.7_
+
+  - [x] 23.7 Replay long sessions in a few minutes
+    - The Demo player compresses idle gaps longer than 2 s down to 2 s; if a Recording of a long session (about 220 files, 1-2 hours) would exceed about 2 MB, store frames as diffs
+    - _Requirements: 19.3, 19.5, 19.8, 19.9_
+
 - [x] 24. Steering files
   - [x] 24.1 Create the product steering file
     - Create `.kiro/steering/product.md`: what Haunted Chronicle is, who it is for (the intro line of requirement 7.9), the cozy to cursed story, the rule that only the user declares the project finished, and the rule that the world never lies; describe only behaviour that exists in the code at this point
@@ -784,6 +796,8 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 61, "tasks": ["23.1"] },
     { "id": 62, "tasks": ["23.2", "23.3"] },
     { "id": 6201, "tasks": ["23.4"] },
+    { "id": 6202, "tasks": ["23.5"] },
+    { "id": 6203, "tasks": ["23.6", "23.7"] },
     { "id": 63, "tasks": ["24.1", "24.2", "24.3"] },
     { "id": 64, "tasks": ["25.1"] },
     { "id": 65, "tasks": ["25.2"] },

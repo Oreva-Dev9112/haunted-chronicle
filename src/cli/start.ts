@@ -12,6 +12,7 @@ export async function run(args: string[]): Promise<number> {
     // An explicit --port is strict; only the default port falls through to the next free one (req 1.4).
     village = await startVillage({
       open: parsed.open,
+      ...(parsed.fresh ? { fresh: true } : {}),
       ...(parsed.port === undefined ? {} : { port: parsed.port, strictPort: true }),
     });
   } catch (err) {

@@ -1617,6 +1617,52 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796057938306
       }
+    ],
+    "23.5 Persist the story across restarts": [
+      {
+        "executionId": "13e1dc27-3fe2-4ea5-b2bb-6302cf75f98f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796072894849
+      },
+      {
+        "executionId": "13e1dc27-3fe2-4ea5-b2bb-6302cf75f98f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796073247681
+      }
+    ],
+    "23.6 Show \"Send first prompt\" only without the Kiro hook": [
+      {
+        "executionId": "13e1dc27-3fe2-4ea5-b2bb-6302cf75f98f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796073248791
+      },
+      {
+        "executionId": "13e1dc27-3fe2-4ea5-b2bb-6302cf75f98f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796073828252
+      }
+    ],
+    "23.7 Replay long sessions in a few minutes": [
+      {
+        "executionId": "13e1dc27-3fe2-4ea5-b2bb-6302cf75f98f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796073249639
+      },
+      {
+        "executionId": "13e1dc27-3fe2-4ea5-b2bb-6302cf75f98f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796073828524
+      },
+      {
+        "executionId": "13e1dc27-3fe2-4ea5-b2bb-6302cf75f98f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796073828696
+      },
+      {
+        "executionId": "13e1dc27-3fe2-4ea5-b2bb-6302cf75f98f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796073995762
+      }
     ]
   }
 }

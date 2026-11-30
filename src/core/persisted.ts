@@ -1,0 +1,163 @@
+// Saved story (`.haunted/state.json`, req 8.9): the Phase, JINX state, Chronicle, and Finished flag
+// that survive a restart. Tombstones are memory-only (req 24.5, 24.6). The file never holds file
+// contents, secret values, or the finish token: Chronicle entries carry only paths, lines, and
+// fixed detail strings. `parseStory` never throws.
+import { chronicleEntry, FieldError, openGroup } from "./api";
+import type { ChronicleEntry, Event, OpenGroup, Phase, WorldState } from "./types";
+import { initialWorldState } from "./world";
+
+export const STORY_VERSION = 1;
+
+export interface PersistedStory {
+  version: 1;
+  projectRoot: string;
+  phase: Phase;
+  jinxSeq: number | null;
+  nextSeq: number;
+  chronicle: ChronicleEntry[];
+  /** Chronicle groups not yet closed; the first tick after a restart closes them. */
+  chronicleOpen?: OpenGroup[];
+  finished: boolean;
+  savedAtMs: number;
+}
+
+export type StoryParseResult = { story: PersistedStory } | { error: string };
+
+/** The persisted fields of a world. */
+export function storyOf(world: WorldState, projectRoot: string, savedAtMs: number): PersistedStory {
+  return {
+    version: STORY_VERSION,
+    projectRoot,
+    phase: world.phase,
+    jinxSeq: world.jinxSeq,
+    nextSeq: world.nextSeq,
+    chronicle: world.chronicle,
+    chronicleOpen: world.chronicleOpen,
+    finished: world.finished,
+    savedAtMs,
+  };
+}
+
+/** True when the persisted fields of two worlds are equal (by identity of the arrays). */
+export function sameStory(a: WorldState, b: WorldState): boolean {
+  return (
+    a.phase === b.phase &&
+    a.jinxSeq === b.jinxSeq &&
+    a.nextSeq === b.nextSeq &&
+    a.chronicle === b.chronicle &&
+    a.chronicleOpen === b.chronicleOpen &&
+    a.finished === b.finished
+  );
+}
+
+/** Stable 2-space JSON with a trailing newline. Only the known fields, in a fixed order. */
+export function printStory(story: PersistedStory): string {
+  const out: PersistedStory = {
+    version: STORY_VERSION,
+    projectRoot: story.projectRoot,
+    phase: story.phase,
+    jinxSeq: story.jinxSeq,
+    nextSeq: story.nextSeq,
+    chronicle: story.chronicle.map((e) => ({
+      seq: e.seq,
+      atMs: e.atMs,
+      eventType: e.eventType,
+      text: e.text,
+      evidence: {
+        path: e.evidence.path,
+        ...(e.evidence.line === undefined ? {} : { line: e.evidence.line }),
+        ...(e.evidence.detail === undefined ? {} : { detail: e.evidence.detail }),
+      },
+      representedCount: e.representedCount,
+    })),
+    chronicleOpen: (story.chronicleOpen ?? []).map((g) => ({
+      type: g.type,
+      anchorAtMs: g.anchorAtMs,
+      events: g.events.map(({ type, seq, atMs, ...rest }) => ({ type, seq, atMs, ...rest }) as Event),
+    })),
+    finished: story.finished,
+    savedAtMs: story.savedAtMs,
+  };
+  return JSON.stringify(out, null, 2) + "\n";
+}
+
+type Obj = Record<string, unknown>;
+
+function build(raw: unknown): PersistedStory {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) throw new FieldError("(root)", "expected object");
+  const o = raw as Obj;
+  if (o.version !== STORY_VERSION) throw new FieldError("version", `expected ${STORY_VERSION}`);
+  if (typeof o.projectRoot !== "string" || o.projectRoot === "") throw new FieldError("projectRoot", "expected string");
+  if (o.phase !== "cozy" && o.phase !== "cursed") throw new FieldError("phase", "expected one of cozy, cursed");
+  const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+  if (!nonNegInt(o.nextSeq)) throw new FieldError("nextSeq", "expected non-negative integer");
+  const nextSeq = o.nextSeq;
+  let jinxSeq: number | null;
+  if (o.phase === "cozy") {
+    if (o.jinxSeq !== null) throw new FieldError("jinxSeq", "expected null while cozy");
+    jinxSeq = null;
+  } else {
+    if (!nonNegInt(o.jinxSeq) || o.jinxSeq >= nextSeq) throw new FieldError("jinxSeq", "expected a seq below nextSeq");
+    jinxSeq = o.jinxSeq;
+  }
+  if (!Array.isArray(o.chronicle)) throw new FieldError("chronicle", "expected array");
+  const chronicle = o.chronicle.map((v, i) => chronicleEntry(v, `chronicle[${i}]`));
+  chronicle.forEach((e, i) => {
+    if (e.seq >= nextSeq) throw new FieldError(`chronicle[${i}].seq`, "expected a seq below nextSeq");
+  });
+  let chronicleOpen: OpenGroup[] = [];
+  if (o.chronicleOpen !== undefined) {
+    if (!Array.isArray(o.chronicleOpen)) throw new FieldError("chronicleOpen", "expected array");
+    chronicleOpen = o.chronicleOpen.map((v, i) => openGroup(v, `chronicleOpen[${i}]`));
+    chronicleOpen.forEach((g, i) =>
+      g.events.forEach((e, j) => {
+        if (e.seq >= nextSeq) throw new FieldError(`chronicleOpen[${i}].events[${j}].seq`, "expected a seq below nextSeq");
+      }),
+    );
+  }
+  if (typeof o.finished !== "boolean") throw new FieldError("finished", "expected boolean");
+  if (o.finished && o.phase !== "cursed") throw new FieldError("finished", "expected false while cozy");
+  if (typeof o.savedAtMs !== "number" || !Number.isFinite(o.savedAtMs)) throw new FieldError("savedAtMs", "expected number");
+  return {
+    version: STORY_VERSION,
+    projectRoot: o.projectRoot,
+    phase: o.phase,
+    jinxSeq,
+    nextSeq,
+    chronicle,
+    chronicleOpen,
+    finished: o.finished,
+    savedAtMs: o.savedAtMs,
+  };
+}
+
+/** Validates untrusted saved-story JSON text or a parsed value. Never throws. */
+export function parseStory(input: unknown): StoryParseResult {
+  let raw: unknown = input;
+  if (typeof input === "string") {
+    try {
+      raw = JSON.parse(input);
+    } catch {
+      return { error: 'invalid field "(root)": not valid JSON' };
+    }
+  }
+  try {
+    return { story: build(raw) };
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith("invalid field")) return { error: e.message };
+    return { error: 'invalid field "(root)": unreadable' };
+  }
+}
+
+/** The base world for the first derivation after a restart (no citizens, no tombstones). */
+export function seedWorld(story: PersistedStory): WorldState {
+  return {
+    ...initialWorldState(),
+    phase: story.phase,
+    jinxSeq: story.jinxSeq,
+    nextSeq: story.nextSeq,
+    chronicle: story.chronicle,
+    chronicleOpen: story.chronicleOpen ?? [],
+    finished: story.finished,
+  };
+}

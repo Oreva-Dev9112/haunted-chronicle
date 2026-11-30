@@ -4,11 +4,14 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { reduceChronicle } from "@core/chronicle";
 import { applyFinishDeclaration } from "@core/finished";
+import { sameStory, seedWorld, storyOf } from "@core/persisted";
 import { applyPromptSignal, deriveWorldState, type DeriveResult } from "@core/world";
 import type { Snapshot, WorldState } from "@core/types";
+import { watchHookFile } from "./hook-status";
 import { startHttp, type RunningHttp, type VillageHub } from "./http";
 import { claimServerInfo, villageUrl, type ClaimOptions, type ServerClaim } from "./server-info";
 import { watchProject, type ProjectWatcher } from "./scanner/watch";
+import { loadStory, storySaver } from "./story-store";
 import {
   initialSchedulerState,
   reduceScheduler,
@@ -34,6 +37,10 @@ export interface StartOptions {
   log?: (line: string) => void;
   /** Liveness checks and timing for `.haunted/server.json` discovery (injectable for tests). */
   serverInfo?: ClaimOptions;
+  /** Ignore `.haunted/state.json` and start cozy with an empty Chronicle (req 8.9). */
+  fresh?: boolean;
+  /** Receives diagnostics such as an ignored state file. Defaults to stderr. */
+  note?: (line: string) => void;
 }
 
 export interface RunningVillage {
@@ -127,13 +134,22 @@ async function bootVillage(
   log: (line: string) => void,
 ): Promise<RunningVillage> {
   const clock = (): { nowMs: number } => ({ nowMs: Date.now() });
+  const note = options.note ?? ((line: string) => process.stderr.write(line + "\n"));
+
+  // Saved story (req 8.9): restored unless --fresh; seeds the first derivation only.
+  const root = claim.info.projectRoot;
+  const restored = options.fresh ? null : await loadStory(root, note);
+  const seed = restored ? seedWorld(restored) : undefined;
 
   let world: WorldState | null = null;
   let snapshot: Snapshot | null = null;
   let projectName = "";
   const listeners = new Set<(w: WorldState) => void>();
+  const saver = storySaver(root, () => storyOf(world!, root, Date.now()), note);
   const publish = (w: WorldState): void => {
+    const prev = world ?? seed;
     world = w;
+    if (prev === undefined || !sameStory(prev, w)) saver.schedule();
     for (const l of [...listeners]) l(w);
   };
   /** Runs the Chronicler on a derivation's events with the same clock reading (req 14.1, 15.9). */
@@ -173,12 +189,17 @@ async function bootVillage(
     (next) => {
       projectName = next.projectName;
       const ctx = clock();
-      const derived = withChronicle(deriveWorldState(next, world, ctx), ctx);
+      const derived = withChronicle(deriveWorldState(next, world, ctx, world === null ? seed : undefined), ctx);
       snapshot = next;
       publish(derived);
     },
     (path) => feed({ type: "file_changed", path }),
   );
+
+  // The hook file may be gitignored, so it is tracked on its own path. A flip re-streams the world.
+  const hookWatcher = await watchHookFile(projectRoot, () => {
+    if (world !== null) for (const l of [...listeners]) l(world);
+  });
 
   // One timer drives the scheduler and closes quiet Chronicle groups (req 14.7). The reducer
   // returns the same world when nothing closed, so identical worlds are not streamed.
@@ -218,6 +239,7 @@ async function bootVillage(
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    hookInstalled: () => hookWatcher.installed(),
   };
 
   let http: RunningHttp | undefined;
@@ -230,6 +252,7 @@ async function bootVillage(
   } catch (err) {
     stopped = true;
     clearInterval(tick);
+    hookWatcher.close();
     abort.abort();
     await watcher.close();
     await runPromise;
@@ -248,10 +271,12 @@ async function bootVillage(
     async close() {
       stopped = true;
       clearInterval(tick);
+      hookWatcher.close();
       abort.abort();
       await watcher.close();
       await runPromise;
       await running.close();
+      await saver.flush();
     },
   };
 }

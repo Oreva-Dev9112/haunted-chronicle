@@ -37,21 +37,21 @@ describe("Recording codec", () => {
   });
 
   it("defaults a missing task optional field to false", () => {
-    const raw = JSON.parse(printRecording(sample));
+    const raw = JSON.parse(printRecording(sample, "v1"));
     delete raw.frames[0].snapshot.tasks[0].optional;
     const parsed = parseRecording(raw);
     expect("recording" in parsed && parsed.recording.frames[0]!.snapshot.tasks[0]!.optional).toBe(false);
   });
 
   it("rejects a decreasing atMs and names the field", () => {
-    const bad = JSON.parse(printRecording(sample));
+    const bad = JSON.parse(printRecording(sample, "v1"));
     bad.frames[3].atMs = 100;
     const parsed = parseRecording(bad);
     expect("error" in parsed && parsed.error).toMatch(/"frames\[3\]\.atMs"/);
   });
 
   it("names nested and top-level bad fields without throwing", () => {
-    const bad = JSON.parse(printRecording(sample));
+    const bad = JSON.parse(printRecording(sample, "v1"));
     bad.frames[1].snapshot.files[0].path = 7;
     expect(parseRecording(bad)).toEqual({
       error: 'invalid field "frames[1].snapshot.files[0].path": expected string',

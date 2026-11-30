@@ -13,9 +13,10 @@
  * The token is never written here (design, "Finish authentication").
  */
 import { readFileSync, realpathSync, unlinkSync } from "node:fs";
-import { mkdir, open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { request } from "node:http";
-import { dirname, join, resolve } from "node:path";
+import { ensureHauntedDir } from "./haunted-dir";
+import { join, resolve } from "node:path";
 import {
   APP_ID,
   PING_PATH,
@@ -316,7 +317,7 @@ export async function claimServerInfo(projectRoot: string, options: ClaimOptions
   const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
   const root = canonicalRoot(projectRoot);
   const file = serverInfoPath(root);
-  await mkdir(dirname(file), { recursive: true });
+  await ensureHauntedDir(root);
   const startMs = deps.now();
   let replacements = 0;
   let lastStartingPid: number | undefined;

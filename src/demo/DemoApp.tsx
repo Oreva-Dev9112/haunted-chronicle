@@ -8,13 +8,14 @@ import { HANDWRITTEN_FONT, UI_BUTTON_CLASS, parchmentCard } from "../web/ui/them
 import bundled from "./recording.json";
 import {
   advancePlayer,
+  compressTimeline,
   createPlayback,
   pausePlayback,
   playPlayback,
   playbackTime,
-  recordingDurationMs,
   restartPlayback,
   startPlayer,
+  toRecordedTime,
   type Playback,
   type PlayerState,
 } from "./recordingPlayer";
@@ -35,7 +36,10 @@ export function DemoApp({ input = bundled as unknown }: { input?: unknown }) {
 }
 
 function DemoPlayer({ recording }: { recording: Recording }) {
-  const durationMs = recordingDurationMs(recording);
+  // Playback runs on the compressed timeline (idle gaps over 2 s play in 2 s); the player and core
+  // still see each frame's recorded atMs.
+  const timeline = useMemo(() => compressTimeline(recording.frames), [recording]);
+  const durationMs = timeline.durationMs;
   const [playback, setPlayback] = useState<Playback>(() => createPlayback(wallNow()));
   const [player, setPlayer] = useState<PlayerState>(() => advancePlayer(recording, startPlayer(), 0));
   // A restart remounts the Village so the view mode and the Reveal start over from the cozy start.
@@ -47,10 +51,10 @@ function DemoPlayer({ recording }: { recording: Recording }) {
     if (!playback.playing) return;
     const id = setInterval(() => {
       const t = playbackTime(playbackRef.current, wallNow(), durationMs);
-      setPlayer((s) => advancePlayer(recording, s, t));
+      setPlayer((s) => advancePlayer(recording, s, toRecordedTime(timeline, t)));
     }, TICK_MS);
     return () => clearInterval(id);
-  }, [playback.playing, recording, durationMs]);
+  }, [playback.playing, recording, timeline, durationMs]);
 
   const { world, snapshot } = player;
   const views = useMemo(() => {

@@ -25,7 +25,7 @@ export interface StateResponse {
 
 export type StateResponseParseResult = { response: StateResponse } | { error: string };
 
-class FieldError extends Error {
+export class FieldError extends Error {
   constructor(readonly field: string, reason: string) {
     super(`invalid field "${field}": ${reason}`);
   }
@@ -159,7 +159,7 @@ function tombstone(v: unknown, at: string): Tombstone {
   };
 }
 
-function chronicleEntry(v: unknown, at: string): ChronicleEntry {
+export function chronicleEntry(v: unknown, at: string): ChronicleEntry {
   const o = obj(v, at);
   const p = at + ".";
   const ev = obj(o.evidence, p + "evidence");
@@ -203,7 +203,7 @@ function event(v: unknown, at: string): Event {
   }
 }
 
-function openGroup(v: unknown, at: string): OpenGroup {
+export function openGroup(v: unknown, at: string): OpenGroup {
   const o = obj(v, at);
   const p = at + ".";
   return {
