@@ -6,9 +6,12 @@ import type { VillageViewModel } from "@core/view";
 import { useKit, type Kit, type KitPart } from "./kit";
 import { tileToWorld } from "./tiles";
 import { GROUND_Y, SQUARE_Y } from "./sceneMath";
+import { NIGHT_DARK } from "./tint";
 
 /** Kit fence pieces are 0.5 high; this keeps them low beside 0.9 to 1.3 high houses. */
 export const FENCE_HEIGHT_SCALE = 0.8;
+/** Night tint of the fence runs in the cursed view (the scenery night tint). */
+const NIGHT_FENCE = new THREE.Color(NIGHT_DARK);
 
 const FALLBACK: KitPart = {
   geometry: new THREE.BoxGeometry(0.5, 0.6, 0.25).translate(0, 0.3, 0),
@@ -56,7 +59,7 @@ export function modelTransform(model: DetailModel): DetailTransform {
   return { x, y: model.kind === "well" ? SQUARE_Y : GROUND_Y, z, rotation, scale: model.scale };
 }
 
-function DetailModelInstances({ part, transforms }: { part: KitPart; transforms: readonly DetailTransform[] }) {
+function DetailModelInstances({ part, transforms, tint }: { part: KitPart; transforms: readonly DetailTransform[]; tint?: THREE.Color }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
     const mesh = ref.current;
@@ -72,11 +75,13 @@ function DetailModelInstances({ part, transforms }: { part: KitPart; transforms:
         new THREE.Vector3(transform.scale, transform.scaleY ?? transform.scale, transform.scale),
       );
       mesh.setMatrixAt(index, matrix);
+      if (tint) mesh.setColorAt(index, tint);
     });
     mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [transforms]);
-  return <instancedMesh ref={ref} castShadow receiveShadow args={[part.geometry, part.material as THREE.Material, transforms.length]} />;
+  }, [transforms, tint]);
+  return <instancedMesh key={tint ? "c" : "n"} ref={ref} castShadow receiveShadow args={[part.geometry, part.material as THREE.Material, transforms.length]} />;
 }
 
 function partsFor(kit: Kit, model: number): KitPart[] {
@@ -115,9 +120,29 @@ export function WorldDetails({ view }: { view: VillageViewModel }) {
     return map;
   }, [details]);
 
-  // Fences, the well and the arch gate dress the cozy view only. Paths and the Castle square are
-  // drawn for both views by VillagePaths and CastleSquare.
-  if (view.ambience === "night") return null;
+  const fences = useMemo(() => {
+    const map = new Map<number, DetailTransform[]>();
+    for (const border of details.borders) {
+      if (border.kind !== "fence") continue;
+      const list = map.get(border.model) ?? [];
+      list.push(borderTransform(border));
+      map.set(border.model, list);
+    }
+    return map;
+  }, [details]);
+
+  // The well and the arch gate dress the cozy view only. In the cursed view only the fence runs
+  // stay, darkened, because the crows perch on them. Paths and the Castle square are drawn for both
+  // views by VillagePaths and CastleSquare.
+  if (view.ambience === "night") {
+    return (
+      <group name="world-details-night">
+        {[...fences].map(([model, transforms]) =>
+          partsFor(kit, model).map((part, index) => <DetailModelInstances key={`${model}:${index}`} part={part} transforms={transforms} tint={NIGHT_FENCE} />),
+        )}
+      </group>
+    );
+  }
 
   return (
     <group name="world-details">

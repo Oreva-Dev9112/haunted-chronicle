@@ -168,18 +168,20 @@ export function cloudFrameFor(distance: number, castleHeight: number): CloudFram
 export const BAT_MIN_CAMERA_DISTANCE = 14;
 export const BAT_SCALE = 0.55;
 
-/** Half-width in radians of the arc the bats sweep, centred on the back of the island (away from the camera, which sits at +z). */
-export const BAT_SWEEP = 1.9;
+/** Bats circle the Castle tower (at the island centre): ring radii and heights in world units. */
+export const BAT_RING_RADIUS: readonly [number, number] = [2.4, 3.1];
+export const BAT_RING_HEIGHT: readonly [number, number] = [6.0, 7.2];
 
 /**
- * Bat position: a sweep back and forth along the far half of a ring just inside the island edge,
- * high up. The near (camera) side of the island is never visited.
+ * Bat position: a small, high circle around the Castle tower, above the tower crows (5.2 to 5.9)
+ * and the castle top (3.98). `islandRadius` and `scale` are kept for callers; the ring belongs to
+ * the castle, so its size does not grow with the island. The camera exclusion is keepAwayFrom.
  */
-export function batOrbitPoint(index: number, count: number, t: number, speed: number, islandRadius: number, scale: number): [number, number, number] {
+export function batOrbitPoint(index: number, count: number, t: number, speed: number, _islandRadius: number, _scale: number): [number, number, number] {
   const phase = (index / Math.max(count, 1)) * Math.PI * 2;
-  const a = -Math.PI / 2 + BAT_SWEEP * Math.sin(phase + t * speed);
-  const radius = landWorldRadius(islandRadius) * (0.7 + 0.08 * (index % 3));
-  const y = (9 + (index % 4) * 0.8) * Math.max(scale, 0.8) + Math.sin(t * 0.7 + index) * 0.4;
+  const a = phase + t * speed * (index % 2 === 0 ? 1 : 0.85);
+  const radius = BAT_RING_RADIUS[0] + ((BAT_RING_RADIUS[1] - BAT_RING_RADIUS[0]) * (index % 3)) / 2;
+  const y = BAT_RING_HEIGHT[0] + 0.25 + ((BAT_RING_HEIGHT[1] - BAT_RING_HEIGHT[0] - 0.5) * (index % 4)) / 3 + Math.sin(t * 0.7 + index) * 0.25;
   return [Math.cos(a) * radius, y, Math.sin(a) * radius];
 }
 
@@ -409,8 +411,8 @@ export function stripAround(line: readonly P2[], half: (index: number) => number
 export const MIN_HOUSE_HEIGHT = 0.83;
 /** A face is never taller than this share of a house. */
 export const FACE_MAX_HOUSE_FRACTION = 0.4;
-/** Face height in world units (sprites shrink with distance, so this is the true size). */
-export const FACE_SIZE = 0.3;
+/** Largest face height in world units (a villager's face is 0.6 of its height; see walking.ts). */
+export const FACE_SIZE = 0.27;
 /** Hover or select grows the face by this factor, still within the cap. */
 export const FACE_ACTIVE_SCALE = 1.1;
 /** Gap between the ground and the bottom of the face. */

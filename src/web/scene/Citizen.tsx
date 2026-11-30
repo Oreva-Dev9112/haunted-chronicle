@@ -1,12 +1,23 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Html } from "@react-three/drei";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
-import { tileHeight } from "@core/scenery";
-import type { CitizenView, Expression } from "@core/view";
-import { tileToWorld } from "./tiles";
-import { useReducedMotion } from "../state/reducedMotion";
-import { FACE_ACTIVE_SCALE, FACE_LIFT, FACE_SIZE, faceOffsetFor } from "./sceneMath";
+import type { CitizenView, Expression, VillageViewModel } from "@core/view";
+import { FACE_ACTIVE_SCALE, FACE_SIZE } from "./sceneMath";
+import {
+  INITIAL_MOTION,
+  citizenMood,
+  citizenPose,
+  detectFreed,
+  districtGathering,
+  newPose,
+  nextMotionState,
+  villagerHeight,
+  villagerLayout,
+  walkNetwork,
+  type CitizenRoute,
+  type MotionState,
+} from "./walking";
 
 /**
  * Layer that holds faces. With the composer, the camera leaves this layer out, so the main render,
@@ -142,13 +153,6 @@ function faceTexture(seed: number, expression: Expression): THREE.CanvasTexture 
   return tex;
 }
 
-/** Vertical hop offset at `tSec` for a citizen seed. Reduced motion: small and slow. */
-export function hopOffset(seed: number, tSec: number, reduced: boolean): number {
-  const phase = ((Math.abs(seed) % 997) / 997) * Math.PI * 2;
-  const speed = reduced ? 0.8 : 2.6;
-  const height = reduced ? 0.015 : 0.07;
-  return Math.abs(Math.sin(tSec * speed + phase)) * height;
-}
 
 let blobTexture: THREE.CanvasTexture | undefined;
 function shadowTexture(): THREE.CanvasTexture {
@@ -167,85 +171,228 @@ function shadowTexture(): THREE.CanvasTexture {
   return blobTexture;
 }
 
-export interface CitizenProps {
-  citizen: CitizenView;
-  active: boolean;
-  onHover: (path: string | null) => void;
-  onSelect: (path: string) => void;
-  /** Cursed night: the face is not fogged, so far faces stay visible against the dark fog. */
-  night?: boolean;
+const BODY_GEOMETRY = new THREE.SphereGeometry(1, 18, 12);
+const BLOB_GEOMETRY = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const SICK_BODY = new THREE.Color("#d9443a");
+/** Hidden instances keep a tiny, invertible scale so raycasting stays well defined. */
+const HIDDEN_SCALE = 1e-4;
+
+/** Latest villager positions, refreshed every frame (for crows and other ambient life). */
+export interface VillagerPositions {
+  paths: string[];
+  x: Float32Array;
+  z: Float32Array;
+  visible: Uint8Array;
+}
+const positions: VillagerPositions = { paths: [], x: new Float32Array(0), z: new Float32Array(0), visible: new Uint8Array(0) };
+export function getVillagerPositions(): Readonly<VillagerPositions> {
+  return positions;
 }
 
-/** A small bubbly face in front of the house door. Hover and click reveal the tooltip. */
-export function Citizen({ citizen, active, onHover, onSelect, night = false }: CitizenProps) {
-  const reduced = useReducedMotion();
+export interface VillagersProps {
+  view: VillageViewModel;
+  /** Fitted (default wide view) camera distance; villagers are sized against it. */
+  fitDistance: number;
+  reducedMotion: boolean;
+  hovered: string | null;
+  selected: string | null;
+  onHover: (path: string | null) => void;
+  onSelect: (path: string) => void;
+}
+
+interface FaceProps {
+  citizen: CitizenView;
+  night: boolean;
+  register: (path: string, sprite: THREE.Sprite | null) => void;
+  onHover: (path: string | null) => void;
+  onSelect: (path: string) => void;
+}
+
+/** One camera-facing face sprite on the face layer (drawn by PostFx's FacePass, free of SSAO and ink). */
+function Face({ citizen, night, register, onHover, onSelect }: FaceProps) {
   const map = useMemo(() => faceTexture(citizen.seed, citizen.expression), [citizen.seed, citizen.expression]);
+  return (
+    <sprite
+      ref={(s) => {
+        s?.layers.set(FACE_LAYER);
+        register(citizen.path, s);
+      }}
+      renderOrder={FACE_RENDER_ORDER}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        onHover(citizen.path);
+      }}
+      onPointerOut={() => onHover(null)}
+      onClick={(e) => {
+        e.stopPropagation();
+        onSelect(citizen.path);
+      }}
+    >
+      {/* World-space sprite: shrinks with distance, fogged like its house by day (not at night), hidden by houses in front (depthTest) but writes no depth. */}
+      <spriteMaterial key={night ? "n" : "d"} map={map} transparent depthTest depthWrite={false} toneMapped={false} fog={!night} />
+    </sprite>
+  );
+}
+
+const m4 = new THREE.Matrix4();
+const v3 = new THREE.Vector3();
+const s3 = new THREE.Vector3();
+const q4 = new THREE.Quaternion();
+const UP = new THREE.Vector3(0, 1, 0);
+const NO_ROTATION = new THREE.Quaternion();
+
+/**
+ * Every citizen: a small pastel body (one InstancedMesh, per-instance colour, casting a tiny shadow),
+ * a contact shadow blob (instanced) and its face sprite. They stroll, huddle, limp home or gather
+ * by the lantern according to the pure poses in walking.ts; all moved in one useFrame.
+ */
+export function Villagers({ view, fitDistance, reducedMotion, hovered, selected, onHover, onSelect }: VillagersProps) {
+  const clock = useThree((st) => st.clock);
   const shadow = useMemo(shadowTexture, []);
-  const face = useRef<THREE.Sprite>(null);
-  const blob = useRef<THREE.Mesh>(null);
-  const [x, z] = tileToWorld(citizen.tile);
-  const [ox, oz] = faceOffsetFor(citizen.houseState ?? "normal");
-  const faceSize = FACE_SIZE;
-  const base = faceSize / 2 + FACE_LIFT;
-  // Scared and praying are static with reduced motion; otherwise they tremble or sway.
-  const lively = !reduced && (citizen.expression === "scared" || citizen.expression === "praying");
-
-  useEffect(() => {
-    face.current?.layers.set(FACE_LAYER);
+  const blobMaterial = useMemo(() => new THREE.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false }), [shadow]);
+  const bodyMaterial = useMemo(() => new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.78, metalness: 0 }), []);
+  useEffect(() => () => { blobMaterial.dispose(); bodyMaterial.dispose(); }, [blobMaterial, bodyMaterial]);
+  const bodies = useRef<THREE.InstancedMesh>(null);
+  const blobs = useRef<THREE.InstancedMesh>(null);
+  const tip = useRef<THREE.Group>(null);
+  const sprites = useRef(new Map<string, THREE.Sprite>());
+  const register = useMemo(() => (path: string, s: THREE.Sprite | null) => {
+    if (s) sprites.current.set(path, s);
+    else sprites.current.delete(path);
   }, []);
+  const layout = villagerLayout(villagerHeight(fitDistance));
+  const network = useMemo(() => walkNetwork(view), [view.citizens, view.districts]);
+  const states = useRef(new Map<string, { route: CitizenRoute; state: MotionState }>());
+  const prevView = useRef<VillageViewModel | null>(null);
+  const pose = useMemo(newPose, []);
+  const citizens = view.citizens;
 
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    const h = hopOffset(citizen.seed, t, reduced);
-    if (face.current) {
-      face.current.position.y = base + h;
-      face.current.position.x = lively ? Math.sin(t * (citizen.expression === "scared" ? 30 : 1.5)) * 0.015 : 0;
+  // Moods follow the view; transitions start from wherever the citizen stands now.
+  useLayoutEffect(() => {
+    const t = clock.elapsedTime * 1000;
+    const districts = new Map(view.districts.map((d) => [d.id, d]));
+    const next = new Map<string, { route: CitizenRoute; state: MotionState }>();
+    for (const c of view.citizens) {
+      const route = network.routes.get(c.path)!;
+      const old = states.current.get(c.path);
+      const sameRoute = old && old.route.door[0] === route.door[0] && old.route.door[1] === route.door[1];
+      const prev = sameRoute ? old.state : INITIAL_MOTION;
+      const mood = citizenMood(c, districts.get(c.districtId));
+      next.set(c.path, { route, state: mood === prev.mood && sameRoute ? prev : nextMotionState(route, prev, mood, t) });
     }
-    if (blob.current) blob.current.scale.setScalar(1 - h * 3);
+    for (const id of detectFreed(prevView.current, view)) {
+      for (const [path, plan] of districtGathering(network, view, id)) {
+        const entry = next.get(path);
+        if (entry && entry.state.mood === "stroll") entry.state = nextMotionState(entry.route, entry.state, "stroll", t, plan);
+      }
+    }
+    states.current = next;
+    prevView.current = view;
+    positions.paths = view.citizens.map((c) => c.path);
+    positions.x = new Float32Array(view.citizens.length);
+    positions.z = new Float32Array(view.citizens.length);
+    positions.visible = new Uint8Array(view.citizens.length);
+  }, [view, network, clock]);
+
+  // Body colours: the pastel of the seed, tinted red while Sick.
+  useLayoutEffect(() => {
+    const mesh = bodies.current;
+    if (!mesh) return;
+    const color = new THREE.Color();
+    citizens.forEach((c, i) => {
+      const p = pastelColor(c.seed);
+      color.setHSL(p.hue / 360, p.saturation / 100, p.lightness / 100);
+      if (c.redTint) color.lerp(SICK_BODY, 0.6);
+      mesh.setColorAt(i, color);
+    });
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [citizens]);
+
+  useFrame(() => {
+    const body = bodies.current;
+    const blob = blobs.current;
+    if (!body || !blob) return;
+    const t = clock.elapsedTime * 1000;
+    const active = hovered ?? selected;
+    const shown = selected ?? hovered;
+    for (let i = 0; i < citizens.length; i++) {
+      const c = citizens[i]!;
+      const entry = states.current.get(c.path);
+      if (!entry) continue;
+      citizenPose(entry.route, entry.state, t, reducedMotion, pose);
+      const k = pose.visible ? Math.max(pose.scale, HIDDEN_SCALE) : HIDDEN_SCALE;
+      const y = pose.y + pose.bob;
+      q4.setFromAxisAngle(UP, pose.heading);
+      m4.compose(v3.set(pose.x, y + layout.bodyY * k, pose.z), q4, s3.set(layout.bodyRadius * k, layout.bodyHalfHeight * k, layout.bodyRadius * k));
+      body.setMatrixAt(i, m4);
+      const b = layout.bodyRadius * 2.6 * k * (1 - Math.min(pose.bob * 4, 0.5));
+      m4.compose(v3.set(pose.x, pose.y + 0.01, pose.z), NO_ROTATION, s3.set(b, 1, b));
+      blob.setMatrixAt(i, m4);
+      const sprite = sprites.current.get(c.path);
+      if (sprite) {
+        sprite.visible = pose.visible && pose.scale > 0.02;
+        const size = layout.faceSize * k * (c.path === active ? FACE_ACTIVE_SCALE : 1);
+        const side = (Math.sin(pose.heading) * 0.12 + pose.look * 0.1) * layout.faceSize;
+        sprite.position.set(pose.x + side, y + layout.faceY * k, pose.z);
+        sprite.scale.set(size, size, size);
+      }
+      if (c.path === shown && tip.current) tip.current.position.set(pose.x, y + layout.height + 0.25, pose.z);
+      if (i < positions.x.length) {
+        positions.x[i] = pose.x;
+        positions.z[i] = pose.z;
+        positions.visible[i] = pose.visible ? 1 : 0;
+      }
+    }
+    body.instanceMatrix.needsUpdate = true;
+    blob.instanceMatrix.needsUpdate = true;
   });
 
-  const size = active ? faceSize * FACE_ACTIVE_SCALE : faceSize;
+  const pick = (e: ThreeEvent<PointerEvent>) => {
+    e.stopPropagation();
+    if (e.instanceId !== undefined && citizens[e.instanceId]) onHover(citizens[e.instanceId]!.path);
+  };
+  const night = view.ambience === "night";
+  const shown = citizens.find((c) => c.path === (selected ?? hovered));
+  if (citizens.length === 0) return null;
   return (
-    <group position={[x + ox, tileHeight(citizen.tile), z + oz]}>
-      <mesh ref={blob} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-        <planeGeometry args={[faceSize * 0.9, faceSize * 0.9]} />
-        <meshBasicMaterial map={shadow} transparent depthWrite={false} />
-      </mesh>
-      <sprite
-        ref={face}
-        position={[0, base, 0]}
-        scale={[size, size, size]}
-        renderOrder={FACE_RENDER_ORDER}
-        onPointerOver={(e) => {
-          e.stopPropagation();
-          onHover(citizen.path);
-        }}
+    <group name="villagers">
+      <instancedMesh
+        key={`b${citizens.length}`}
+        ref={bodies}
+        args={[BODY_GEOMETRY, bodyMaterial, citizens.length]}
+        castShadow
+        frustumCulled={false}
+        onPointerOver={pick}
+        onPointerMove={pick}
         onPointerOut={() => onHover(null)}
         onClick={(e) => {
           e.stopPropagation();
-          onSelect(citizen.path);
+          if (e.instanceId !== undefined && citizens[e.instanceId]) onSelect(citizens[e.instanceId]!.path);
         }}
-      >
-        {/* World-space sprite: shrinks with distance, fogged like its house by day (not at night), hidden by houses in front (depthTest) but writes no depth. */}
-        <spriteMaterial key={night ? "n" : "d"} map={map} transparent depthTest depthWrite={false} toneMapped={false} fog={!night} />
-      </sprite>
-      {active && (
-        <Html center position={[0, faceSize + 0.3, 0]} style={{ pointerEvents: "none" }}>
-          <div
-            role="tooltip"
-            style={{
-              background: "rgba(20,14,10,0.9)",
-              color: "#fff4e0",
-              padding: "4px 8px",
-              borderRadius: 6,
-              font: "12px system-ui, sans-serif",
-              whiteSpace: "nowrap",
-            }}
-          >
-            <strong>{citizen.name}</strong>
-            <div>{citizen.path}</div>
-          </div>
-        </Html>
+      />
+      <instancedMesh key={`s${citizens.length}`} ref={blobs} args={[BLOB_GEOMETRY, blobMaterial, citizens.length]} frustumCulled={false} raycast={() => null} />
+      {citizens.map((c) => (
+        <Face key={c.path} citizen={c} night={night} register={register} onHover={onHover} onSelect={onSelect} />
+      ))}
+      {shown && (
+        <group ref={tip}>
+          <Html center style={{ pointerEvents: "none" }}>
+            <div
+              role="tooltip"
+              style={{
+                background: "rgba(20,14,10,0.9)",
+                color: "#fff4e0",
+                padding: "4px 8px",
+                borderRadius: 6,
+                font: "12px system-ui, sans-serif",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <strong>{shown.name}</strong>
+              <div>{shown.path}</div>
+            </div>
+          </Html>
+        </group>
       )}
     </group>
   );

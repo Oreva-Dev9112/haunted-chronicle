@@ -1,15 +1,18 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { CASTLE_TILE } from "@core/layout";
 import type { VillageViewModel } from "@core/view";
 import { useReducedMotion } from "../state/reducedMotion";
+import type { QualityTier } from "../state/quality";
 import { islandRadiusOf, islandScale } from "./camera";
 import { BAT_SCALE, batOrbitPoint, keepAwayFrom } from "./sceneMath";
+import { particleBudget } from "./lifeMath";
+import { tileToWorld } from "./tiles";
 import { batFlight } from "../state/dawn";
 import { getDawn, useDawnSelector } from "../state/dawnStore";
 
 export interface BatParams {
-  count: number;
   /** Angular speed in radians per second. */
   speed: number;
   /** Wing flaps per second. */
@@ -17,73 +20,91 @@ export interface BatParams {
   scale: number;
 }
 
-export const NORMAL_BATS: BatParams = { count: 9, speed: 0.5, flapHz: 6, scale: 1 };
-export const REDUCED_BATS: BatParams = { count: 4, speed: 0.15, flapHz: 2, scale: 0.7 };
+export const NORMAL_BATS: BatParams = { speed: 0.5, flapHz: 6, scale: 0.8 };
 
-export function batParams(reducedMotion: boolean): BatParams {
-  return reducedMotion ? REDUCED_BATS : NORMAL_BATS;
+/** Bat count for a tier: the particle budget, so reduced motion has no bats at all. */
+export function batCount(tier: QualityTier, reducedMotion: boolean): number {
+  return particleBudget(tier, reducedMotion).bats;
 }
 
-const WING = (() => {
+/** Both wings in one geometry (+x and mirrored -x); the flap is a vertex rotation in the shader. */
+const GEOMETRY = (() => {
   const g = new THREE.BufferGeometry();
-  // One wing, pointing along +x; mirrored for the other side.
-  const v = new Float32Array([0, 0, -0.12, 0.7, 0.05, -0.22, 0.55, 0, 0.18]);
-  g.setAttribute("position", new THREE.BufferAttribute(v, 3));
+  const v = [0, 0, -0.12, 0.7, 0.05, -0.22, 0.55, 0, 0.18];
+  const m = v.map((n, i) => (i % 3 === 0 ? -n : n));
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array([...v, ...m]), 3));
   g.computeVertexNormals();
   return g;
 })();
-const MATERIAL = new THREE.MeshBasicMaterial({ color: "#150d1c", side: THREE.DoubleSide });
 
-function Bat({ index, params, islandRadius, scale }: { index: number; params: BatParams; islandRadius: number; scale: number }) {
-  const body = useRef<THREE.Group>(null);
-  const left = useRef<THREE.Mesh>(null);
-  const right = useRef<THREE.Mesh>(null);
+const FLAP = { value: 0 };
+function batMaterial(flapHz: number): THREE.MeshBasicMaterial {
+  const m = new THREE.MeshBasicMaterial({ color: "#150d1c", side: THREE.DoubleSide });
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uBatTime = FLAP;
+    shader.vertexShader = "uniform float uBatTime;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+  {
+    float flap = sin(uBatTime * ${(flapHz * Math.PI * 2).toFixed(4)} + float(gl_InstanceID)) * 0.6;
+    float side = sign(transformed.x);
+    transformed.y += abs(transformed.x) * sin(flap);
+    transformed.x = side * abs(transformed.x) * cos(flap);
+  }`,
+    );
+  };
+  m.customProgramCacheKey = () => "hc-bat";
+  return m;
+}
+
+function Flock({ count, params, islandRadius, scale }: { count: number; params: BatParams; islandRadius: number; scale: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const material = useMemo(() => batMaterial(params.flapHz), [params.flapHz]);
+  useEffect(() => () => material.dispose(), [material]);
+  const [cx, cz] = tileToWorld(CASTLE_TILE);
+  const work = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), cam: [0, 0, 0] as [number, number, number] }), []);
   useFrame(({ clock, camera }) => {
-    const t = clock.getElapsedTime();
-    const orbit = batOrbitPoint(index, params.count, t, params.speed, islandRadius, scale);
-    const cam = camera.position;
-    // A bat that would come close to the camera (for example when the user zooms in) is pushed out.
-    const p = keepAwayFrom(orbit, [cam.x, cam.y, cam.z]);
-    // At the finish the flock leaves: drifts outward and up, and shrinks away.
+    const mesh = ref.current;
+    if (!mesh) return;
+    const t = clock.elapsedTime;
+    FLAP.value = t;
     const fly = batFlight(getDawn());
-    const g = body.current;
-    if (g) {
+    work.cam[0] = camera.position.x;
+    work.cam[1] = camera.position.y;
+    work.cam[2] = camera.position.z;
+    for (let i = 0; i < count; i++) {
+      const orbit = batOrbitPoint(i, count, t, params.speed, islandRadius, scale);
+      orbit[0] += cx;
+      orbit[2] += cz;
+      // A bat that would come close to the camera (for example when the user zooms in) is pushed out.
+      const p = keepAwayFrom(orbit, work.cam);
+      // At the finish the flock leaves: drifts outward and up, and shrinks away.
       const r = Math.hypot(p[0], p[2]) || 1;
       const out = (fly.outward * scale) / r;
-      g.position.set(p[0] + p[0] * out, p[1] + fly.up * scale, p[2] + p[2] * out);
-      g.scale.setScalar(params.scale * BAT_SCALE * Math.max(fly.scale, 0.0001));
-      const next = batOrbitPoint(index, params.count, t + 0.05, params.speed, islandRadius, scale);
-      g.rotation.y = Math.PI / 2 - Math.atan2(next[2] - orbit[2], next[0] - orbit[0]);
+      work.p.set(p[0] + p[0] * out, p[1] + fly.up * scale, p[2] + p[2] * out);
+      const next = batOrbitPoint(i, count, t + 0.05, params.speed, islandRadius, scale);
+      work.q.setFromAxisAngle(work.up, Math.PI / 2 - Math.atan2(next[2] + cz - orbit[2], next[0] + cx - orbit[0]));
+      work.s.setScalar(params.scale * BAT_SCALE * Math.max(fly.scale, 0.0001));
+      work.m.compose(work.p, work.q, work.s);
+      mesh.setMatrixAt(i, work.m);
     }
-    const flap = Math.sin(t * params.flapHz * Math.PI * 2 + index) * 0.6;
-    if (left.current) left.current.rotation.z = flap;
-    if (right.current) right.current.rotation.z = -flap;
+    mesh.instanceMatrix.needsUpdate = true;
   });
-  return (
-    <group ref={body} scale={params.scale * BAT_SCALE}>
-      <mesh ref={left} geometry={WING} material={MATERIAL} />
-      <mesh ref={right} geometry={WING} material={MATERIAL} scale={[-1, 1, 1]} />
-    </group>
-  );
+  return <instancedMesh key={count} ref={ref} name="bats" args={[GEOMETRY, material, count]} frustumCulled={false} />;
 }
 
 /**
- * A small flock circling above the island. The view's `bats` flag stays "this is the night flock";
- * the finish dawn is separate: the bats fly off by dawn 0.6 and are not rendered after that.
+ * A small flock circling high around the Castle tower (one InstancedMesh). The view's `bats` flag
+ * stays "this is the night flock"; the finish dawn is separate: the bats fly off by dawn 0.6 and are
+ * not rendered after that. With reduced motion there are no bats.
  */
-export function Bats({ view, reducedMotion }: { view: VillageViewModel; reducedMotion?: boolean }) {
+export function Bats({ view, reducedMotion, quality = "high" }: { view: VillageViewModel; reducedMotion?: boolean; quality?: QualityTier }) {
   const system = useReducedMotion();
   const reduced = reducedMotion ?? system;
   const islandRadius = useMemo(() => islandRadiusOf(view), [view.citizens, view.tombstones]);
   const scale = islandScale(islandRadius);
   const here = useDawnSelector((d) => batFlight(d).present);
-  if (!view.bats || !here) return null;
-  const params = batParams(reduced);
-  return (
-    <group>
-      {Array.from({ length: params.count }, (_, i) => (
-        <Bat key={i} index={i} params={params} islandRadius={islandRadius} scale={scale} />
-      ))}
-    </group>
-  );
+  const count = batCount(quality, reduced);
+  if (!view.bats || !here || count === 0) return null;
+  return <Flock count={count} params={NORMAL_BATS} islandRadius={islandRadius} scale={scale} />;
 }

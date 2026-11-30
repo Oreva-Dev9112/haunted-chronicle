@@ -550,6 +550,18 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - The title box never overlaps the top-right buttons and moves below them on narrow windows
     - _Requirements: 7.1, 8.6, 15.1, 15.2_
 
+  - [x] 17.11 Pass 2 - walking citizens with bodies and moods
+    - Every Citizen gets a small round body under a camera-facing face, clearly visible in the default wide view; Citizens stroll along their District's paths between the door and nearby spots, pausing and turning with a gentle bob at varied speeds
+    - Mood in movement: healthy Citizens stroll calmly; in a Dark District they huddle near the door, shiver and glance around; Sick Citizens limp slowly with the red tint, then go inside; when a District is freed its Citizens gather around the new lantern for a few seconds, bouncing
+    - Movement logic is pure (`sceneMath`) with unit tests; Citizens are instanced; they still walk on `low`; with reduced motion they stand still
+    - _Requirements: 6.3, 7.10, 10.12, 12.2, 12.3, 18.1_
+
+  - [x] 17.12 Pass 2 - spooky and ambient life
+    - Cursed view: pale ghost wisps drift out of cursed houses and fade, bats circle the castle, crows sit on fences and fly off when Citizens pass
+    - Ambient: chimney smoke, the castle flag waving, trees swaying gently, water rippling, fireflies in Freed Districts
+    - Smoke and particles are instanced; fewer particles on `low`; no particles with reduced motion; 60 fps with 180 files on `high`
+    - _Requirements: 6.1, 6.5, 7.10, 12.4, 18.1, 18.2_
+
 - [ ] 18. Recording and hosted demo
   - [ ] 18.1 Implement the Recording codec
     - Create `src/core/recording.ts`: `Recording` with frames `{ atMs, snapshot, signal? }`, `printRecording`, `parseRecording` rejecting decreasing `atMs` and naming the field
@@ -741,6 +753,8 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 46, "tasks": ["15.4", "15.5", "15.6"] },
     { "id": 47, "tasks": ["16"] },
     { "id": 48, "tasks": ["17.1", "17.5", "17.6", "17.7", "17.8", "17.9", "17.10"] },
+    { "id": 4800, "tasks": ["17.11"] },
+    { "id": 4801, "tasks": ["17.12"] },
     { "id": 49, "tasks": ["17.2", "17.3"] },
     { "id": 50, "tasks": ["17.4"] },
     { "id": 51, "tasks": ["18.1"] },

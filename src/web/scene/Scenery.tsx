@@ -13,6 +13,7 @@ import { dawnTint, quantiseDawn } from "../state/dawn";
 import { useDawnSelector } from "../state/dawnStore";
 import { useReducedMotion } from "../state/reducedMotion";
 import { SHORE_COLOR, SHORE_OPACITY, WATER_SHIMMER_AMPLITUDE, shorelineArrays } from "./sceneMath";
+import { TREE_SWAY, TREE_SWAY_SPEED, WATER_RIPPLE_AMPLITUDE } from "./lifeMath";
 
 interface Placed {
   tile: Tile;
@@ -53,11 +54,27 @@ function PlacedInstances({ part, items, cast = true, tint, scale = 1, grounded =
   return <instancedMesh key={`${items.length}${tint ? "c" : "n"}`} ref={ref} castShadow={cast} receiveShadow args={[part.geometry, part.material as THREE.Material, items.length]} />;
 }
 
-function ModelGroup({ index, items, fallback, cast = true, tint, scale, grounded = true }: { index: number; items: Placed[]; fallback: KitPart; cast?: boolean; tint?: THREE.Color; scale?: number; grounded?: boolean }) {
+function ModelGroup({ index, items, fallback, cast = true, tint, scale, grounded = true, sway = false }: { index: number; items: Placed[]; fallback: KitPart; cast?: boolean; tint?: THREE.Color; scale?: number; grounded?: boolean; sway?: boolean }) {
   const kit = useKit();
-  if (items.length === 0 || kit === null) return null;
-  const parts = kit !== "failed" ? kit.parts(index) : [];
-  const use = parts.length > 0 ? parts : [fallback];
+  // Swaying trees get their own patched material clones (kit materials are shared with other models).
+  const use = useMemo<KitPart[]>(() => {
+    if (kit === null) return [];
+    const parts = kit !== "failed" ? kit.parts(index) : [];
+    const base = parts.length > 0 ? parts : [fallback];
+    if (!sway) return base;
+    return base.map((p) => {
+      p.geometry.computeBoundingBox();
+      const height = p.geometry.boundingBox?.max.y ?? 1;
+      return { geometry: p.geometry, material: Array.isArray(p.material) ? p.material.map((m) => patchTree(m.clone(), height)) : patchTree(p.material.clone(), height) };
+    });
+  }, [kit, index, fallback, sway]);
+  useEffect(
+    () => () => {
+      if (sway) for (const p of use) for (const m of Array.isArray(p.material) ? p.material : [p.material]) m.dispose();
+    },
+    [use, sway],
+  );
+  if (items.length === 0 || use.length === 0) return null;
   return (
     <>
       {use.map((p, i) => (
@@ -111,10 +128,45 @@ export function patchWater(material: THREE.Material): THREE.Material {
     float t = uWaterTime;
     float s = sin(p.x * 0.9 + t * 0.6) * sin(p.y * 0.7 - t * 0.45) + 0.5 * sin((p.x + p.y) * 1.6 + t * 0.9);
     diffuseColor.rgb *= 1.0 + ${WATER_SHIMMER_AMPLITUDE.toFixed(4)} * s / 1.5;
+    // Small moving ripples (waterRipple in lifeMath.ts).
+    float rip = sin(p.x * 3.1 + p.y * 2.3 - t * 1.7) * sin(p.x * -2.2 + p.y * 3.7 + t * 1.3);
+    diffuseColor.rgb *= 1.0 + ${WATER_RIPPLE_AMPLITUDE.toFixed(4)} * rip;
   }`,
       );
   };
   material.customProgramCacheKey = () => "hc-water";
+  return material;
+}
+
+/** One time uniform for every swaying tree material; 0 under reduced motion, so trees stand still. */
+const TREE_TIME = { value: 0 };
+
+/**
+ * Gentle tree sway (treeSway in lifeMath.ts): vertices move sideways by height squared, so the trunk
+ * base never moves. The phase comes from the instance position, so neighbouring trees differ.
+ */
+export function patchTree(material: THREE.Material, height: number): THREE.Material {
+  const h = Math.max(height, 0.01).toFixed(3);
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTreeTime = TREE_TIME;
+    shader.vertexShader =
+      "uniform float uTreeTime;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+  {
+    float hcH = clamp(position.y / ${h}, 0.0, 1.0);
+    vec2 hcBase = vec2(0.0);
+    #ifdef USE_INSTANCING
+    hcBase = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);
+    #endif
+    float hcSway = ${TREE_SWAY.toFixed(4)} * ${h} * hcH * hcH * sin(uTreeTime * ${TREE_SWAY_SPEED.toFixed(3)} + hcBase.x * 0.37 + hcBase.y * 0.61);
+    transformed.x += hcSway;
+    transformed.z += hcSway * 0.6;
+  }`,
+      );
+  };
+  material.customProgramCacheKey = () => `hc-tree-${h}`;
   return material;
 }
 
@@ -277,11 +329,13 @@ export function Scenery({ view }: { view: VillageViewModel }) {
   // The open sea uses exactly the ring's tint (none by day), so the ring's outline never shows over a darker plane.
   const horizonTint = tint;
   const deadModels = useMemo(() => new Set<number>(SCENERY_MODELS.deadTrees), []);
+  const treeModels = useMemo(() => new Set<number>([...SCENERY_MODELS.trees, ...SCENERY_MODELS.deadTrees]), []);
 
   const water = useMemo<Placed[]>(() => scenery.water.map((tile) => ({ tile, rotation: 0 })), [scenery]);
 
   useFrame(({ clock }) => {
     WATER_TIME.value = reduced ? 0 : clock.elapsedTime;
+    TREE_TIME.value = reduced ? 0 : clock.elapsedTime;
     const g = waterRef.current;
     if (!g) return;
     g.position.y = reduced ? 0 : Math.sin(clock.elapsedTime * 0.8) * 0.04;
@@ -290,7 +344,7 @@ export function Scenery({ view }: { view: VillageViewModel }) {
   return (
     <group>
       {[...byModel].map(([model, items]) => (
-        <ModelGroup key={model} index={model} items={items} fallback={FALLBACK} tint={tint} scale={deadModels.has(model) ? DEAD_TREE_SCALE : 1} />
+        <ModelGroup key={model} index={model} items={items} fallback={FALLBACK} tint={tint} scale={deadModels.has(model) ? DEAD_TREE_SCALE : 1} sway={treeModels.has(model)} />
       ))}
       <group ref={waterRef}>
         <WaterHorizon tint={horizonTint} islandRadius={scenery.islandRadius} />

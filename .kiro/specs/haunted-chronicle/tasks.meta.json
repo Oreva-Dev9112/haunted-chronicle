@@ -1351,6 +1351,30 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796035750547
       }
+    ],
+    "17.11 Pass 2 - walking citizens with bodies and moods": [
+      {
+        "executionId": "7eb53317-f324-4e99-bff3-b4eb0781de30",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796036449475
+      },
+      {
+        "executionId": "7eb53317-f324-4e99-bff3-b4eb0781de30",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796037410469
+      }
+    ],
+    "17.12 Pass 2 - spooky and ambient life": [
+      {
+        "executionId": "7eb53317-f324-4e99-bff3-b4eb0781de30",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796037410818
+      },
+      {
+        "executionId": "7eb53317-f324-4e99-bff3-b4eb0781de30",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796038670565
+      }
     ]
   }
 }

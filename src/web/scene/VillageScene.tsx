@@ -9,7 +9,7 @@ import { WATER_RING_WIDTH } from "@core/scenery";
 import type { Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { loadKit, sceneKitStatus, type KitPart, type SceneKitStatus } from "./kit";
-import { Citizen } from "./Citizen";
+import { Villagers } from "./Citizen";
 import { HEX_SIZE, tileToWorld } from "./tiles";
 import { StatsCard } from "../ui/StatsCard";
 import { Houses } from "./Houses";
@@ -25,6 +25,8 @@ import { Sky } from "./Sky";
 import { Bats } from "./Bats";
 import { ChroniclerOrb } from "./ChroniclerOrb";
 import { CastleCrows } from "./CastleCrows";
+import { AmbientLife } from "./AmbientLife";
+import { particleBudget } from "./lifeMath";
 import { PostFx } from "./PostFx";
 import { dawnTint, quantiseDawn } from "../state/dawn";
 import { useDawnSelector } from "../state/dawnStore";
@@ -127,6 +129,7 @@ function Island({
   const [selected, setSelected] = useState<string | null>(null);
 
   const dawn = useDawnSelector(quantiseDawn);
+  const budget = useMemo(() => particleBudget(quality, reducedMotion), [quality, reducedMotion]);
   const radius = useMemo(() => islandRadiusOf(view), [view.citizens, view.tombstones]);
 
   // Grass under the whole island, tinted per district. Houses, scenery and water are separate components.
@@ -184,22 +187,22 @@ function Island({
       <FreedDecor view={view} />
       <CursedMarkers view={view} />
       <Scenery view={view} />
-      <Bats view={view} reducedMotion={reducedMotion} />
+      <Bats view={view} reducedMotion={reducedMotion} quality={quality} />
       <ChroniclerOrb view={view} reducedMotion={reducedMotion} />
       <CastleCrows view={view} />
+      <AmbientLife view={view} budget={budget} reducedMotion={reducedMotion} />
       <DistrictGlow view={view} />
       <HealEffect view={view} reducedMotion={reducedMotion} />
       <Sky ambience={view.ambience} clouds={view.clouds} islandRadius={radius} cameraDistance={fit.distance} storm={stormActive(view)} />
-      {view.citizens.map((c) => (
-        <Citizen
-          key={c.path}
-          citizen={c}
-          active={c.path === hovered || c.path === selected}
-          onHover={setHovered}
-          onSelect={(p) => setSelected((cur) => (cur === p ? null : p))}
-          night={view.ambience === "night"}
-        />
-      ))}
+      <Villagers
+        view={view}
+        fitDistance={fit.distance}
+        reducedMotion={reducedMotion}
+        hovered={hovered}
+        selected={selected}
+        onHover={setHovered}
+        onSelect={(p) => setSelected((cur) => (cur === p ? null : p))}
+      />
       <PostFx tier={quality} ambience={view.ambience} fitDistance={fit.distance} controls={controls} />
       <OrbitControls ref={controls} target={[0, 0, 0]} minDistance={4} maxDistance={fit.distance * 2} maxPolarAngle={Math.PI / 2.1} />
       <CameraFocus controls={controls} reducedMotion={reducedMotion} />
