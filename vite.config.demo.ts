@@ -32,6 +32,8 @@ export default defineConfig({
   // GitHub Pages project site: https://oreva-dev9112.github.io/haunted-chronicle/
   base: process.env.DEMO_BASE || '/haunted-chronicle/',
   resolve: { alias: { '@core': fileURLToPath(new URL('./src/core', import.meta.url)) } },
+  // Vercel Web Analytics only on Vercel builds (Vercel sets VERCEL=1); false elsewhere, so the branch is dropped.
+  define: { __VERCEL_ANALYTICS__: JSON.stringify(process.env.VERCEL === '1') },
   plugins: [demoPagesOutput()],
   build: {
     outDir,

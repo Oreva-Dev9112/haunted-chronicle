@@ -1483,6 +1483,18 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796042959975
       }
+    ],
+    "19.6 Add Vercel hosting for the demo": [
+      {
+        "executionId": "f165753f-ac75-4a58-90e4-452d00ee69a4",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796043626885
+      },
+      {
+        "executionId": "f165753f-ac75-4a58-90e4-452d00ee69a4",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796043957021
+      }
     ]
   }
 }

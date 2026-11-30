@@ -16,7 +16,9 @@ function walk(d) {
 }
 
 // Root-relative: starts with one `/` (not `//`) and not with the base.
-const bad = (url) => url.startsWith('/') && !url.startsWith('//') && !url.startsWith(base);
+// Exception: same-origin Vercel Web Analytics, root-relative `/_vercel/insights/...` (Vercel build only).
+const vercelInsights = (url) => url.startsWith('/_vercel/insights/');
+const bad = (url) => url.startsWith('/') && !url.startsWith('//') && !url.startsWith(base) && !vercelInsights(url);
 // In JS, only quoted strings that look like asset paths, to skip regex literals, comments and "/".
 const assetLike = (url) => /^\/\w/.test(url) && /(\.\w+($|[?#])|models\/|assets\/|fonts\/|recording)/.test(url);
 

@@ -616,6 +616,11 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Deploy job: needs the build job, environment `github-pages` with the page URL output, step `actions/deploy-pages`
     - _Requirements: 19.1_
 
+  - [x] 19.6 Add Vercel hosting for the demo
+    - Add `vercel.json` (install `npm ci`; build `DEMO_BASE=/ npm run build:demo && DEMO_BASE=/ npm run check:demo`; output `dist/demo`; `framework: null`; long cache headers for `kit.glb` and fonts); the GitHub Pages workflow stays as a backup
+    - Add Vercel Web Analytics with `@vercel/analytics` `inject()` to the demo only, never the live village; allow same-origin `/_vercel/insights` in the demo network check
+    - _Requirements: 19.1, 19.6_
+
 - [ ] 20. Director mode
   - [ ] 20.1 Implement Director_Mode
     - Create `src/web/scene/camera/DirectorMode.tsx`: toggle, shots in order (wide, castle, sick houses, freed district, finale), letterbox bars, hide zoom buttons and Cozy/Cursed toggle, Escape restores the previous camera, render in the current `View_Mode`; use cuts when reduced motion is on
@@ -762,7 +767,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 53, "tasks": ["18.4", "18.6"] },
     { "id": 54, "tasks": ["19.1"] },
     { "id": 55, "tasks": ["19.2", "19.3"] },
-    { "id": 56, "tasks": ["19.4", "19.5"] },
+    { "id": 56, "tasks": ["19.4", "19.5", "19.6"] },
     { "id": 57, "tasks": ["20.1"] },
     { "id": 58, "tasks": ["20.2", "21.1"] },
     { "id": 59, "tasks": ["21.2", "22.1"] },

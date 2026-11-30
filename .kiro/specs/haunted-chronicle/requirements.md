@@ -359,6 +359,7 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memor
 #### Acceptance Criteria
 
 1. THE Demo SHALL be a static build with no server component and no network calls other than loading its own assets.
+   - Exception: the Vercel-hosted Demo MAY load same-origin Vercel Web Analytics (`/_vercel/insights`); the GitHub Pages Demo and the live Village SHALL NOT.
 2. THE Demo SHALL replay a Recording of a real session containing the cozy start, first prompt, a test failure, sickness spread, a fix, healing, a secret being added (the Gravestone appears) and then removed (the Gravestone disappears), the last Task ticked, and "It is finished".
 3. WHEN the Demo loads, THE Demo SHALL start the replay at the cozy start.
 4. THE Demo SHALL show play, pause, and restart controls for the replay.

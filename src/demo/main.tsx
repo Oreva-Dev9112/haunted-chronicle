@@ -6,3 +6,6 @@ import "../web/ui/theme.css";
 import { createRoot } from "react-dom/client";
 import { DemoApp } from "./DemoApp";
 createRoot(document.getElementById("root")!).render(<DemoApp />);
+// Same-origin Vercel Web Analytics (/_vercel/insights), only in Vercel builds; see vite.config.demo.ts.
+declare const __VERCEL_ANALYTICS__: boolean;
+if (__VERCEL_ANALYTICS__) void import("@vercel/analytics").then((m) => m.inject({ mode: "production" }));

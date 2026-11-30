@@ -718,6 +718,7 @@ The following are covered as integration or example tests, because behavior does
 - File-watch latency under 1s (2.3) with a real temp directory.
 - 30fps sustained at 300 files (6.5): manual/perf benchmark, not a pass/fail gate.
 - Demo static build has no server or network calls (19.1): build-output assertion.
+  - The Vercel-hosted Demo build alone may load same-origin Vercel Web Analytics (`/_vercel/insights`).
 - MCP tool/prompt registration (16.1, 16.2): list registered tools.
 - MCP never scans: with the village server stubbed, assert the MCP process opens no project files other than `.haunted/server.json` (fs spy) and that its dependency graph contains no `src/server/scanner` module.
 - MCP starts a missing server (16.11, 23.3): integration test with the built CLI in a temp project; assert one detached village process, the URL on stderr, clean stdout.
