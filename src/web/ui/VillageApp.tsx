@@ -1,12 +1,12 @@
 // Shared presentational Village: the scene and UI driven by one world projection.
 // The live page feeds it from the SSE stream, the hosted demo from its Recording player.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Phase } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { VillageScene } from "../scene/VillageScene";
 import { useViewMode } from "../state/viewMode";
 import { revealTiming, useJinxReveal } from "../state/jinx";
-import { useReducedMotion } from "../state/reducedMotion";
+import { setReducedMotion, useReducedMotion } from "../state/reducedMotion";
 import { useQuality } from "../state/quality";
 import { focusCamera } from "../state/cameraFocus";
 import { dawnTarget } from "../state/dawn";
@@ -15,9 +15,11 @@ import { stormActive, useStormDriver } from "../state/storm";
 import { createStormAudio } from "../audio/storm";
 import { JinxOverlay } from "./JinxOverlay";
 import { IntroOverlay } from "./IntroOverlay";
+import { useIntro } from "../state/intro";
 import { Toggles } from "./Toggles";
 import { ChroniclePanel } from "./ChroniclePanel";
 import { FinishedBanner } from "./FinishedBanner";
+import { Letterbox, useDirectorKeys } from "../scene/camera/DirectorMode";
 
 export interface VillageAppProps {
   /** Both projections of the same world; null until the first world arrives. */
@@ -30,6 +32,9 @@ export interface VillageAppProps {
   /** Extra controls rendered between the finished banner and the toggles (e.g. the finish button). */
   children?: ReactNode;
 }
+
+/** Hidden UI keeps its state (panel scroll, banner fade); `contents` leaves the layout unchanged when shown. */
+const hideWhile = (hidden: boolean) => ({ display: hidden ? "none" : "contents" }) as const;
 
 export function VillageApp({ views, phase, jinxSeq, finished, onSendFirstPrompt, children }: VillageAppProps) {
   const { mode, setMode } = useViewMode(phase);
@@ -51,15 +56,27 @@ export function VillageApp({ views, phase, jinxSeq, finished, onSendFirstPrompt,
     setSound(on);
     audio.setEnabled(on); // inside the click: the AudioContext is created or resumed on a user gesture
   };
+  // Director_Mode (req 17): while it plays only the scene, the Jinx effect and the letterbox show.
+  const [directing, setDirecting] = useState(false);
+  const startDirector = useCallback(() => setDirecting(view !== null), [view]);
+  const stopDirector = useCallback(() => setDirecting(false), []);
+  useDirectorKeys(directing, startDirector, stopDirector);
+  // The intro (req 7.5-7.9): presentation only; a demo restart remounts this component and plays it again.
+  const intro = useIntro(phase);
   return (
     <>
-      <VillageScene view={view} quality={quality.tier} />
-      {view && <IntroOverlay view={view} phase={phase} />}
-      {view && <ChroniclePanel view={view} onFocus={focusCamera} />}
+      <VillageScene view={view} quality={quality.tier} directing={directing} onDirectorDone={stopDirector} />
+      <div style={hideWhile(directing)}>
+        {view && <IntroOverlay view={view} phase={phase} intro={intro} reducedMotion={reduced} />}
+        {view && <ChroniclePanel view={view} onFocus={focusCamera} />}
+      </div>
       {reveal.playing && <JinxOverlay reducedMotion={reduced} durationMs={revealTiming(reduced).endMs} />}
-      <FinishedBanner finished={finished} reducedMotion={reduced} />
-      {children}
-      <Toggles mode={mode} phase={phase} onMode={setMode} onSendFirstPrompt={onSendFirstPrompt} quality={quality.tier} onQuality={quality.setCap} sound={sound} onSound={onSound} />
+      <div style={hideWhile(directing)}>
+        <FinishedBanner finished={finished} reducedMotion={reduced} />
+        {children}
+        <Toggles mode={mode} phase={phase} onMode={setMode} onSendFirstPrompt={onSendFirstPrompt} quality={quality.tier} onQuality={quality.setCap} sound={sound} onSound={onSound} reducedMotion={reduced} onReducedMotion={setReducedMotion} onDirector={startDirector} />
+      </div>
+      {directing && <Letterbox />}
     </>
   );
 }

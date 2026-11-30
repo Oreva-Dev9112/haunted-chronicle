@@ -621,8 +621,8 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Add Vercel Web Analytics with `@vercel/analytics` `inject()` to the demo only, never the live village; allow same-origin `/_vercel/insights` in the demo network check
     - _Requirements: 19.1, 19.6_
 
-- [ ] 20. Director mode
-  - [ ] 20.1 Implement Director_Mode
+- [x] 20. Director mode
+  - [x] 20.1 Implement Director_Mode
     - Create `src/web/scene/camera/DirectorMode.tsx`: toggle, shots in order (wide, castle, sick houses, freed district, finale), letterbox bars, hide zoom buttons and Cozy/Cursed toggle, Escape restores the previous camera, render in the current `View_Mode`; use cuts when reduced motion is on
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7_
 
@@ -630,8 +630,8 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Create `tests/web/director.test.tsx`: shot order, Escape restores camera, controls hidden
     - _Requirements: 17.2, 17.4, 17.5_
 
-- [ ] 21. Reduced motion
-  - [ ] 21.1 Implement the Reduced_Motion setting
+- [x] 21. Reduced motion
+  - [x] 21.1 Implement the Reduced_Motion setting
     - Extend `src/web/state/reducedMotion.ts` (created in task 9.7) and add a settings control: keep the `prefers-reduced-motion` default, persist in local storage, replace JINX flash and Reveal with a fade, heal with a colour transition, Director shots with cuts, no flashing more than 3 times per second
     - _Requirements: 8.8, 8.13, 12.7, 17.6, 18.1, 18.2, 18.3, 18.4_
 
@@ -639,8 +639,8 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Create `tests/web/reduced-motion.test.tsx`: no flash class or keyframe, persistence, first-load default
     - _Requirements: 8.13, 18.2, 18.4_
 
-- [ ] 22. Intro buttons and intro line
-  - [ ] 22.1 Add Skip intro, Replay intro, and the intro line
+- [x] 22. Intro buttons and intro line
+  - [x] 22.1 Add Skip intro, Replay intro, and the intro line
     - In `src/web/ui/IntroOverlay.tsx`: "Skip intro" while cozy ends the intro and removes the overlay, "Replay intro" appears afterward and restarts it, show the line "For people building with AI agents who lose track of what the agent broke, what's unfinished and what's risky."; show all in the Demo too
     - _Requirements: 7.5, 7.6, 7.7, 7.8, 7.9, 19.7_
 

@@ -34,6 +34,7 @@ import { DistrictGlow } from "./DistrictGlow";
 import { HealEffect } from "./HealEffect";
 import { REFERENCE_FOV, fitCamera, islandRadiusOf } from "./camera";
 import { CameraFocus } from "./CameraFocus";
+import { DirectorRig } from "./camera/DirectorMode";
 import { useReducedMotion } from "../state/reducedMotion";
 import type { QualityTier } from "../state/quality";
 import { loadingPresentation } from "../state/loading";
@@ -117,11 +118,15 @@ function Island({
   controls,
   quality,
   reducedMotion,
+  directing,
+  onDirectorDone,
 }: {
   view: VillageViewModel;
   controls: React.RefObject<OrbitControlsImpl | null>;
   quality: QualityTier;
   reducedMotion: boolean;
+  directing: boolean;
+  onDirectorDone: () => void;
 }) {
   const camera = useThree((st) => st.camera);
   const aspect = useThree((st) => st.size.width / Math.max(st.size.height, 1));
@@ -204,15 +209,26 @@ function Island({
         onSelect={(p) => setSelected((cur) => (cur === p ? null : p))}
       />
       <PostFx tier={quality} ambience={view.ambience} fitDistance={fit.distance} controls={controls} />
-      <OrbitControls ref={controls} target={[0, 0, 0]} minDistance={4} maxDistance={fit.distance * 2} maxPolarAngle={Math.PI / 2.1} />
+      <OrbitControls ref={controls} enabled={!directing} target={[0, 0, 0]} minDistance={4} maxDistance={fit.distance * 2} maxPolarAngle={Math.PI / 2.1} />
       <CameraFocus controls={controls} reducedMotion={reducedMotion} />
+      <DirectorRig active={directing} view={view} fitDistance={fit.distance} controls={controls} reducedMotion={reducedMotion} onDone={onDirectorDone} />
     </group>
   );
 }
 
 const ZOOM_STEP = 0.8;
 
-export function VillageScene({ view, quality = "high" }: { view: VillageViewModel | null; quality?: QualityTier }) {
+export interface VillageSceneProps {
+  view: VillageViewModel | null;
+  quality?: QualityTier;
+  /** Director_Mode is playing: the rig drives the camera, orbit input and the zoom buttons and stats card are off. */
+  directing?: boolean;
+  onDirectorDone?: () => void;
+}
+
+const noop = () => {};
+
+export function VillageScene({ view, quality = "high", directing = false, onDirectorDone = noop }: VillageSceneProps) {
   const reducedMotion = useReducedMotion();
   const [kitStatus, setKitStatus] = useState<SceneKitStatus>("loading");
   useEffect(() => {
@@ -238,17 +254,19 @@ export function VillageScene({ view, quality = "high" }: { view: VillageViewMode
         camera={{ position: [0, 30, 27], fov: REFERENCE_FOV, near: 0.5, far: 1200 }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
         style={{ position: "fixed", inset: 0, background: "#061012", opacity: loading.sceneOpacity, transition: `opacity ${loading.transitionMs}ms ease` }}>
-        {view && kitStatus === "ready" && <Island view={view} controls={controls} quality={quality} reducedMotion={reducedMotion} />}
+        {view && kitStatus === "ready" && <Island view={view} controls={controls} quality={quality} reducedMotion={reducedMotion} directing={directing} onDirectorDone={onDirectorDone} />}
       </Canvas>
-      {view && <StatsCard view={view} />}
-      <div style={{ position: "fixed", right: 12, bottom: 12, display: "flex", flexDirection: "column", gap: 6 }}>
-        <button type="button" aria-label="Zoom in" className={UI_BUTTON_CLASS} onClick={() => zoom(ZOOM_STEP)}>
-          +
-        </button>
-        <button type="button" aria-label="Zoom out" className={UI_BUTTON_CLASS} onClick={() => zoom(1 / ZOOM_STEP)}>
-          −
-        </button>
-      </div>
+      {view && !directing && <StatsCard view={view} />}
+      {!directing && (
+        <div style={{ position: "fixed", right: 12, bottom: 12, display: "flex", flexDirection: "column", gap: 6 }}>
+          <button type="button" aria-label="Zoom in" className={UI_BUTTON_CLASS} onClick={() => zoom(ZOOM_STEP)}>
+            +
+          </button>
+          <button type="button" aria-label="Zoom out" className={UI_BUTTON_CLASS} onClick={() => zoom(1 / ZOOM_STEP)}>
+            −
+          </button>
+        </div>
+      )}
       {loading.visible && (
         <div role={kitStatus === "error" ? "alert" : "status"} aria-live="polite" style={{ position: "fixed", inset: 0, zIndex: 10000, display: "grid", placeItems: "center", background: "#05090a", color: "#d7e3df", fontFamily: "Georgia, serif", fontSize: 22, letterSpacing: "0.04em" }}>
           {loading.message}

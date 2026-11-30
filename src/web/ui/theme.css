@@ -55,3 +55,12 @@ select.hc-btn option {
 .hc-title[data-layout="stacked"] {
   top: calc(var(--hc-toolbar-bottom, 52px) + 10px);
 }
+/* Intro fade (IntroOverlay INTRO_KEYFRAME). Opacity only: the title box keeps its centring transform. */
+@keyframes hc-intro-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

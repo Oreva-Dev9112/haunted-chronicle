@@ -16,9 +16,14 @@ export interface TogglesProps {
   /** Storm sound (off by default). The sound toggle shows only when `onSound` is given. */
   sound?: boolean;
   onSound?: (on: boolean) => void;
+  /** Reduced_Motion setting (req 18.1). The toggle shows only when `onReducedMotion` is given. */
+  reducedMotion?: boolean;
+  onReducedMotion?: (on: boolean) => void;
+  /** Starts Director_Mode (req 17.1). The button shows only when given. */
+  onDirector?: () => void;
 }
 /** Cozy/Cursed switch (View_Mode, never touches Phase) and the first-prompt button. */
-export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQuality, sound = false, onSound }: TogglesProps) {
+export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQuality, sound = false, onSound, reducedMotion = false, onReducedMotion, onDirector }: TogglesProps) {
   const ref = useRef<HTMLElement>(null);
   useToolbarMetrics(ref);
   return (
@@ -64,9 +69,26 @@ export function Toggles({ mode, phase, onMode, onSendFirstPrompt, quality, onQua
           </select>
         </label>
       )}
+      {onReducedMotion && (
+        <button
+          type="button"
+          className={UI_BUTTON_CLASS}
+          aria-pressed={reducedMotion}
+          aria-label="Reduce motion"
+          title="Fades and cuts instead of flashes and fast motion"
+          onClick={() => onReducedMotion(!reducedMotion)}
+        >
+          Reduce motion
+        </button>
+      )}
       {onSound && (
         <button type="button" className={UI_BUTTON_CLASS} aria-pressed={sound} aria-label={sound ? "Sound on" : "Sound off"} onClick={() => onSound(!sound)}>
           Sound
+        </button>
+      )}
+      {onDirector && (
+        <button type="button" className={UI_BUTTON_CLASS} aria-label="Director mode" aria-pressed={false} title="Play the director shots (D). Escape stops." onClick={onDirector}>
+          Director
         </button>
       )}
       {phase === "cozy" && onSendFirstPrompt && (

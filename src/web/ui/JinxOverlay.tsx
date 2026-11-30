@@ -18,10 +18,12 @@ export function JinxOverlay({ reducedMotion, durationMs }: { reducedMotion: bool
         animation: `${name} ${durationMs}ms ease-in-out forwards`,
       }}
     >
-      <style>{`
-        @keyframes hc-jinx-flash { 0% {opacity:0} 10% {opacity:1} 60% {opacity:1} 100% {opacity:0} }
-        @keyframes hc-jinx-fade { 0% {opacity:0} 45% {opacity:1} 55% {opacity:1} 100% {opacity:0} }
-      `}</style>
+      {/* Only the active keyframe is emitted, so reduced motion carries no flash keyframe (req 8.8, 8.13, 18.3). */}
+      <style>
+        {reducedMotion
+          ? "@keyframes hc-jinx-fade { 0% {opacity:0} 45% {opacity:1} 55% {opacity:1} 100% {opacity:0} }"
+          : "@keyframes hc-jinx-flash { 0% {opacity:0} 10% {opacity:1} 60% {opacity:1} 100% {opacity:0} }"}
+      </style>
       JINX
     </div>
   );

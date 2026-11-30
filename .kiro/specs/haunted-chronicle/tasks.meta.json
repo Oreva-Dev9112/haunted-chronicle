@@ -1495,6 +1495,63 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796043957021
       }
+    ],
+    "20.1 Implement Director_Mode": [
+      {
+        "executionId": "f1ad9b4e-f37b-45c8-9c61-7f9ba879f669",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796046589189
+      },
+      {
+        "executionId": "f1ad9b4e-f37b-45c8-9c61-7f9ba879f669",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796047485373
+      }
+    ],
+    "20. Director mode": [
+      {
+        "executionId": "f1ad9b4e-f37b-45c8-9c61-7f9ba879f669",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796047485531
+      }
+    ],
+    "21.1 Implement the Reduced_Motion setting": [
+      {
+        "executionId": "f1ad9b4e-f37b-45c8-9c61-7f9ba879f669",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796047486133
+      },
+      {
+        "executionId": "f1ad9b4e-f37b-45c8-9c61-7f9ba879f669",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796047622838
+      }
+    ],
+    "21. Reduced motion": [
+      {
+        "executionId": "f1ad9b4e-f37b-45c8-9c61-7f9ba879f669",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796047622947
+      }
+    ],
+    "22.1 Add Skip intro, Replay intro, and the intro line": [
+      {
+        "executionId": "f1ad9b4e-f37b-45c8-9c61-7f9ba879f669",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796047623705
+      },
+      {
+        "executionId": "f1ad9b4e-f37b-45c8-9c61-7f9ba879f669",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796048306711
+      }
+    ],
+    "22. Intro buttons and intro line": [
+      {
+        "executionId": "f1ad9b4e-f37b-45c8-9c61-7f9ba879f669",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796048306902
+      }
     ]
   }
 }
