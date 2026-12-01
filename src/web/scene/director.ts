@@ -2,6 +2,7 @@
 import type { Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { tileToWorld } from "./tiles";
+import { MIN_CAMERA_DISTANCE } from "./camera";
 
 export type Vec3 = [number, number, number];
 export interface Pose {
@@ -31,7 +32,9 @@ export interface Shot {
 }
 
 /** Camera on an orbit around `target`: azimuth from +z, elevation above the ground plane. */
-export function orbitPose(target: Vec3, distance: number, azimuth: number, elevation: number): Pose {
+export function orbitPose(target: Vec3, distanceIn: number, azimuth: number, elevation: number): Pose {
+  // Same near limit as the orbit controls: never closer than the castle's clearance.
+  const distance = Math.max(distanceIn, MIN_CAMERA_DISTANCE);
   const h = Math.cos(elevation) * distance;
   return {
     target: [...target],

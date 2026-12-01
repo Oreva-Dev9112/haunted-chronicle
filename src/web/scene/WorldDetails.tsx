@@ -1,12 +1,14 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { deriveVillageDetails, type BorderDetail, type DetailModel } from "@core/scenery";
-import type { Tile } from "@core/types";
+import { deriveVillageDetails, fencePose, DETAIL_MODELS, type BorderDetail, type DetailModel } from "@core/scenery";
 import type { VillageViewModel } from "@core/view";
 import { useKit, type Kit, type KitPart } from "./kit";
 import { tileToWorld } from "./tiles";
 import { GROUND_Y, SQUARE_Y } from "./sceneMath";
 import { NIGHT_DARK } from "./tint";
+import { applySettle, newSettleWork, useFreedSettle, type SettleOwner, type SettleSpec } from "./Houses";
+import { edgeSeed } from "./transitions";
 
 /** Kit fence pieces are 0.5 high; this keeps them low beside 0.9 to 1.3 high houses. */
 export const FENCE_HEIGHT_SCALE = 0.8;
@@ -14,7 +16,7 @@ export const FENCE_HEIGHT_SCALE = 0.8;
 const NIGHT_FENCE = new THREE.Color(NIGHT_DARK);
 
 const FALLBACK: KitPart = {
-  geometry: new THREE.BoxGeometry(0.5, 0.6, 0.25).translate(0, 0.3, 0),
+  geometry: new THREE.BoxGeometry(0.25, 0.6, 0.5).translate(0, 0.3, 0),
   material: new THREE.MeshStandardMaterial({ color: "#6f7651", roughness: 0.95 }),
 };
 
@@ -28,28 +30,38 @@ export interface DetailTransform {
   scaleY?: number;
 }
 
-const DIRS: readonly Tile[] = [
-  { q: 1, r: 0 },
-  { q: 1, r: -1 },
-  { q: 0, r: -1 },
-  { q: -1, r: 0 },
-  { q: -1, r: 1 },
-  { q: 0, r: 1 },
-];
-
 /**
- * Kit fence model 34 spans one hex edge at local x = -1 when placed at a tile centre at scale 1.
- * Rotating local -x onto the direction of the border edge puts the piece exactly on that edge,
- * so neighbouring pieces of a run meet at the hex corners.
+ * A fence piece lies flat along its hex edge: centred on the edge midpoint, turned about the
+ * vertical axis only (yaw from the edge direction), its base on the flat ground. The kit fence
+ * geometry is re-centred by `centreFenceParts`, so its length runs along local z from the origin.
  */
 export function borderTransform(border: BorderDetail): DetailTransform {
-  const d = DIRS[border.edge]!;
-  const [ax, az] = tileToWorld(border.tile);
-  const [bx, bz] = tileToWorld({ q: border.tile.q + d.q, r: border.tile.r + d.r });
-  const length = Math.hypot(bx - ax, bz - az) || 1;
-  const ux = (bx - ax) / length;
-  const uz = (bz - az) / length;
-  return { x: ax, y: GROUND_Y, z: az, rotation: Math.atan2(uz, -ux), scale: border.scale, scaleY: border.scale * FENCE_HEIGHT_SCALE };
+  const pose = fencePose(border);
+  return { x: pose.x, y: GROUND_Y, z: pose.z, rotation: pose.yaw, scale: border.scale, scaleY: border.scale * FENCE_HEIGHT_SCALE };
+}
+
+/**
+ * Kit fence model 34 sits at local x = -1 (x thickness 0.1, z length 1.155 = one hex edge, y 0 to
+ * 0.5, upright). Re-centre every part with the parts' shared bounding box so the piece's centre
+ * is at the origin, its base at y = 0 and its length along local z (a model whose long side is x
+ * is turned a quarter about y first). Yaw-only placement then lays it exactly along the edge.
+ */
+export function centreFenceParts(parts: readonly KitPart[]): KitPart[] {
+  const box = new THREE.Box3();
+  for (const p of parts) {
+    p.geometry.computeBoundingBox();
+    if (p.geometry.boundingBox) box.union(p.geometry.boundingBox);
+  }
+  if (box.isEmpty()) return [...parts];
+  const centre = box.getCenter(new THREE.Vector3());
+  const alongX = box.max.x - box.min.x > box.max.z - box.min.z;
+  return parts.map((p) => {
+    const geometry = p.geometry.clone().translate(-centre.x, -box.min.y, -centre.z);
+    if (alongX) geometry.rotateY(Math.PI / 2);
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    return { geometry, material: p.material };
+  });
 }
 
 /** Pure conversion for the well and arch gate. */
@@ -59,9 +71,23 @@ export function modelTransform(model: DetailModel): DetailTransform {
   return { x, y: model.kind === "well" ? SQUARE_Y : GROUND_Y, z, rotation, scale: model.scale };
 }
 
-function DetailModelInstances({ part, transforms, tint }: { part: KitPart; transforms: readonly DetailTransform[]; tint?: THREE.Color }) {
+function DetailModelInstances({ part, transforms, tint, settle }: { part: KitPart; transforms: readonly DetailTransform[]; tint?: THREE.Color; settle?: SettleSpec }) {
   const ref = useRef<THREE.InstancedMesh>(null);
+  const work = useMemo(newSettleWork, []);
+  const up = useMemo(() => new THREE.Vector3(0, 1, 0), []);
+  useFrame(({ clock }) => {
+    const mesh = ref.current;
+    if (!mesh || !settle) return;
+    applySettle(mesh, settle, clock.elapsedTime * 1000, work, (i, pose, w) => {
+      const t = transforms[i]!;
+      w.p.set(t.x, t.y + pose.dy, t.z);
+      w.q.setFromAxisAngle(up, t.rotation);
+      w.s.set(t.scale * pose.scale, (t.scaleY ?? t.scale) * pose.scale, t.scale * pose.scale);
+      w.m.compose(w.p, w.q, w.s);
+    });
+  });
   useLayoutEffect(() => {
+    work.displaced = false;
     const mesh = ref.current;
     if (!mesh) return;
     const matrix = new THREE.Matrix4();
@@ -84,11 +110,19 @@ function DetailModelInstances({ part, transforms, tint }: { part: KitPart; trans
   return <instancedMesh key={tint ? "c" : "n"} ref={ref} castShadow receiveShadow args={[part.geometry, part.material as THREE.Material, transforms.length]} />;
 }
 
+const centredFences = new WeakMap<object, KitPart[]>();
+
 function partsFor(kit: Kit, model: number): KitPart[] {
   if (kit === null) return [];
   if (kit === "failed") return [FALLBACK];
   const parts = kit.parts(model);
-  return parts.length > 0 ? parts : [FALLBACK];
+  if (parts.length === 0) return [FALLBACK];
+  if (model !== DETAIL_MODELS.fence) return parts;
+  const hit = centredFences.get(kit);
+  if (hit) return hit;
+  const centred = centreFenceParts(parts);
+  centredFences.set(kit, centred);
+  return centred;
 }
 
 /** Fence runs along district edges, the well and the arch gate. All repeated geometry is instanced. */
@@ -120,16 +154,18 @@ export function WorldDetails({ view }: { view: VillageViewModel }) {
     return map;
   }, [details]);
 
+  const starts = useFreedSettle(view);
   const fences = useMemo(() => {
-    const map = new Map<number, DetailTransform[]>();
+    const map = new Map<number, { transforms: DetailTransform[]; settle: SettleSpec }>();
     for (const border of details.borders) {
       if (border.kind !== "fence") continue;
-      const list = map.get(border.model) ?? [];
-      list.push(borderTransform(border));
-      map.set(border.model, list);
+      const entry = map.get(border.model) ?? { transforms: [], settle: { starts, owners: [] } };
+      entry.transforms.push(borderTransform(border));
+      (entry.settle.owners as SettleOwner[]).push({ districtId: border.districtId, seed: edgeSeed(border.tile.q, border.tile.r, border.edge) });
+      map.set(border.model, entry);
     }
     return map;
-  }, [details]);
+  }, [details, starts]);
 
   // The well and the arch gate dress the cozy view only. In the cursed view only the fence runs
   // stay, darkened, because the crows perch on them. Paths and the Castle square are drawn for both
@@ -137,8 +173,8 @@ export function WorldDetails({ view }: { view: VillageViewModel }) {
   if (view.ambience === "night") {
     return (
       <group name="world-details-night">
-        {[...fences].map(([model, transforms]) =>
-          partsFor(kit, model).map((part, index) => <DetailModelInstances key={`${model}:${index}`} part={part} transforms={transforms} tint={NIGHT_FENCE} />),
+        {[...fences].map(([model, { transforms, settle }]) =>
+          partsFor(kit, model).map((part, index) => <DetailModelInstances key={`${model}:${index}`} part={part} transforms={transforms} tint={NIGHT_FENCE} settle={settle} />),
         )}
       </group>
     );

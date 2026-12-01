@@ -462,6 +462,26 @@ export function edgeSegment(tile: Tile, edge: number): [[number, number], [numbe
   ];
 }
 
+/** Where one fence piece lies: the edge midpoint (x, z), the yaw about +y and the edge length. */
+export interface FencePose {
+  x: number;
+  z: number;
+  /** Rotation about the vertical axis only; maps local +z onto the edge direction. */
+  yaw: number;
+  length: number;
+}
+
+/**
+ * Pose of a fence piece on its hex edge. The piece is a centred model whose length runs along
+ * local z; yaw = atan2(dx, dz) turns local +z onto the edge direction, with no pitch or roll.
+ */
+export function fencePose(border: Pick<BorderDetail, "tile" | "edge">): FencePose {
+  const [a, b] = edgeSegment(border.tile, border.edge);
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  return { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, yaw: Math.atan2(dx, dz), length: Math.hypot(dx, dz) };
+}
+
 /** The tile on the other side of a border edge. */
 export function borderOutside(border: Pick<BorderDetail, "tile" | "edge">): Tile {
   const d = DETAIL_DIRS[border.edge]!;

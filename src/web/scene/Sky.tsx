@@ -5,7 +5,7 @@ import type { Ambience, CloudStyle } from "@core/view";
 import { CASTLE_MODEL } from "@core/kit";
 import { useKit, type Kit, type KitPart } from "./kit";
 import { useReducedMotion } from "../state/reducedMotion";
-import { CASTLE_HEIGHT_FALLBACK, CLOUD_COUNT, CLOUD_LOOK, CLOUD_NIGHT_EMISSIVE, cloudFrameFor, cloudPlacement, cloudSlots, moonPosition, moonRadius, type CloudPlacement } from "./sceneMath";
+import { CASTLE_HEIGHT_FALLBACK, CLOUD_COUNT, CLOUD_LOOK, CLOUD_NIGHT_EMISSIVE, CLOUD_SHADOW_OPACITY, CLOUD_SHADOW_Y, cloudFrameFor, cloudPlacement, cloudShadowSpot, cloudSlots, moonPosition, moonRadius, type CloudPlacement, type CloudShadowSpot } from "./sceneMath";
 import { cloudDawnColor, cloudDawnOpacity, dawnFogRange, dawnLook, dawnSky } from "../state/dawn";
 import { getDawn } from "../state/dawnStore";
 import { STORM_SEED, flashBoost, lightningFrame } from "./weather";
@@ -97,26 +97,37 @@ export function castleHeightOf(kit: Kit): number {
 
 /**
  * Clouds drift over the island a bit above the castle top, in lanes that keep the castle and the
- * orb in view from the default camera. Cozy clouds cast soft sun shadows. Cursed clouds are dark
- * blue-grey, soft and see-through, cast no shadow on the roofs, and drift faster. Under reduced
- * motion they stay at their start positions.
+ * orb in view from the default camera. No cloud casts a sun shadow: under the full sun a cloud
+ * shadow turned whole buildings (the castle first) charcoal. Cozy clouds instead draw a soft, light
+ * blob on the ground (CloudShadows). Cursed clouds are dark blue-grey, soft and see-through, cast no
+ * shadow at all, and drift faster. Under reduced motion they stay at their start positions.
  */
 function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: CloudStyle; still: boolean; islandRadius: number; scale: number; cameraDistance: number }) {
   const kit = useKit();
   const refs = useRef<(THREE.Group | null)[]>([]);
   const look = CLOUD_LOOK[style];
   const frame = useMemo(() => cloudFrameFor(cameraDistance, castleHeightOf(kit)), [cameraDistance, kit]);
-  const scratch = useMemo<CloudPlacement>(() => ({ x: 0, y: 0, z: 0, scale: 0 }), []);
+  const scratch = useMemo<CloudPlacement>(() => ({ x: 0, y: 0, z: 0, scale: 0, fade: 0 }), []);
+  /** Current base opacity of the style (dawn changes it for dark clouds); each cloud multiplies its fade in. */
+  const baseOpacity = useRef(look.opacity);
+  const spot = useMemo<CloudShadowSpot>(() => ({ x: 0, z: 0, rx: 0, rz: 0 }), []);
+  const shadows = useRef<(THREE.Mesh | null)[]>([]);
+  const blob = useMemo(() => (style === "white" ? cloudShadowMaterial() : null), [style]);
+  useEffect(() => () => {
+    blob?.map?.dispose();
+    blob?.dispose();
+  }, [blob]);
   const parts = useMemo(() => {
     if (!kit || kit === "failed") return null;
     return CLOUD_MODELS.map((m) => kit.parts(m));
   }, [kit]);
 
-  // Cloned materials keep the shared kit materials untouched.
+  // Cloned materials keep the shared kit materials untouched. One clone set per cloud, so each
+  // cloud can fade out on its own at the wrap.
   const styled = useMemo(() => {
     if (!parts) return null;
-    return parts.map((list) =>
-      list.map((p): KitPart => {
+    return CLOUD_SLOTS.map((slot) =>
+      parts[slot.model]!.map((p): KitPart => {
         const mats = Array.isArray(p.material) ? p.material : [p.material];
         const cloned = mats.map((m) => {
           const c = m.clone() as THREE.MeshStandardMaterial;
@@ -151,6 +162,14 @@ function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: 
       const c = cloudPlacement(slot, look, t, islandRadius, scale, frame, scratch);
       g.position.set(c.x, c.y, c.z);
       g.scale.setScalar(Math.max(c.scale, 1e-4));
+      g.visible = c.fade > 0.001;
+      const opacity = baseOpacity.current * c.fade;
+      for (const p of styled?.[i] ?? []) for (const mat of Array.isArray(p.material) ? p.material : [p.material]) mat.opacity = opacity;
+      const m = shadows.current[i];
+      if (!m) return;
+      cloudShadowSpot(c, DAY.sunPos, spot);
+      m.position.set(spot.x, CLOUD_SHADOW_Y, spot.z);
+      m.scale.set(Math.max(spot.rx, 1e-4), Math.max(spot.rz, 1e-4), 1);
     });
   };
 
@@ -161,15 +180,17 @@ function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: 
     if (d === lastDawn.current || !styled) return;
     lastDawn.current = d;
     const color = cloudDawnColor(d);
-    const opacity = style === "dark" ? cloudDawnOpacity(d) : CLOUD_LOOK.white.opacity;
-    for (const list of styled)
-      for (const p of list)
-        for (const m of Array.isArray(p.material) ? p.material : [p.material]) {
-          const sm = m as THREE.MeshStandardMaterial;
-          if (style === "dark" && sm.color) sm.color.set(color);
-          if (style === "dark" && sm.emissive) sm.emissive.set(color);
-          sm.opacity = opacity;
-        }
+    baseOpacity.current = style === "dark" ? cloudDawnOpacity(d) : CLOUD_LOOK.white.opacity;
+    if (style === "dark")
+      for (const list of styled)
+        for (const p of list)
+          for (const m of Array.isArray(p.material) ? p.material : [p.material]) {
+            const sm = m as THREE.MeshStandardMaterial;
+            if (sm.color) sm.color.set(color);
+            if (sm.emissive) sm.emissive.set(color);
+          }
+    // Opacity (base times each cloud's fade) is applied by `place`.
+    if (still) place(0);
   };
   useLayoutEffect(() => {
     lastDawn.current = -1;
@@ -199,14 +220,52 @@ function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: 
             position={[c.x, c.y, c.z]}
             scale={Math.max(c.scale, 1e-4)}
           >
-            {styled[slot.model]!.map((p, j) => (
-              <mesh key={j} geometry={p.geometry} material={p.material} renderOrder={2} castShadow={style === "white"} />
+            {styled[i]!.map((p, j) => (
+              <mesh key={j} geometry={p.geometry} material={p.material} renderOrder={2} />
             ))}
           </group>
         );
       })}
+      {blob &&
+        CLOUD_SLOTS.map((slot, i) => {
+          const c = cloudShadowSpot(cloudPlacement(slot, look, 0, islandRadius, scale, frame), DAY.sunPos);
+          return (
+            <mesh
+              key={`shadow-${i}`}
+              ref={(m) => {
+                shadows.current[i] = m;
+              }}
+              name="cloud-shadow"
+              geometry={SHADOW_DISC}
+              material={blob}
+              position={[c.x, CLOUD_SHADOW_Y, c.z]}
+              scale={[Math.max(c.rx, 1e-4), Math.max(c.rz, 1e-4), 1]}
+              renderOrder={1}
+            />
+          );
+        })}
     </group>
   );
+}
+
+/** Unit disc lying on the ground plane, for the cozy cloud shadows. */
+const SHADOW_DISC = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+
+/** Soft, light shadow blob: a radial alpha falling from CLOUD_SHADOW_OPACITY at the centre to 0. */
+function cloudShadowMaterial(): THREE.MeshBasicMaterial {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,255,255,1)");
+    g.addColorStop(0.45, "rgba(255,255,255,0.7)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  return new THREE.MeshBasicMaterial({ color: "#1f3a24", alphaMap: map, transparent: true, opacity: CLOUD_SHADOW_OPACITY, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 }
 
 function Moon({ islandRadius, scale }: { islandRadius: number; scale: number }) {

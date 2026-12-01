@@ -2,9 +2,12 @@
 // Time is always passed in (ms); equal inputs give equal outputs.
 import type { Tile } from "@core/types";
 import type { CitizenView, DistrictView, VillageViewModel } from "@core/view";
+import type { HouseState } from "@core/view";
+import { CASTLE_MODEL, KIT, modelFor } from "@core/kit";
+import { CASTLE_TILE } from "@core/layout";
 import { deriveVillagePaths, pathPolyline, tileWorld, type VillagePath } from "@core/scenery";
 import type { QualityTier } from "../state/quality";
-import { MIN_HOUSE_HEIGHT, PATH_Y, decorSpots, faceOffsetFor } from "./sceneMath";
+import { MIN_HOUSE_HEIGHT, PATH_Y, decorSpots } from "./sceneMath";
 
 type P2 = readonly [number, number];
 
@@ -24,25 +27,138 @@ export function villagerHeight(fitDistance: number): number {
 
 export interface VillagerLayout {
   height: number;
-  /** Horizontal radius of the squashed-sphere body. */
+  /** Horizontal radius of the round body. */
   bodyRadius: number;
-  /** Vertical half height of the body; it sits on the ground, centred at bodyY. */
+  /** Vertical half height of the body; it sits on the ground, centred at bodyY, and is the whole villager. */
   bodyHalfHeight: number;
   bodyY: number;
+  /** Size of the face marks (eyes, mouth, blush), drawn on the body surface toward the camera (facePlacement). */
   faceSize: number;
-  /** Face sprite centre above the ground; the face overlaps the body top a little. */
-  faceY: number;
 }
+
+/** Body radius as a share of its height: 0.5, so the round body is as wide as it is tall. */
+export const BEAN_RADIUS = 0.5;
 
 export function villagerLayout(height: number): VillagerLayout {
   return {
     height,
-    bodyRadius: 0.27 * height,
-    bodyHalfHeight: 0.22 * height,
-    bodyY: 0.22 * height,
-    faceSize: 0.6 * height,
-    faceY: 0.7 * height,
+    bodyRadius: BEAN_RADIUS * height,
+    bodyHalfHeight: 0.5 * height,
+    bodyY: 0.5 * height,
+    faceSize: 0.42 * height,
   };
+}
+
+/** Profile steps (bottom pole to top pole) and radial segments of the body's LatheGeometry. */
+export const BODY_PROFILE_STEPS = 24;
+export const BODY_RADIAL_SEGMENTS = 32;
+
+/**
+ * Round body outline as [radius, y] points from the bottom pole to the top pole, for a body of height
+ * 1 and widest radius 1 (scaled per instance by bodyRadius and height): a circle,
+ * radius(t) = sqrt(1 - (2t - 1)^2). It is 0 only at the exact poles (t = 0 and t = 1), where the
+ * outline meets the axis with a vertical tangent, so the ends close round, without a point.
+ * Pure, for the LatheGeometry in Citizen.tsx.
+ */
+export function beanProfile(steps = BODY_PROFILE_STEPS): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps; // 0 bottom, 1 top
+    const u = 2 * t - 1;
+    out.push([i === 0 || i === steps ? 0 : Math.sqrt(Math.max(0, 1 - u * u)), t]);
+  }
+  return out;
+}
+
+/**
+ * Outward unit normal of the unit body (x^2 + z^2 + (2y - 1)^2 = 1, height 1, radius 1) at a point on
+ * it, written into out. Exactly straight down and up at the poles, so the ends shade smoothly.
+ */
+export function bodyNormal(x: number, y: number, z: number, out: [number, number, number]): [number, number, number] {
+  const nx = x;
+  const ny = 2 * (2 * y - 1);
+  const nz = z;
+  const len = Math.hypot(nx, ny, nz) || 1;
+  out[0] = nx / len;
+  out[1] = ny / len;
+  out[2] = nz / len;
+  return out;
+}
+
+// ---- Face on the body surface -------------------------------------------------------------
+
+/** The face tilts up at most this far above horizontal (radians, 35 degrees). */
+export const FACE_MAX_TILT = (35 * Math.PI) / 180;
+/** The face sits this far out along its direction, as a share of the body radius there. */
+export const FACE_SURFACE_OUT = 1.01;
+
+/** One citizen body as drawn: centre, semi-axes (with squash and stretch) and orientation (heading, then roll about the local forward axis). */
+export interface BodyFrame {
+  x: number;
+  y: number;
+  z: number;
+  /** Horizontal semi-axis (bodyRadius * scale * scaleXZ). */
+  radius: number;
+  /** Vertical semi-axis (half the height * scale * scaleY). */
+  halfHeight: number;
+  heading: number;
+  roll: number;
+}
+
+export interface FaceSpot {
+  x: number;
+  y: number;
+  z: number;
+  /** Elevation of the face direction above horizontal (radians), at most FACE_MAX_TILT. */
+  tilt: number;
+  /** Distance from the body centre to the surface in the face direction. */
+  surface: number;
+}
+
+export const newFaceSpot = (): FaceSpot => ({ x: 0, y: 0, z: 0, tilt: 0, surface: 0 });
+
+/** Distance from the centre of a body to its surface along the world unit direction (ux, uy, uz). */
+export function bodySurfaceDistance(body: BodyFrame, ux: number, uy: number, uz: number): number {
+  // Into the body frame: undo the heading (about y), then the roll (about the local forward z axis).
+  const ch = Math.cos(body.heading);
+  const sh = Math.sin(body.heading);
+  const lx = ux * ch - uz * sh;
+  const lz = ux * sh + uz * ch;
+  const cs = Math.cos(body.roll);
+  const ss = Math.sin(body.roll);
+  const rx = lx * cs + uy * ss;
+  const ry = -lx * ss + uy * cs;
+  const a = Math.max(body.radius, 1e-9);
+  const b = Math.max(body.halfHeight, 1e-9);
+  return 1 / Math.sqrt((rx / a) ** 2 + (ry / b) ** 2 + (lz / a) ** 2);
+}
+
+/**
+ * Where the face goes: from the body centre toward the camera, with the elevation clamped to at
+ * most FACE_MAX_TILT above horizontal (and as far below), at FACE_SURFACE_OUT times the body's real
+ * radius in that direction (squash, stretch and roll included). `glance` turns the direction
+ * sideways by that many radians (head turns); the face stays on the surface. A camera straight above
+ * uses the body's heading. Pure and allocation-free.
+ */
+export function facePlacement(body: BodyFrame, camera: { readonly x: number; readonly y: number; readonly z: number }, out: FaceSpot, glance = 0): FaceSpot {
+  const dx = camera.x - body.x;
+  const dy = camera.y - body.y;
+  const dz = camera.z - body.z;
+  const flat = Math.hypot(dx, dz);
+  const azimuth = (flat > 1e-9 ? Math.atan2(dx, dz) : body.heading) + glance;
+  const tilt = Math.min(FACE_MAX_TILT, Math.max(-FACE_MAX_TILT, Math.atan2(dy, flat)));
+  const ce = Math.cos(tilt);
+  const ux = ce * Math.sin(azimuth);
+  const uy = Math.sin(tilt);
+  const uz = ce * Math.cos(azimuth);
+  const surface = bodySurfaceDistance(body, ux, uy, uz);
+  const r = surface * FACE_SURFACE_OUT;
+  out.x = body.x + ux * r;
+  out.y = body.y + uy * r;
+  out.z = body.z + uz * r;
+  out.tilt = tilt;
+  out.surface = surface;
+  return out;
 }
 
 /** Citizens walk on every tier; only reduced motion stands them still. */
@@ -138,13 +254,105 @@ function densify(points: readonly P2[], step = 0.08): [number, number][] {
 
 // ---- Walk network -------------------------------------------------------------------------
 
-/** No walked point comes closer than this to any house centre (houses reach about 0.73 out). */
-export const HOUSE_FOOTPRINT = 0.75;
-/** Citizens circle their house on this ring: clear of the house, inside its tile (inradius 1). */
-export const RING_RADIUS = 0.95;
+// ---- House footprints ---------------------------------------------------------------------
+
+/**
+ * XZ footprint radius of each house model: the farthest point of the model above the ground from
+ * its origin, measured from public/models/kit.glb and rounded up (tests/web/walking.test.ts re-measures it).
+ * Houses stand unrotated at their tile centre, so this circle contains every wall.
+ */
+export const MODEL_FOOTPRINT: Readonly<Record<number, number>> = {
+  ...Object.fromEntries(Array.from({ length: KIT.HOME_A_LAST - KIT.HOME_A_FIRST + 1 }, (_, i) => [KIT.HOME_A_FIRST + i, 0.56])),
+  ...Object.fromEntries(Array.from({ length: KIT.HOME_B_LAST - KIT.HOME_B_FIRST + 1 }, (_, i) => [KIT.HOME_B_FIRST + i, 0.63])),
+  [KIT.WATCHTOWER]: 0.58,
+  [KIT.BLACKSMITH]: 0.81,
+  [KIT.LUMBER_MILL]: 0.79,
+  [KIT.MARKET]: 1.06,
+  [KIT.TAVERN]: 0.77,
+  [KIT.WELL]: 0.45,
+  [KIT.WINDMILL]: 0.63,
+  [KIT.CHURCH]: 0.75,
+  [KIT.CASTLE]: 1.13,
+  [KIT.SCAFFOLDING]: 1.12,
+  [KIT.HALF_BUILT_A]: 0.59,
+  [KIT.HALF_BUILT_B]: 0.73,
+  [KIT.DESTROYED]: 0.84,
+};
+
+/** Height of each house model (top of the model above its base), measured from kit.glb and rounded up. */
+export const MODEL_HEIGHT: Readonly<Record<number, number>> = {
+  ...Object.fromEntries(Array.from({ length: KIT.HOME_A_LAST - KIT.HOME_A_FIRST + 1 }, (_, i) => [KIT.HOME_A_FIRST + i, 0.94])),
+  ...Object.fromEntries(Array.from({ length: KIT.HOME_B_LAST - KIT.HOME_B_FIRST + 1 }, (_, i) => [KIT.HOME_B_FIRST + i, 1.29])),
+  [KIT.WATCHTOWER]: 2.2,
+  [KIT.BLACKSMITH]: 0.99,
+  [KIT.LUMBER_MILL]: 1.71,
+  [KIT.MARKET]: 0.99,
+  [KIT.TAVERN]: 1.41,
+  [KIT.WELL]: 0.84,
+  [KIT.WINDMILL]: 1.47,
+  [KIT.CHURCH]: 1.66,
+  [KIT.CASTLE]: 3.99,
+  [KIT.SCAFFOLDING]: 1.31,
+  [KIT.HALF_BUILT_A]: 0.29,
+  [KIT.HALF_BUILT_B]: 0.64,
+  [KIT.DESTROYED]: 0.99,
+};
+export const heightOf = (model: number): number => MODEL_HEIGHT[model] ?? MODEL_HEIGHT[KIT.CASTLE]!;
+const LARGEST_FOOTPRINT = Math.max(...Object.values(MODEL_FOOTPRINT));
+export const footprintOf = (model: number): number => MODEL_FOOTPRINT[model] ?? LARGEST_FOOTPRINT;
+
+/** Widest villager body (at the largest villager height). */
+export const WALKER_RADIUS = villagerLayout(VILLAGER_MAX_HEIGHT).bodyRadius;
+/** Extra gap between a walking body and a house footprint. */
+export const WALK_MARGIN = 0.05;
+/** No walked point comes closer than this to the centre of a house with this model. */
+export const keepOutOf = (model: number): number => footprintOf(model) + WALKER_RADIUS + WALK_MARGIN;
+
+/** Kit model of a house state other than "normal" (same choice as HouseStates.modelForHouseState). */
+function stateModel(state: HouseState, seed: number): number | null {
+  if (state === "scaffold") return KIT.SCAFFOLDING;
+  if (state === "halfBuilt") return seed % 2 === 0 ? KIT.HALF_BUILT_A : KIT.HALF_BUILT_B;
+  if (state === "broken") return KIT.DESTROYED;
+  return null;
+}
+
+/** Kit model of every citizen's house (as Houses and HouseStates draw it), by path. */
+export function houseModels(citizens: readonly Pick<CitizenView, "path" | "seed" | "houseModel" | "districtId" | "houseState">[]): Map<string, number> {
+  const byDistrict = new Map<string, { path: string; seed: number }[]>();
+  for (const c of citizens) byDistrict.set(c.districtId, [...(byDistrict.get(c.districtId) ?? []), { path: c.path, seed: c.seed }]);
+  const out = new Map<string, number>();
+  for (const c of citizens) {
+    const model = stateModel(c.houseState ?? "normal", c.seed) ?? modelFor(c.districtId, c, byDistrict.get(c.districtId) ?? []);
+    out.set(c.path, model);
+  }
+  return out;
+}
+
+/** A house (or the castle) that walkers keep out of: no walked point is closer than `keep` to its centre. */
+export interface Obstacle {
+  tile: string;
+  x: number;
+  z: number;
+  keep: number;
+}
+
+/** Castle and every house of the view as obstacles. */
+export function houseObstacles(citizens: readonly Pick<CitizenView, "path" | "seed" | "houseModel" | "districtId" | "houseState" | "tile">[]): Obstacle[] {
+  const models = houseModels(citizens);
+  const [cx, cz] = tileWorld(CASTLE_TILE);
+  const out: Obstacle[] = [{ tile: tileKey(CASTLE_TILE), x: cx, z: cz, keep: keepOutOf(CASTLE_MODEL) }];
+  for (const c of citizens) {
+    const [x, z] = tileWorld(c.tile);
+    out.push({ tile: tileKey(c.tile), x, z, keep: keepOutOf(models.get(c.path)!) });
+  }
+  return out;
+}
+
 /** Longest stretch of a lane walked on one stroll. */
 export const MAX_LANE_STROLL = 1.8;
-const ARC_STEP = Math.PI / 10;
+const ARC_STEP = Math.PI / 16;
+/** Doors face the default camera (+z): the door spot is on the house's ring, straight in front. */
+export const DOOR_ANGLE = Math.PI / 2;
 
 const tileKey = (t: Tile): string => `${t.q},${t.r}`;
 
@@ -177,6 +385,8 @@ interface Exit {
 
 interface HouseNode {
   centre: [number, number];
+  /** Radius of the ring the citizen walks around its house: just outside the house's keep-out circle. */
+  ring: number;
   exits: Exit[];
 }
 
@@ -184,36 +394,43 @@ export interface DistrictGraph {
   districtId: string;
   houses: Map<string, HouseNode>;
   tiles: Set<string>;
+  /** Every house of the village and the castle. */
+  obstacles: readonly Obstacle[];
 }
 
 const angleOf = (p: P2, c: P2): number => Math.atan2(p[1] - c[1], p[0] - c[0]);
 
-function clearOf(p: P2, houses: readonly P2[], min = HOUSE_FOOTPRINT): boolean {
-  for (const h of houses) if (Math.hypot(p[0] - h[0], p[1] - h[1]) < min) return false;
+/** True when `p` keeps out of every house and the castle. */
+export function clearOf(p: P2, obstacles: readonly Obstacle[]): boolean {
+  for (const o of obstacles) if (Math.hypot(p[0] - o.x, p[1] - o.z) < o.keep - 1e-9) return false;
   return true;
 }
 
+/** Ring a citizen walks around a house: its own keep-out circle plus a hair, so ring chords stay clear too. */
+const ringOf = (keep: number): number => keep + 0.02;
+
 /** Walkable lanes of one district: each lane's points between the two house rings, if all clear and inside the district. */
-export function districtGraph(districtId: string, tiles: readonly Tile[], paths: readonly VillagePath[], allHouses: readonly P2[]): DistrictGraph {
+export function districtGraph(districtId: string, tiles: readonly Tile[], paths: readonly VillagePath[], obstacles: readonly Obstacle[]): DistrictGraph {
   const tileSet = new Set(tiles.map(tileKey));
+  const keeps = new Map(obstacles.map((o) => [o.tile, o.keep]));
   const houses = new Map<string, HouseNode>();
-  for (const t of tiles) houses.set(tileKey(t), { centre: tileWorld(t), exits: [] });
+  for (const t of tiles) houses.set(tileKey(t), { centre: tileWorld(t), ring: ringOf(keeps.get(tileKey(t)) ?? keepOutOf(-1)), exits: [] });
   const inside = (p: P2): boolean => tileSet.has(tileKey(worldToTile(p[0], p[1])));
   for (const path of paths) {
     if (path.districtId !== districtId) continue;
     const a = houses.get(tileKey(path.from));
     if (!a) continue;
     const pts = densify(pathPolyline(path));
-    const i = pts.findIndex((p) => Math.hypot(p[0] - a.centre[0], p[1] - a.centre[1]) >= RING_RADIUS);
+    const i = pts.findIndex((p) => Math.hypot(p[0] - a.centre[0], p[1] - a.centre[1]) >= a.ring);
     if (i < 0) continue;
     if (path.kind === "lane") {
       const b = houses.get(tileKey(path.to));
       if (!b) continue;
       let j = pts.length - 1;
-      while (j >= 0 && Math.hypot(pts[j]![0] - b.centre[0], pts[j]![1] - b.centre[1]) < RING_RADIUS) j--;
+      while (j >= 0 && Math.hypot(pts[j]![0] - b.centre[0], pts[j]![1] - b.centre[1]) < b.ring) j--;
       if (j < i) continue;
       const seg = pts.slice(i, j + 1);
-      if (!seg.every((p) => clearOf(p, allHouses) && inside(p))) continue;
+      if (!seg.every((p) => clearOf(p, obstacles) && inside(p))) continue;
       const end = seg[seg.length - 1]!;
       a.exits.push({ to: tileKey(path.to), angle: angleOf(seg[0]!, a.centre), toAngle: angleOf(end, b.centre), points: seg });
       b.exits.push({ to: tileKey(path.from), angle: angleOf(end, b.centre), toAngle: angleOf(seg[0]!, a.centre), points: [...seg].reverse() });
@@ -222,7 +439,7 @@ export function districtGraph(districtId: string, tiles: readonly Tile[], paths:
       let walked = 0;
       for (let k = i; k < pts.length; k++) {
         const p = pts[k]!;
-        if (!clearOf(p, allHouses) || !inside(p)) break;
+        if (!clearOf(p, obstacles) || !inside(p)) break;
         if (seg.length > 0) walked += Math.hypot(p[0] - seg[seg.length - 1]![0], p[1] - seg[seg.length - 1]![1]);
         if (walked > MAX_LANE_STROLL) break;
         seg.push(p);
@@ -231,20 +448,55 @@ export function districtGraph(districtId: string, tiles: readonly Tile[], paths:
     }
   }
   for (const h of houses.values()) h.exits.sort((x, y) => x.angle - y.angle || (x.to ?? "").localeCompare(y.to ?? ""));
-  return { districtId, houses, tiles: tileSet };
+  return { districtId, houses, tiles: tileSet, obstacles };
 }
 
 /** Ring points from angle a0 to a1 (excluding a0), the short way unless `turn` (signed radians) is given. */
-function arc(centre: P2, a0: number, a1: number, turn?: number): [number, number][] {
+function arc(centre: P2, radius: number, a0: number, a1: number, turn?: number): [number, number][] {
   let d = turn ?? Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
   if (turn === undefined && Math.abs(d) < 1e-9) d = 0;
   const n = Math.max(1, Math.ceil(Math.abs(d) / ARC_STEP));
   const out: [number, number][] = [];
   for (let k = 1; k <= n; k++) {
     const a = a0 + (d * k) / n;
-    out.push([centre[0] + Math.cos(a) * RING_RADIUS, centre[1] + Math.sin(a) * RING_RADIUS]);
+    out.push([centre[0] + Math.cos(a) * radius, centre[1] + Math.sin(a) * radius]);
   }
   return out;
+}
+
+/** A clear way round a ring from a0 to a1: the short way if clear, else the long way, else null. */
+function clearArc(centre: P2, radius: number, a0: number, a1: number, obstacles: readonly Obstacle[]): [number, number][] | null {
+  const short = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
+  for (const turn of [short, short - Math.sign(short || 1) * Math.PI * 2]) {
+    const pts = arc(centre, radius, a0, a1, turn);
+    if (pts.every((p) => clearOf(p, obstacles))) return pts;
+  }
+  return null;
+}
+
+/** The clear start of a run of points (up to the first one that enters a house). */
+function clearPrefix(points: readonly P2[], obstacles: readonly Obstacle[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const p of points) {
+    if (!clearOf(p, obstacles)) break;
+    out.push([p[0], p[1]]);
+  }
+  return out;
+}
+
+/** Door spot of a house: on its ring, straight in front if clear, else the nearest clear angle. */
+function doorOf(centre: P2, radius: number, obstacles: readonly Obstacle[]): { door: [number, number]; angle: number; onRing: boolean } {
+  // Hemmed in on the ring by bigger neighbours: step outward to the nearest clear spot (and stay there).
+  for (let step = 0; step <= 25; step++) {
+    const r = radius + step * 0.1;
+    const at = (a: number): [number, number] => [centre[0] + Math.cos(a) * r, centre[1] + Math.sin(a) * r];
+    for (let k = 0; k <= 24; k++)
+      for (const s of k === 0 ? [1] : [1, -1]) {
+        const a = DOOR_ANGLE + (s * k * Math.PI) / 24;
+        if (clearOf(at(a), obstacles)) return { door: at(a), angle: a, onRing: step === 0 };
+      }
+  }
+  return { door: [centre[0], centre[1] + radius], angle: DOOR_ANGLE, onRing: true };
 }
 
 function capLine(points: readonly P2[], max: number): [number, number][] {
@@ -279,14 +531,115 @@ export const GATHER_RADIUS = 0.42;
 export const SHIVER_AMPLITUDE = 0.018;
 export const WALK_BOB = 0.03;
 export const GATHER_HOP = 0.08;
-const STRIDE = 0.14;
-const TURN_SECONDS = 0.6;
+/** Distance of one step; steps per second follow the walking speed. */
+export const STRIDE = 0.14;
+/** A half turn (pi) takes this long, so a turn is at most pi / 0.8 = 3.9 rad/s. */
+const TURN_SECONDS = 0.8;
+/** The turnaround at a pause starts this long before the citizen stops. */
+const PRE_TURN = 0.2;
+/** Heading looks this far ahead along the line, so citizens start turning shortly before a corner. */
+const LOOK_AHEAD = 0.12;
+
+// ---- Easing, gait and turning (pure; all time is passed in) -------------------------------
+
+/** Starts and stops ramp the speed up or down over this long (smoothstep velocity). */
+export const EASE_SECONDS = 0.32;
+/** Turning is never faster than this (rad/s). */
+export const MAX_TURN_RATE = 4;
+/** Sideways roll per step (radians at full walking speed). */
+export const SWAY_ROLL = 0.06;
+/** Squash at landing (scaleY 1 - SQUASH) and stretch in the air (scaleY 1 + STRETCH), at full walking speed. */
+export const SQUASH = 0.08;
+export const STRETCH = 0.04;
+/** Widest the body gets when squashed (scaleXZ at the deepest squash). */
+export const SQUASH_WIDEST = 1 / Math.sqrt(1 - SQUASH);
+
+/** Real seconds for a walk of T seconds at steady speed, plus the eased start and stop. */
+export const easedDuration = (T: number): number => (T > 0 ? T + EASE_SECONDS : 0);
+
+const rampArea = (u: number): number => u * u * u - (u * u * u * u) / 2;
+const rampRate = (u: number): number => u * u * (3 - 2 * u);
+
+/**
+ * Walk time covered after `e` real seconds of an eased walk of `T` steady seconds (0 to T over
+ * easedDuration(T)). Its rate (easedRate) rises from 0 to 1 by smoothstep, holds, and falls back to 0,
+ * so speed never jumps. Short walks peak below full speed.
+ */
+export function easedTime(T: number, e: number): number {
+  const D = easedDuration(T);
+  if (D <= 0 || e <= 0) return 0;
+  if (e >= D) return T;
+  const r = Math.min(EASE_SECONDS, D / 2);
+  const vp = T / (D - r);
+  if (e < r) return vp * r * rampArea(e / r);
+  if (e <= D - r) return vp * (r / 2 + (e - r));
+  return T - vp * r * rampArea((D - e) / r);
+}
+
+/** Rate of easedTime (0 at rest, 1 at full walking speed). */
+export function easedRate(T: number, e: number): number {
+  const D = easedDuration(T);
+  if (D <= 0 || e <= 0 || e >= D) return 0;
+  const r = Math.min(EASE_SECONDS, D / 2);
+  const vp = T / (D - r);
+  if (e < r) return vp * rampRate(e / r);
+  if (e <= D - r) return vp;
+  return vp * rampRate((D - e) / r);
+}
+
+/** Shortest signed angle from a to b, in (-pi, pi]. */
+export const angleDelta = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+/** Heading after turning from `current` toward `target` for dt seconds, the short way, at most maxRate rad/s. */
+export function turnToward(current: number, target: number, dt: number, maxRate = MAX_TURN_RATE): number {
+  const d = angleDelta(current, target);
+  const step = Math.max(0, maxRate * dt);
+  const h = current + Math.min(Math.max(d, -step), step);
+  return Math.atan2(Math.sin(h), Math.cos(h));
+}
+
+export interface GaitShape {
+  /** Lift above the ground from the step bounce. */
+  bob: number;
+  /** Sideways roll (radians). */
+  sway: number;
+  scaleY: number;
+  /** Horizontal scale, 1 / sqrt(scaleY): the volume stays the same. */
+  scaleXZ: number;
+}
+
+export const newGaitShape = (): GaitShape => ({ bob: 0, sway: 0, scaleY: 1, scaleXZ: 1 });
+
+/**
+ * Bounce, sway, squash and stretch of one step. `stride` is the step phase (pi per step), `gait` the
+ * walking speed as a share of full speed (0 standing, 1 full). Standing still or reduced motion: none.
+ */
+export function gaitShape(stride: number, gait: number, limp: boolean, reducedMotion: boolean, out: GaitShape = newGaitShape()): GaitShape {
+  const g = reducedMotion || !(gait > 0) ? 0 : Math.min(gait, 1);
+  if (g === 0) {
+    out.bob = 0;
+    out.sway = 0;
+    out.scaleY = 1;
+    out.scaleXZ = 1;
+    return out;
+  }
+  const air = Math.abs(Math.sin(stride));
+  const odd = ((Math.floor(stride / Math.PI) % 2) + 2) % 2 === 1;
+  out.bob = air * WALK_BOB * g * (limp && odd ? 0.35 : 1);
+  out.sway = Math.sin(stride) * SWAY_ROLL * g;
+  const land = (1 - air) * (1 - air);
+  out.scaleY = 1 + g * (STRETCH * air - SQUASH * land);
+  out.scaleXZ = 1 / Math.sqrt(out.scaleY);
+  return out;
+}
 
 export interface CitizenRoute {
   seed: number;
   centre: [number, number];
   door: [number, number];
   doorAngle: number;
+  /** Radius of the ring the door and the house loops sit on. */
+  ring: number;
   /** Strolls: each starts at the door and ends at a spot near the house. */
   out: Line[];
   back: Line[];
@@ -297,6 +650,8 @@ export interface CitizenRoute {
   /** Length of one full round of every stroll (seconds), and this citizen's offset into it. */
   period: number;
   phase: number;
+  /** Seeded offset of the step phase, so neighbours do not bounce in step. */
+  stepPhase: number;
 }
 
 function hash01(seed: number, salt: number): number {
@@ -307,16 +662,23 @@ function hash01(seed: number, salt: number): number {
 }
 
 /** Strolls of one citizen: out along each walkable lane of its house, and two loops around its own ring. */
-export function citizenRoute(citizen: Pick<CitizenView, "tile" | "seed" | "houseState">, graph: DistrictGraph): CitizenRoute {
+export function citizenRoute(citizen: Pick<CitizenView, "tile" | "seed">, graph: DistrictGraph): CitizenRoute {
   const centre = tileWorld(citizen.tile);
-  const [ox, oz] = faceOffsetFor(citizen.houseState ?? "normal");
-  const door: [number, number] = [centre[0] + ox, centre[1] + oz];
-  const doorAngle = Math.atan2(oz, ox);
   const node = graph.houses.get(tileKey(citizen.tile));
+  const ring = node?.ring ?? ringOf(keepOutOf(-1));
+  const obstacles = graph.obstacles;
+  const { door, angle: doorAngle, onRing } = doorOf(centre, ring, obstacles);
   const strolls: [number, number][][] = [];
-  for (const exit of node?.exits ?? []) strolls.push([door, ...arc(centre, doorAngle, exit.angle), ...capLine(exit.points, MAX_LANE_STROLL)]);
-  strolls.push([door, ...arc(centre, doorAngle, doorAngle, 2.2)]);
-  strolls.push([door, ...arc(centre, doorAngle, doorAngle, -2.0)]);
+  for (const exit of onRing ? (node?.exits ?? []) : []) {
+    const around = clearArc(centre, ring, doorAngle, exit.angle, obstacles);
+    if (around) strolls.push([door, ...around, ...capLine(exit.points, MAX_LANE_STROLL)]);
+  }
+  // Loops round the own ring, cut short where a neighbour's house is in the way.
+  for (const turn of onRing ? [2.2, -2.0] : []) {
+    const loop = clearPrefix(arc(centre, ring, doorAngle, doorAngle, turn), obstacles);
+    if (loop.length >= 3) strolls.push([door, ...loop]);
+  }
+  if (strolls.length === 0) strolls.push([door]);
   const seed = citizen.seed;
   // A seeded rotation of the order, so neighbours do not take the same stroll first.
   const start = Math.floor(hash01(seed, 7) * strolls.length);
@@ -327,8 +689,8 @@ export function citizenRoute(citizen: Pick<CitizenView, "tile" | "seed" | "house
   const spotPause = out.map((_, k) => 0.9 + 1.9 * hash01(seed, 10 + k));
   const doorPause = out.map((_, k) => 0.7 + 2.3 * hash01(seed, 40 + k));
   let period = 0;
-  out.forEach((l, k) => (period += (2 * l.length) / speed + spotPause[k]! + doorPause[k]!));
-  return { seed, centre, door, doorAngle, out, back, spotPause, doorPause, speed, period, phase: hash01(seed, 3) * period };
+  out.forEach((l, k) => (period += 2 * easedDuration(l.length / speed) + spotPause[k]! + doorPause[k]!));
+  return { seed, centre, door, doorAngle, ring, out, back, spotPause, doorPause, speed, period, phase: hash01(seed, 3) * period, stepPhase: hash01(seed, 5) * Math.PI };
 }
 
 type Segment = "out" | "spot" | "back" | "door";
@@ -344,7 +706,7 @@ interface TimelinePoint {
 function timelineAt(route: CitizenRoute, tMs: number, out: TimelinePoint): TimelinePoint {
   let u = (((tMs / 1000 + route.phase) % route.period) + route.period) % route.period;
   for (let k = 0; k < route.out.length; k++) {
-    const walk = route.out[k]!.length / route.speed;
+    const walk = easedDuration(route.out[k]!.length / route.speed);
     const parts: [Segment, number][] = [["out", walk], ["spot", route.spotPause[k]!], ["back", walk], ["door", route.doorPause[k]!]];
     for (const [seg, d] of parts) {
       if (u < d || (k === route.out.length - 1 && seg === "door")) {
@@ -368,7 +730,7 @@ function timelineAt(route: CitizenRoute, tMs: number, out: TimelinePoint): Timel
 function nextDoorMs(route: CitizenRoute, tMs: number): number {
   const p = timelineAt(route, tMs, { k: 0, seg: "door", local: 0, left: 0 });
   if (p.seg === "door") return tMs;
-  const walk = route.out[p.k]!.length / route.speed;
+  const walk = easedDuration(route.out[p.k]!.length / route.speed);
   const rest = p.seg === "out" ? p.left + route.spotPause[p.k]! + walk : p.seg === "spot" ? p.left + walk : p.left;
   return tMs + rest * 1000;
 }
@@ -409,14 +771,23 @@ export interface CitizenPose {
   z: number;
   /** Rotation about y; 0 faces +z (toward the default camera). */
   heading: number;
+  /** Total lift: the step bounce plus any hop (gathering by the lantern). */
   bob: number;
+  /** Lift from hops only (not from walking steps). */
+  hop: number;
+  /** Walking speed as a share of full speed, 0 standing to 1; eases in and out of starts and stops. */
+  gait: number;
+  /** Step phase in radians (pi per step), from the distance walked and the seed. */
+  stride: number;
+  /** Uneven steps (Sick citizens limping home). */
+  limp: boolean;
   scale: number;
   visible: boolean;
   /** Head turn for glancing around, -1 to 1 (shifts the face sideways). */
   look: number;
 }
 
-export const newPose = (): CitizenPose => ({ x: 0, y: PATH_Y, z: 0, heading: 0, bob: 0, scale: 1, visible: true, look: 0 });
+export const newPose = (): CitizenPose => ({ x: 0, y: PATH_Y, z: 0, heading: 0, bob: 0, hop: 0, gait: 0, stride: 0, limp: false, scale: 1, visible: true, look: 0 });
 
 interface Home {
   line: Line | null;
@@ -424,12 +795,12 @@ interface Home {
 }
 
 const scratchSample: Sample = { x: 0, z: 0, dx: 0, dz: 1 };
+const scratchAhead: Sample = { x: 0, z: 0, dx: 0, dz: 1 };
 const scratchTimeline: TimelinePoint = { k: 0, seg: "door", local: 0, left: 0 };
+const scratchShape: GaitShape = newGaitShape();
 
-const lerpAngle = (a: number, b: number, t: number): number => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(Math.max(t, 0), 1);
+const lerpAngle = (a: number, b: number, t: number): number => a + angleDelta(a, b) * Math.min(Math.max(t, 0), 1);
 const headingOf = (dx: number, dz: number, fallback: number): number => (Math.abs(dx) + Math.abs(dz) < 1e-9 ? fallback : Math.atan2(dx, dz));
-const walkBob = (s: number): number => Math.abs(Math.sin((Math.PI * s) / STRIDE)) * WALK_BOB;
-const limpBob = (s: number): number => walkBob(s) * (Math.floor(s / STRIDE) % 2 === 1 ? 0.35 : 1);
 /** Uneven limp: distance after `tau` seconds at average speed v; its speed swings but never stops. */
 const limpDistance = (v: number, tau: number): number => v * tau + ((0.3 * v) / (Math.PI * 2.8)) * Math.sin(Math.PI * 2.8 * tau);
 
@@ -439,41 +810,61 @@ function atDoor(route: CitizenRoute, out: CitizenPose): void {
   out.heading = 0;
 }
 
+/** Heading at distance s along a line, looking a little ahead so corners are anticipated. No allocation. */
+function lineHeading(line: Line, s: number, fallback: number): number {
+  sampleLine(line, s, scratchSample);
+  sampleLine(line, Math.min(s + LOOK_AHEAD, line.length), scratchAhead);
+  const dx = scratchAhead.x - scratchSample.x;
+  const dz = scratchAhead.z - scratchSample.z;
+  if (dx * dx + dz * dz > 1e-8) return Math.atan2(dx, dz);
+  return headingOf(scratchSample.dx, scratchSample.dz, fallback);
+}
+
 function onLine(line: Line, s: number, out: CitizenPose): void {
+  out.heading = lineHeading(line, s, out.heading);
   sampleLine(line, s, scratchSample);
   out.x = scratchSample.x;
   out.z = scratchSample.z;
-  out.heading = headingOf(scratchSample.dx, scratchSample.dz, out.heading);
+}
+
+/** Walking at distance s with gait g: the step phase and the bounce that goes with it. */
+function stepping(route: CitizenRoute, s: number, g: number, limp: boolean, out: CitizenPose): void {
+  out.gait = g;
+  out.limp = limp;
+  out.stride = (Math.PI * s) / STRIDE + route.stepPhase;
+  out.bob = out.hop + gaitShape(out.stride, g, limp, false, scratchShape).bob;
 }
 
 function strollPose(route: CitizenRoute, tMs: number, out: CitizenPose, home?: Home): void {
   const p = timelineAt(route, tMs, scratchTimeline);
   const line = route.out[p.k]!;
   const back = route.back[p.k]!;
-  const s = p.local * route.speed;
-  if (p.seg === "out") {
-    onLine(line, s, out);
-    out.bob = walkBob(s);
-    if (home) home.line = subLine(back, line.length - s, back.length);
+  const T = line.length / route.speed;
+  if (p.seg === "out" || p.seg === "back") {
+    const walking = p.seg === "out" ? line : back;
+    const s = route.speed * easedTime(T, p.local);
+    onLine(walking, s, out);
+    stepping(route, s, easedRate(T, p.local), false, out);
+    if (p.left < PRE_TURN) {
+      // Start turning just before stopping: round at the spot, toward the camera at the door.
+      const u = (PRE_TURN - p.left) / TURN_SECONDS;
+      out.heading = p.seg === "out" ? lerpAngle(out.heading, out.heading + Math.PI, u) : lerpAngle(out.heading, 0, u);
+    }
+    if (home) home.line = p.seg === "out" ? subLine(back, line.length - s, back.length) : subLine(back, s, back.length);
   } else if (p.seg === "spot") {
     onLine(line, line.length, out);
     const outHeading = out.heading;
     // Turn around, then glance about before walking back.
-    out.heading = lerpAngle(outHeading, outHeading + Math.PI, p.local / TURN_SECONDS);
+    out.heading = lerpAngle(outHeading, outHeading + Math.PI, (p.local + PRE_TURN) / TURN_SECONDS);
     out.look = Math.sin(p.local * 2.3 + route.seed) * Math.min(1, p.local / TURN_SECONDS) * 0.6;
     if (home) home.line = back;
-  } else if (p.seg === "back") {
-    onLine(back, s, out);
-    out.bob = walkBob(s);
-    if (home) home.line = subLine(back, s, back.length);
   } else {
-    onLine(back, back.length, out);
-    const arrive = out.heading;
+    const arrive = lineHeading(back, back.length, 0);
     atDoor(route, out);
     const next = route.out[(p.k + 1) % route.out.length]!;
-    sampleLine(next, 0, scratchSample);
-    const leave = headingOf(scratchSample.dx, scratchSample.dz, 0);
-    out.heading = p.left < TURN_SECONDS ? lerpAngle(0, leave, 1 - p.left / TURN_SECONDS) : lerpAngle(arrive, 0, p.local / TURN_SECONDS);
+    const leave = lineHeading(next, 0, 0);
+    const faced = lerpAngle(arrive, 0, (p.local + PRE_TURN) / TURN_SECONDS);
+    out.heading = p.left < TURN_SECONDS ? lerpAngle(faced, leave, 1 - p.left / TURN_SECONDS) : faced;
     if (home) home.line = null;
   }
 }
@@ -481,6 +872,10 @@ function strollPose(route: CitizenRoute, tMs: number, out: CitizenPose, home?: H
 function evaluate(route: CitizenRoute, st: MotionState, tMs: number, out: CitizenPose, home?: Home): void {
   out.y = PATH_Y;
   out.bob = 0;
+  out.hop = 0;
+  out.gait = 0;
+  out.stride = route.stepPhase;
+  out.limp = false;
   out.scale = 1;
   out.visible = true;
   out.look = 0;
@@ -506,12 +901,15 @@ function evaluate(route: CitizenRoute, st: MotionState, tMs: number, out: Citize
     e -= fade;
   }
   if (st.home && st.home.length > 0) {
-    const v = st.mood === "sick" ? route.speed * SICK_SPEED_FACTOR : st.mood === "huddle" ? SCURRY_SPEED : route.speed;
-    const dur = st.home.length / v;
+    const sick = st.mood === "sick";
+    const v = sick ? route.speed * SICK_SPEED_FACTOR : st.mood === "huddle" ? SCURRY_SPEED : route.speed;
+    const T = st.home.length / v;
+    const dur = easedDuration(T);
     if (e < dur) {
-      const s = st.mood === "sick" ? Math.min(limpDistance(v, e), st.home.length) : v * e;
+      const tau = easedTime(T, e);
+      const s = sick ? (limpDistance(v, tau) * st.home.length) / limpDistance(v, T) : v * tau;
       onLine(st.home, s, out);
-      out.bob = st.mood === "sick" ? limpBob(s) : walkBob(s);
+      stepping(route, s, easedRate(T, e), sick, out);
       if (home) home.line = subLine(st.home, s, st.home.length);
       return;
     }
@@ -542,11 +940,12 @@ function evaluate(route: CitizenRoute, st: MotionState, tMs: number, out: Citize
   }
   if (st.gather) {
     const g = st.gather;
-    const travel = g.line.length / TROT_SPEED;
+    const T = g.line.length / TROT_SPEED;
+    const travel = easedDuration(T);
     if (e < travel) {
-      const s = e * TROT_SPEED;
+      const s = TROT_SPEED * easedTime(T, e);
       onLine(g.line, s, out);
-      out.bob = walkBob(s);
+      stepping(route, s, easedRate(T, e), false, out);
       if (home) home.line = subLine(g.rev, g.line.length - s, g.rev.length);
       return;
     }
@@ -554,15 +953,16 @@ function evaluate(route: CitizenRoute, st: MotionState, tMs: number, out: Citize
     if (e < GATHER_MS / 1000) {
       onLine(g.line, g.line.length, out);
       out.heading = headingOf(g.lantern[0] - out.x, g.lantern[1] - out.z, 0);
-      out.bob = Math.abs(Math.sin(tSec * 6.5 + (route.seed % 13))) * GATHER_HOP;
+      out.hop = Math.abs(Math.sin(tSec * 6.5 + (route.seed % 13))) * GATHER_HOP;
+      out.bob = out.hop;
       if (home) home.line = g.rev;
       return;
     }
     e -= GATHER_MS / 1000;
     if (e < travel) {
-      const s = e * TROT_SPEED;
+      const s = TROT_SPEED * easedTime(T, e);
       onLine(g.rev, s, out);
-      out.bob = walkBob(s);
+      stepping(route, s, easedRate(T, e), false, out);
       if (home) home.line = subLine(g.rev, s, g.rev.length);
       return;
     }
@@ -580,7 +980,7 @@ function evaluate(route: CitizenRoute, st: MotionState, tMs: number, out: Citize
 }
 
 /**
- * Pose of a citizen at `tMs`: world x/y/z, heading, bob, scale and visibility. Pure. With reduced
+ * Pose of a citizen at `tMs`: world x/y/z, heading, bob, gait, scale and visibility. Pure. With reduced
  * motion the citizen stands still at its door, and a Sick citizen is simply inside (an instant cut).
  */
 export function citizenPose(route: CitizenRoute, state: MotionState, tMs: number, reducedMotion: boolean, out: CitizenPose = newPose()): CitizenPose {
@@ -588,6 +988,10 @@ export function citizenPose(route: CitizenRoute, state: MotionState, tMs: number
     atDoor(route, out);
     out.y = PATH_Y;
     out.bob = 0;
+    out.hop = 0;
+    out.gait = 0;
+    out.stride = 0;
+    out.limp = false;
     out.look = 0;
     out.visible = state.mood !== "sick";
     out.scale = out.visible ? 1 : 0;
@@ -623,14 +1027,14 @@ export function lanternPosition(houseTiles: readonly Tile[]): [number, number] |
 }
 
 /** The `index`th of `count` places in a half circle in front of the lantern, pushed clear of houses. */
-export function gatherSpot(lantern: P2, index: number, count: number, houses: readonly P2[]): [number, number] {
+export function gatherSpot(lantern: P2, index: number, count: number, obstacles: readonly Obstacle[]): [number, number] {
   const a = Math.PI * (0.15 + (0.7 * (index + 0.5)) / Math.max(count, 1));
   const r = GATHER_RADIUS + (index % 2) * 0.12;
   let p: [number, number] = [lantern[0] + Math.cos(a) * r, lantern[1] + Math.sin(a) * r];
-  for (const h of houses) {
-    const d = Math.hypot(p[0] - h[0], p[1] - h[1]);
-    const min = HOUSE_FOOTPRINT + 0.03;
-    if (d < min && d > 1e-6) p = [h[0] + ((p[0] - h[0]) / d) * min, h[1] + ((p[1] - h[1]) / d) * min];
+  for (const o of obstacles) {
+    const d = Math.hypot(p[0] - o.x, p[1] - o.z);
+    const min = o.keep + 0.03;
+    if (d < min && d > 1e-6) p = [o.x + ((p[0] - o.x) / d) * min, o.z + ((p[1] - o.z) / d) * min];
   }
   return p;
 }
@@ -649,22 +1053,32 @@ export function gatherPlan(route: CitizenRoute, citizenTile: Tile, graph: Distri
       queue.push(exit.to);
     }
   }
-  let pts: [number, number][];
-  if (!prev.has(goal)) {
-    // No clear way there: celebrate right at the own door.
-    pts = [route.door];
-  } else {
+  // No clear way there: celebrate right at the own door.
+  let pts: [number, number][] = [route.door];
+  if (prev.has(goal)) {
     const hops: Exit[] = [];
     for (let k = goal; prev.get(k); k = prev.get(k)!.node) hops.unshift(prev.get(k)!.exit);
-    pts = [route.door];
+    const way: [number, number][] = [route.door];
     let angle = route.doorAngle;
-    let centre: P2 = route.centre;
+    let node = graph.houses.get(from);
+    // A door stepped off the ring (hemmed in by neighbours) has no clear way round: stay there.
+    let ok = node !== undefined && Math.hypot(route.door[0] - node.centre[0], route.door[1] - node.centre[1]) <= node.ring + 1e-6;
     for (const hop of hops) {
-      pts.push(...arc(centre, angle, hop.angle), ...hop.points);
-      centre = graph.houses.get(hop.to!)!.centre;
+      const around = node && clearArc(node.centre, node.ring, angle, hop.angle, graph.obstacles);
+      if (!around) {
+        ok = false;
+        break;
+      }
+      way.push(...around, ...hop.points);
+      node = graph.houses.get(hop.to!);
       angle = hop.toAngle;
     }
-    pts.push(...arc(centre, angle, angleOf(spot, centre)), [spot[0], spot[1]]);
+    if (ok && node) {
+      const around = clearArc(node.centre, node.ring, angle, angleOf(spot, node.centre), graph.obstacles);
+      const last = around?.[around.length - 1] ?? way[way.length - 1]!;
+      const final = densify([last, spot]);
+      if (around && clearOf(spot, graph.obstacles) && final.every((p) => clearOf(p, graph.obstacles))) pts = [...way, ...around, [spot[0], spot[1]]];
+    }
   }
   const line = makeLine(pts);
   return { line, rev: reverseLine(line), lantern: [lantern[0], lantern[1]] };
@@ -677,7 +1091,8 @@ export interface WalkNetwork {
   graphs: Map<string, DistrictGraph>;
   /** House tiles of each district in its citizen order (FreedDecor's order). */
   districtTiles: Map<string, Tile[]>;
-  houses: [number, number][];
+  /** Every house and the castle, with their keep-out radii. */
+  obstacles: Obstacle[];
 }
 
 /** Paths, walk graphs and a route for every citizen of the view. */
@@ -685,15 +1100,15 @@ export function walkNetwork(view: Pick<VillageViewModel, "citizens" | "districts
   const byPath = new Map(view.citizens.map((c) => [c.path, c]));
   const districtTiles = new Map(view.districts.map((d) => [d.id, d.citizenPaths.flatMap((p) => (byPath.has(p) ? [byPath.get(p)!.tile] : []))]));
   const paths = deriveVillagePaths(view.districts.map((d) => ({ id: d.id, seedAnchor: d.seedAnchor, citizenTiles: districtTiles.get(d.id) ?? [] })));
-  const houses = view.citizens.map((c) => tileWorld(c.tile));
+  const obstacles = houseObstacles(view.citizens);
   const graphs = new Map<string, DistrictGraph>();
-  for (const [id, tiles] of districtTiles) graphs.set(id, districtGraph(id, tiles, paths, houses));
+  for (const [id, tiles] of districtTiles) graphs.set(id, districtGraph(id, tiles, paths, obstacles));
   const routes = new Map<string, CitizenRoute>();
   for (const c of view.citizens) {
-    const graph = graphs.get(c.districtId) ?? districtGraph(c.districtId, [c.tile], [], houses);
+    const graph = graphs.get(c.districtId) ?? districtGraph(c.districtId, [c.tile], [], obstacles);
     routes.set(c.path, citizenRoute(c, graph));
   }
-  return { routes, graphs, districtTiles, houses };
+  return { routes, graphs, districtTiles, obstacles };
 }
 
 /** Gathering plans for every citizen of a newly Freed district. */
@@ -708,8 +1123,295 @@ export function districtGathering(network: WalkNetwork, view: Pick<VillageViewMo
   const byPath = new Map(view.citizens.map((c) => [c.path, c]));
   const members = district.citizenPaths.filter((p) => byPath.has(p) && network.routes.has(p));
   members.forEach((path, i) => {
-    const spot = gatherSpot(lantern, i, members.length, network.houses);
+    const spot = gatherSpot(lantern, i, members.length, network.obstacles);
     out.set(path, gatherPlan(network.routes.get(path)!, byPath.get(path)!.tile, graph, lanternTile, lantern, spot));
   });
   return out;
+}
+
+// ---- Crowding: citizens never pass through each other ---------------------------------------
+
+/** Gap kept between two bodies on top of their widest (squashed) radii. */
+export const CROWD_MARGIN = 0.02;
+/** Closest two visible citizens' centres ever come: two squashed bodies plus the margin. */
+export const crowdDistance = (bodyRadius: number): number => 2 * bodyRadius * SQUASH_WIDEST + CROWD_MARGIN;
+/** Farthest a citizen steps aside off its lane, and how fast it steps aside (world units per second). */
+export const MAX_OFFSET = 0.2;
+export const OFFSET_SPEED = 0.45;
+/** No citizen ever moves faster than this (world units per second): no teleports. */
+export const MAX_CROWD_SPEED = 1.6;
+/** Frames longer than this count as this long, so a stalled tab does not fling citizens. */
+export const CROWD_MAX_DT_MS = 100;
+/** Crowding may use this much of the walk margin: still clear of every measured footprint plus a body. */
+export const CROWD_WALL_SLACK = 0.03;
+/** How far ahead (ms of the citizen's own clock) it looks for someone in the way. */
+const CROWD_LOOK_MS = 400;
+const COMFORT = 0.1;
+const SLOW_RATE = 0.25;
+/** After waiting this long the own clock runs on, so a jam can never last. */
+const HOLD_ESCAPE_S = 2;
+const BUCKETS = 1024;
+
+/** Per-citizen crowding state, index-aligned with the citizen list. Reused every frame (no allocation). */
+export interface Crowd {
+  n: number;
+  /** Indices in right-of-way order: lower seed first. */
+  order: Int32Array;
+  /** Each citizen's own clock (ms); it stops while the citizen waits. */
+  clock: Float64Array;
+  /** Own clock rate 0..1: eases down when someone is in the way ahead, and back up when clear. */
+  rate: Float64Array;
+  /** Sideways offset off the lane (positive: right of the heading) and the side it steps to (-1, 0, 1). */
+  offset: Float64Array;
+  side: Int8Array;
+  /** Shown heading: turns toward the pose heading at most MAX_TURN_RATE. */
+  heading: Float64Array;
+  x: Float64Array;
+  z: Float64Array;
+  visible: Uint8Array;
+  /** Seconds spent waiting in a row. */
+  held: Float64Array;
+  head: Int32Array;
+  next: Int32Array;
+  cell: number;
+}
+
+export function createCrowd(seeds: readonly number[], clockMs: number): Crowd {
+  const n = seeds.length;
+  const order = Int32Array.from(seeds.map((_, i) => i).sort((a, b) => seeds[a]! - seeds[b]! || a - b));
+  return {
+    n,
+    order,
+    clock: new Float64Array(n).fill(clockMs),
+    rate: new Float64Array(n).fill(1),
+    offset: new Float64Array(n),
+    side: new Int8Array(n),
+    heading: new Float64Array(n),
+    x: new Float64Array(n),
+    z: new Float64Array(n),
+    visible: new Uint8Array(n),
+    held: new Float64Array(n),
+    head: new Int32Array(BUCKETS).fill(-1),
+    next: new Int32Array(n).fill(-1),
+    cell: 1,
+  };
+}
+
+/** Copy citizen `i` of one crowd to slot `j` of another (when the citizen list changes). */
+export function copyCrowdEntry(from: Crowd, i: number, to: Crowd, j: number): void {
+  to.clock[j] = from.clock[i]!;
+  to.rate[j] = from.rate[i]!;
+  to.offset[j] = from.offset[i]!;
+  to.side[j] = from.side[i]!;
+  to.heading[j] = from.heading[i]!;
+  to.x[j] = from.x[i]!;
+  to.z[j] = from.z[i]!;
+  to.visible[j] = from.visible[i]!;
+  to.held[j] = from.held[i]!;
+}
+
+/** Houses and the castle on a coarse grid, for fast "is this spot clear of every wall" checks. */
+export interface WallGrid {
+  cell: number;
+  cells: Map<number, number[]>;
+  x: Float64Array;
+  z: Float64Array;
+  r2: Float64Array;
+}
+
+const wallKey = (cx: number, cz: number): number => cx * 65536 + cz;
+
+export function wallGrid(obstacles: readonly Obstacle[], slack = CROWD_WALL_SLACK): WallGrid {
+  const cell = 1.5;
+  const g: WallGrid = { cell, cells: new Map(), x: new Float64Array(obstacles.length), z: new Float64Array(obstacles.length), r2: new Float64Array(obstacles.length) };
+  obstacles.forEach((o, k) => {
+    const r = Math.max(0, o.keep - slack);
+    g.x[k] = o.x;
+    g.z[k] = o.z;
+    g.r2[k] = r * r;
+    for (let cx = Math.floor((o.x - r) / cell); cx <= Math.floor((o.x + r) / cell); cx++)
+      for (let cz = Math.floor((o.z - r) / cell); cz <= Math.floor((o.z + r) / cell); cz++) {
+        const key = wallKey(cx, cz);
+        const list = g.cells.get(key);
+        if (list) list.push(k);
+        else g.cells.set(key, [k]);
+      }
+  });
+  return g;
+}
+
+/** True when (x, z) is clear of every wall in the grid. No allocation. */
+export function wallClear(g: WallGrid, x: number, z: number): boolean {
+  const list = g.cells.get(wallKey(Math.floor(x / g.cell), Math.floor(z / g.cell)));
+  if (!list) return true;
+  for (let k = 0; k < list.length; k++) {
+    const o = list[k]!;
+    const dx = x - g.x[o]!;
+    const dz = z - g.z[o]!;
+    if (dx * dx + dz * dz < g.r2[o]!) return false;
+  }
+  return true;
+}
+
+const bucketOf = (cx: number, cz: number): number => (Math.imul(cx, 73856093) ^ Math.imul(cz, 19349663)) & (BUCKETS - 1);
+
+function hashInsert(c: Crowd, i: number): void {
+  const b = bucketOf(Math.floor(c.x[i]! / c.cell), Math.floor(c.z[i]! / c.cell));
+  c.next[i] = c.head[b]!;
+  c.head[b] = i;
+}
+
+/** True when another visible citizen stands closer than d to (x, z). Positions move less than a cell per frame, so the 3x3 cells around suffice. */
+function crowdedAt(c: Crowd, self: number, x: number, z: number, d: number): boolean {
+  const cx = Math.floor(x / c.cell);
+  const cz = Math.floor(z / c.cell);
+  const d2 = d * d;
+  for (let ox = -1; ox <= 1; ox++)
+    for (let oz = -1; oz <= 1; oz++)
+      for (let j = c.head[bucketOf(cx + ox, cz + oz)]!; j >= 0; j = c.next[j]!) {
+        if (j === self || !c.visible[j]) continue;
+        const dx = x - c.x[j]!;
+        const dz = z - c.z[j]!;
+        if (dx * dx + dz * dz < d2) return true;
+      }
+  return false;
+}
+
+const moveToward = (v: number, target: number, step: number): number => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
+
+/** Move citizen i toward (tx, tz) by at most maxStep, if that spot is clear of walls and of everyone else. */
+function tryMove(c: Crowd, i: number, tx: number, tz: number, maxStep: number, d: number, walls: WallGrid): boolean {
+  let dx = tx - c.x[i]!;
+  let dz = tz - c.z[i]!;
+  const len = Math.hypot(dx, dz);
+  if (len > maxStep) {
+    dx *= maxStep / len;
+    dz *= maxStep / len;
+  }
+  const nx = c.x[i]! + dx;
+  const nz = c.z[i]! + dz;
+  if (!wallClear(walls, nx, nz) || crowdedAt(c, i, nx, nz, d)) return false;
+  c.x[i] = nx;
+  c.z[i] = nz;
+  return true;
+}
+
+/** A clear spot for an appearing citizen: its own spot, else the nearest free one around it. */
+function placeNear(c: Crowd, i: number, px: number, pz: number, d: number, walls: WallGrid): boolean {
+  for (let r = 0; r <= 1.2 + 1e-9; r += 0.06) {
+    const n = r === 0 ? 1 : 12;
+    for (let k = 0; k < n; k++) {
+      const a = (k * Math.PI * 2) / n;
+      const x = px + Math.cos(a) * r;
+      const z = pz + Math.sin(a) * r;
+      if (wallClear(walls, x, z) && !crowdedAt(c, i, x, z, d)) {
+        c.x[i] = x;
+        c.z[i] = z;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Pose of citizen i at its own time tMs (the caller's citizenPose, without allocation). */
+export type PoseAt = (i: number, tMs: number, out: CitizenPose) => void;
+
+const crowdPose = newPose();
+const aheadPose = newPose();
+
+/**
+ * One frame of crowding. In right-of-way order (lower seed first), each citizen advances its own
+ * clock and takes its pose plus a sideways offset, if that spot keeps clear of every wall and of every
+ * other citizen (citizens already moved this frame where they are now, the rest where they stood).
+ * Seeing someone in its way ahead, it slows (eased) and steps aside to its right (left if the right
+ * is blocked). With no room, it waits where it stands, which is always clear, so no two visible
+ * centres ever come closer than crowdDistance and nobody enters a wall. Moves are capped at
+ * MAX_CROWD_SPEED. Deterministic and allocation-free; O(n) with the spatial hash.
+ */
+export function stepCrowd(c: Crowd, dtMs: number, bodyRadius: number, walls: WallGrid, poseAt: PoseAt): void {
+  const ms = Math.min(Math.max(dtMs, 0), CROWD_MAX_DT_MS);
+  const dt = ms / 1000;
+  const d = crowdDistance(bodyRadius);
+  const maxStep = MAX_CROWD_SPEED * dt;
+  const dOff = OFFSET_SPEED * dt;
+  c.cell = d + COMFORT + (MAX_CROWD_SPEED * CROWD_MAX_DT_MS) / 1000;
+  c.head.fill(-1);
+  for (let i = 0; i < c.n; i++) if (c.visible[i]) hashInsert(c, i);
+  const p = crowdPose;
+  for (let k = 0; k < c.n; k++) {
+    const i = c.order[k]!;
+    const t0 = c.clock[i]!;
+    poseAt(i, t0 + ms, p);
+    if (!p.visible) {
+      c.visible[i] = 0;
+      c.clock[i] = t0 + ms;
+      c.rate[i] = 1;
+      c.offset[i] = 0;
+      c.side[i] = 0;
+      c.held[i] = 0;
+      c.heading[i] = p.heading;
+      continue;
+    }
+    if (!c.visible[i]) {
+      // Appearing (first frame, or out of the door): on its spot or the nearest free one; else it waits inside.
+      if (placeNear(c, i, p.x, p.z, d, walls)) {
+        c.visible[i] = 1;
+        c.clock[i] = t0 + ms;
+        c.rate[i] = 1;
+        c.offset[i] = 0;
+        c.side[i] = 0;
+        c.held[i] = 0;
+        c.heading[i] = p.heading;
+        hashInsert(c, i);
+      }
+      continue;
+    }
+    const h = turnToward(c.heading[i]!, p.heading, dt);
+    c.heading[i] = h;
+    const rx = Math.cos(h);
+    const rz = -Math.sin(h);
+    const o = c.offset[i]!;
+    poseAt(i, t0 + CROWD_LOOK_MS, aheadPose);
+    const blocked = aheadPose.visible && crowdedAt(c, i, aheadPose.x + o * rx, aheadPose.z + o * rz, d + COMFORT);
+    if (blocked && c.side[i] === 0) c.side[i] = 1;
+    const want = blocked ? c.side[i]! * MAX_OFFSET : 0;
+    const oA = moveToward(o, want, dOff);
+    const oB = moveToward(o, -want, dOff);
+    const rate = moveToward(c.rate[i]!, blocked ? SLOW_RATE : 1, dt / EASE_SECONDS);
+    const t1 = t0 + ms * rate;
+    poseAt(i, t1, p);
+    if (!p.visible) {
+      c.visible[i] = 0;
+      c.clock[i] = t1;
+      continue;
+    }
+    let moved = tryMove(c, i, p.x + oA * rx, p.z + oA * rz, maxStep, d, walls);
+    let o1 = oA;
+    if (!moved && blocked) {
+      moved = tryMove(c, i, p.x + oB * rx, p.z + oB * rz, maxStep, d, walls);
+      o1 = oB;
+    }
+    if (moved) {
+      c.clock[i] = t1;
+      c.rate[i] = rate;
+      c.held[i] = 0;
+    } else {
+      // In the way: step aside on the spot (own clock stopped), else wait where it stands.
+      poseAt(i, t0, p);
+      moved = tryMove(c, i, p.x + oA * rx, p.z + oA * rz, maxStep, d, walls);
+      o1 = oA;
+      if (!moved) {
+        moved = tryMove(c, i, p.x + oB * rx, p.z + oB * rz, maxStep, d, walls);
+        o1 = oB;
+      }
+      c.rate[i] = 0;
+      c.held[i] = c.held[i]! + dt;
+      c.clock[i] = c.held[i]! > HOLD_ESCAPE_S ? t1 : t0;
+      if (!moved) o1 = o;
+    }
+    if (blocked && o1 !== 0 && Math.sign(o1) === -c.side[i]!) c.side[i] = -c.side[i]!;
+    c.offset[i] = o1;
+    if (!blocked && Math.abs(o1) < 1e-9) c.side[i] = 0;
+  }
 }

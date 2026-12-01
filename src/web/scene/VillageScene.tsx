@@ -1,16 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import { CASTLE_TILE, hexDistance } from "@core/layout";
-import { CURSED_TILE_OVERLAP } from "@core/cursed-scene";
 import { WATER_RING_WIDTH } from "@core/scenery";
 import type { Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
-import { loadKit, sceneKitStatus, type KitPart, type SceneKitStatus } from "./kit";
+import { loadKit, sceneKitStatus, useKit, type SceneKitStatus } from "./kit";
 import { Villagers } from "./Citizen";
-import { HEX_SIZE, tileToWorld } from "./tiles";
+import { HEX_SIZE } from "./tiles";
 import { StatsCard } from "../ui/StatsCard";
 import { Houses } from "./Houses";
 import { HouseStates } from "./HouseStates";
@@ -19,11 +18,11 @@ import { CursedMarkers } from "./CursedMarkers";
 import { Scenery } from "./Scenery";
 import { WorldDetails } from "./WorldDetails";
 import { CastleSquare, VillagePaths } from "./VillagePaths";
-import { COZY_GRASS, GROUND_Y, cozyGrassColor, hslToHex } from "./sceneMath";
+import { GROUND_Y, cozyGrassColor, groundArrays } from "./sceneMath";
 import { CursedAtmosphere } from "./CursedAtmosphere";
 import { Sky } from "./Sky";
 import { Bats } from "./Bats";
-import { ChroniclerOrb } from "./ChroniclerOrb";
+import { ChroniclerOrb, orbBaseHeight } from "./ChroniclerOrb";
 import { CastleCrows } from "./CastleCrows";
 import { AmbientLife } from "./AmbientLife";
 import { particleBudget } from "./lifeMath";
@@ -32,7 +31,19 @@ import { dawnTint, quantiseDawn } from "../state/dawn";
 import { useDawnSelector } from "../state/dawnStore";
 import { DistrictGlow } from "./DistrictGlow";
 import { HealEffect } from "./HealEffect";
-import { REFERENCE_FOV, fitCamera, islandRadiusOf } from "./camera";
+import {
+  CAMERA_NEAR,
+  MAX_POLAR_ANGLE,
+  MIN_CAMERA_DISTANCE,
+  REFERENCE_FOV,
+  cameraObstacles,
+  defaultFraming,
+  guardCamera,
+  islandRadiusOf,
+  orbKeepOut,
+  type CameraObstacle,
+  type OrbKeepOut,
+} from "./camera";
 import { CameraFocus } from "./CameraFocus";
 import { DirectorRig } from "./camera/DirectorMode";
 import { useReducedMotion } from "../state/reducedMotion";
@@ -45,72 +56,32 @@ const NIGHT_GROUND = "#34483f";
 const NIGHT_GROUND_DARK = "#202c29";
 const NIGHT_GROUND_FREED = "#465442";
 const NIGHT_GROUND_SICK = "#343633";
-function flatHex(size: number): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
-  for (let index = 0; index < 6; index++) {
-    const angle = Math.PI / 6 + index * Math.PI / 3;
-    const x = Math.cos(angle) * size;
-    const y = Math.sin(angle) * size;
-    if (index === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
-  }
-  shape.closePath();
-  return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
-}
-const CURSED_GRASS_GEOMETRY = flatHex(HEX_SIZE * CURSED_TILE_OVERLAP);
-const CURSED_GRASS_MATERIAL = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1, metalness: 0, depthWrite: true });
-
 /**
- * Cozy grass. The kit grass texture is mustard (#c0c537, hue about 62) and its bevelled tiles show
- * seams, so cozy ground is flat, untextured and coloured per tile with cozyGrassColor. Tiles are
- * exact hexes (no overlap, so no z-fighting between neighbours) over a slightly larger base layer
- * in the mean grass colour, which hides any hairline crack between instances.
+ * The grass is one merged mesh (groundArrays): shared hex corners, per-vertex colours blended
+ * across tile edges, flat with every normal up. One draw call and no seams, edge lines or
+ * shading steps between tiles at any zoom, in both views.
  */
-const COZY_GRASS_GEOMETRY = flatHex(HEX_SIZE);
-const COZY_GRASS_MATERIAL = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1, metalness: 0 });
-const COZY_BASE_MATERIAL = new THREE.MeshStandardMaterial({
-  color: hslToHex(COZY_GRASS.hue, COZY_GRASS.saturation, COZY_GRASS.lightness),
-  roughness: 1,
-  metalness: 0,
-});
-const COZY_BASE_Y = GROUND_Y - 0.006;
+const GROUND_MATERIAL = new THREE.MeshStandardMaterial({ color: "#ffffff", vertexColors: true, roughness: 1, metalness: 0 });
 
 interface Item {
   tile: Tile;
-  color?: THREE.Color;
+  color: THREE.Color;
 }
 
-function Instances({ part, items, y = GROUND_Y, colored = true }: { part: KitPart; items: Item[]; y?: number; colored?: boolean }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    const m = new THREE.Matrix4();
-    const p = new THREE.Vector3();
-    const q = new THREE.Quaternion();
-    const s = new THREE.Vector3(1, 1, 1);
-    items.forEach((it, i) => {
-      const [x, z] = tileToWorld(it.tile);
-      m.compose(p.set(x, y, z), q, s);
-      mesh.setMatrixAt(i, m);
-      if (colored && it.color) mesh.setColorAt(i, it.color);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  }, [items, y, colored]);
-  // Re-create the mesh when the count changes; InstancedMesh capacity is fixed.
-  return <instancedMesh key={items.length} ref={ref} args={[part.geometry, part.material as THREE.Material, items.length]} receiveShadow />;
-}
-
-function GroundGroup({ items, cursed }: { items: Item[]; cursed: boolean }) {
+function Ground({ items }: { items: Item[] }) {
+  const geometry = useMemo(() => {
+    const arrays = groundArrays(items.map((it) => ({ tile: it.tile, color: [it.color.r, it.color.g, it.color.b] as const })), HEX_SIZE, GROUND_Y);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(arrays.positions, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(arrays.normals, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(arrays.colors, 3));
+    g.setIndex(new THREE.BufferAttribute(arrays.indices, 1));
+    g.computeBoundingSphere();
+    return g;
+  }, [items]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   if (items.length === 0) return null;
-  if (cursed) return <Instances part={{ geometry: CURSED_GRASS_GEOMETRY, material: CURSED_GRASS_MATERIAL }} items={items} />;
-  return (
-    <>
-      <Instances part={{ geometry: CURSED_GRASS_GEOMETRY, material: COZY_BASE_MATERIAL }} items={items} y={COZY_BASE_Y} colored={false} />
-      <Instances part={{ geometry: COZY_GRASS_GEOMETRY, material: COZY_GRASS_MATERIAL }} items={items} />
-    </>
-  );
+  return <mesh name="ground" geometry={geometry} material={GROUND_MATERIAL} receiveShadow />;
 }
 
 function Island({
@@ -130,6 +101,7 @@ function Island({
 }) {
   const camera = useThree((st) => st.camera);
   const aspect = useThree((st) => st.size.width / Math.max(st.size.height, 1));
+  const viewportH = useThree((st) => st.size.height);
   const [hovered, setHovered] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -167,22 +139,28 @@ function Island({
     return tiles;
   }, [view.citizens, view.districts, view.ambience, radius, dawn]);
 
-  // God view: fit the whole island on load and whenever the island size changes.
+  // God view: fit the whole island on load and whenever the island size changes; the castle sits below the title.
   const fitted = useRef(0);
-  const fit = fitCamera(radius + WATER_RING_WIDTH - 0.5, (camera as THREE.PerspectiveCamera).fov ?? REFERENCE_FOV, aspect);
+  const fit = defaultFraming(radius + WATER_RING_WIDTH - 0.5, (camera as THREE.PerspectiveCamera).fov ?? REFERENCE_FOV, aspect, viewportH);
   useLayoutEffect(() => {
     const c = controls.current;
     if (!c || fitted.current === radius) return;
     fitted.current = radius;
-    c.target.set(0, 0, 0);
+    c.target.set(...fit.target);
     camera.position.set(...fit.position);
-    camera.lookAt(0, 0, 0);
+    camera.lookAt(...fit.target);
     c.update();
-  }, [radius, camera, controls, fit.position]);
+  }, [radius, camera, controls, fit.position, fit.target]);
+  const obstacles = useMemo(() => cameraObstacles(view.citizens), [view.citizens]);
+  // The orb's keep-out applies in both views and phases (the orb is drawn only when `chronicler` is set),
+  // so the camera limits never jump when the curse falls or the preview changes.
+  const kit = useKit();
+  const fov = (camera as THREE.PerspectiveCamera).fov ?? REFERENCE_FOV;
+  const orb = useMemo(() => orbKeepOut(orbBaseHeight(kit), fov), [kit, fov]);
 
   return (
     <group>
-      <GroundGroup items={ground} cursed={view.ambience === "night"} />
+      <Ground items={ground} />
       <CastleSquare ambience={view.ambience} />
       <VillagePaths view={view} />
       <WorldDetails view={view} />
@@ -209,11 +187,35 @@ function Island({
         onSelect={(p) => setSelected((cur) => (cur === p ? null : p))}
       />
       <PostFx tier={quality} ambience={view.ambience} fitDistance={fit.distance} controls={controls} />
-      <OrbitControls ref={controls} enabled={!directing} target={[0, 0, 0]} minDistance={4} maxDistance={fit.distance * 2} maxPolarAngle={Math.PI / 2.1} />
+      <OrbitControls ref={controls} enabled={!directing} minDistance={MIN_CAMERA_DISTANCE} maxDistance={fit.distance * 2} maxPolarAngle={MAX_POLAR_ANGLE} />
       <CameraFocus controls={controls} reducedMotion={reducedMotion} />
       <DirectorRig active={directing} view={view} fitDistance={fit.distance} controls={controls} reducedMotion={reducedMotion} onDone={onDirectorDone} />
+      <CameraGuard controls={controls} obstacles={obstacles} orb={orb} />
     </group>
   );
+}
+
+/**
+ * Runs after the orbit controls, focus glide and Director_Mode each frame: keeps the orbit target on
+ * the ground plane (panning cannot sink it) and lifts the camera out of any model and above the grass.
+ */
+function CameraGuard({ controls, obstacles, orb }: { controls: React.RefObject<OrbitControlsImpl | null>; obstacles: CameraObstacle[]; orb: OrbKeepOut }) {
+  const camera = useThree((st) => st.camera);
+  useFrame(() => {
+    const c = controls.current;
+    if (c && c.target.y < 0) {
+      camera.position.y -= c.target.y;
+      c.target.y = 0;
+    }
+    const p = camera.position;
+    const [x, y, z] = guardCamera([p.x, p.y, p.z], obstacles, orb);
+    if (x !== p.x || y !== p.y || z !== p.z) {
+      p.set(x, y, z);
+      // Orbit, focus glide and Director_Mode aimed the camera before this ran: aim it again.
+      if (c) camera.lookAt(c.target);
+    }
+  });
+  return null;
 }
 
 const ZOOM_STEP = 0.8;
@@ -241,17 +243,19 @@ export function VillageScene({ view, quality = "high", directing = false, onDire
   const zoom = (factor: number) => {
     const c = controls.current;
     if (!c) return;
-    const offset = c.object.position.clone().sub(c.target).multiplyScalar(factor);
+    const offset = c.object.position.clone().sub(c.target);
     const len = offset.length();
-    if (len < c.minDistance || len > c.maxDistance) return;
-    c.object.position.copy(c.target).add(offset);
+    if (len < 1e-6) return;
+    // Clamp to the orbit limits, so "+" stops at the closest distance instead of passing it.
+    const next = Math.min(Math.max(len * factor, c.minDistance), c.maxDistance);
+    c.object.position.copy(c.target).add(offset.multiplyScalar(next / len));
     c.update();
   };
   return (
     <>
       <Canvas
         shadows
-        camera={{ position: [0, 30, 27], fov: REFERENCE_FOV, near: 0.5, far: 1200 }}
+        camera={{ position: [0, 30, 27], fov: REFERENCE_FOV, near: CAMERA_NEAR, far: 1200 }}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
         style={{ position: "fixed", inset: 0, background: "#061012", opacity: loading.sceneOpacity, transition: `opacity ${loading.transitionMs}ms ease` }}>
         {view && kitStatus === "ready" && <Island view={view} controls={controls} quality={quality} reducedMotion={reducedMotion} directing={directing} onDirectorDone={onDirectorDone} />}

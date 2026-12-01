@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { KIT } from "@core/kit";
 import type { HouseState, VillageViewModel } from "@core/view";
 import type { Tile } from "@core/types";
-import { ModelGroup } from "./Houses";
+import { ModelGroup, useFreedSettle, type SettleOwner } from "./Houses";
 import { useKit } from "./kit";
 import { houseNightTints } from "./tint";
 import { quantiseDawn } from "../state/dawn";
@@ -39,12 +39,25 @@ export function buildHouseStateGroups(view: Pick<VillageViewModel, "citizens">):
 export function HouseStates({ view }: { view: VillageViewModel }) {
   const kit = useKit();
   const groups = useMemo(() => buildHouseStateGroups(view), [view.citizens]);
+  const starts = useFreedSettle(view);
+  // Settle owners in the same order as buildHouseStateGroups lists the tiles.
+  const settles = useMemo(() => {
+    const owners = new Map<number, SettleOwner[]>();
+    for (const c of view.citizens) {
+      const model = modelForHouseState(c.houseState ?? "normal", c.seed);
+      if (model === null) continue;
+      const list = owners.get(model) ?? [];
+      list.push({ districtId: c.districtId, seed: c.seed });
+      owners.set(model, list);
+    }
+    return new Map([...owners].map(([model, list]) => [model, { starts, owners: list }]));
+  }, [view.citizens, starts]);
   const dawn = useDawnSelector(quantiseDawn);
   const tints = useMemo(() => houseNightTints(view, dawn), [view.ambience, view.districts, view.citizens, dawn]);
   return (
     <group>
       {[...groups].map(([model, tiles]) => (
-        <ModelGroup key={model} kit={kit} model={model} tiles={tiles} tints={tints.size > 0 ? tints : undefined} />
+        <ModelGroup key={model} kit={kit} model={model} tiles={tiles} tints={tints.size > 0 ? tints : undefined} settle={settles.get(model)} />
       ))}
     </group>
   );

@@ -2,7 +2,7 @@
 import type { Tile } from "@core/types";
 import type { Ambience, CloudStyle } from "@core/view";
 import { hexDistance } from "@core/layout";
-import { borderOutside, edgeSegment, pathPolyline, type VillagePath } from "@core/scenery";
+import { borderOutside, edgeSegment, pathPolyline, tileWorld, type VillagePath } from "@core/scenery";
 
 /** Axial tile width in world units (see tiles.ts: a tile is 2 wide). */
 const TILE_WIDTH = 2;
@@ -90,9 +90,17 @@ export interface CloudPlacement {
   x: number;
   y: number;
   z: number;
-  /** Final model scale, shrinking to zero at the ends of the drift so the wrap never pops. */
+  /** Final model scale, shrinking to CLOUD_WRAP_MIN_SCALE of full size at the ends of the drift. */
   scale: number;
+  /**
+   * Opacity factor, 0 at the ends of the drift and 1 in the middle. The cloud fades out before the
+   * wrap instead of shrinking to a point, so no tiny cloud ever shows as a dot in the sky.
+   */
+  fade: number;
 }
+
+/** Share of the full cloud size left at the wrap, where the cloud is already fully faded. */
+export const CLOUD_WRAP_MIN_SCALE = 0.6;
 
 export interface CloudFrame {
   /** Default camera height and depth (the camera sits at x = 0 looking at the island centre). */
@@ -128,7 +136,7 @@ export function cloudPlacement(
   islandRadius: number,
   scale: number,
   frame: CloudFrame,
-  out: CloudPlacement = { x: 0, y: 0, z: 0, scale: 0 },
+  out: CloudPlacement = { x: 0, y: 0, z: 0, scale: 0, fade: 0 },
 ): CloudPlacement {
   const k = cloudIslandScale(scale);
   const size = look.size * slot.size * k;
@@ -152,8 +160,113 @@ export function cloudPlacement(
   out.x = x;
   out.y = y;
   out.z = z;
-  out.scale = size * e * e * (3 - 2 * e);
+  const fade = e * e * (3 - 2 * e);
+  out.fade = fade;
+  out.scale = size * (CLOUD_WRAP_MIN_SCALE + (1 - CLOUD_WRAP_MIN_SCALE) * fade);
   return out;
+}
+
+/**
+ * Cozy cloud shadows are a soft, light blob drawn on the ground (clouds cast no sun shadow, so a
+ * cloud can never black out a roof or a whole building). Opacity at the blob centre; it falls off
+ * to 0 at the rim.
+ */
+export const CLOUD_SHADOW_OPACITY = 0.14;
+/** Height of the blob above the grass: above the ground, paths and square, far below any roof. */
+export const CLOUD_SHADOW_Y = 0.06;
+/** Blob radii per unit of cloud scale (the kit clouds measure about 3.6 by 2.2). */
+export const CLOUD_SHADOW_RADII: readonly [number, number] = [1.6, 1.0];
+
+export interface CloudShadowSpot {
+  x: number;
+  z: number;
+  rx: number;
+  rz: number;
+}
+
+/**
+ * Where a cloud's soft shadow falls: the cloud centre projected along the sun direction onto the
+ * blob height. `sun` is the sun position (a direction from the island centre, y > 0).
+ */
+export function cloudShadowSpot(c: Pick<CloudPlacement, "x" | "y" | "z" | "scale"> & { fade?: number }, sun: readonly [number, number, number], out: CloudShadowSpot = { x: 0, z: 0, rx: 0, rz: 0 }): CloudShadowSpot {
+  const sy = Math.max(sun[1], 1e-3);
+  const drop = Math.max(c.y - CLOUD_SHADOW_Y, 0) / sy;
+  out.x = c.x - sun[0] * drop;
+  out.z = c.z - sun[2] * drop;
+  // The blob shrinks away with the cloud's fade, so a faded cloud leaves no shadow behind.
+  const k = Math.max(c.scale, 0) * Math.min(Math.max(c.fade ?? 1, 0), 1);
+  out.rx = CLOUD_SHADOW_RADII[0] * k;
+  out.rz = CLOUD_SHADOW_RADII[1] * k;
+  return out;
+}
+
+export interface GroundTile {
+  tile: Tile;
+  /** Linear RGB, 0 to 1. */
+  color: readonly [number, number, number];
+}
+
+export interface GroundArrays {
+  positions: Float32Array;
+  colors: Float32Array;
+  normals: Float32Array;
+  indices: Uint32Array;
+}
+
+/**
+ * One continuous ground surface for all land tiles: a centre vertex per tile plus hex corners
+ * shared by every tile that touches them (so there are no gaps, edge lines or doubled edges). The
+ * centre carries the tile colour and each shared corner the mean colour of its tiles, so the subtle
+ * per-tile variation blends across edges. The surface is flat at `y` with every normal up, so
+ * shading is continuous too. Pointy-top hexes of circumradius `size` (corners at 30 + 60k degrees).
+ */
+export function groundArrays(tiles: readonly GroundTile[], size: number, y: number): GroundArrays {
+  const cornerIndex = new Map<string, number>();
+  const pos: number[] = [];
+  const sum: number[] = [];
+  const count: number[] = [];
+  const idx: number[] = [];
+  const vertex = (x: number, z: number, c: readonly [number, number, number]): number => {
+    const i = pos.length / 3;
+    pos.push(x, y, z);
+    sum.push(c[0], c[1], c[2]);
+    count.push(1);
+    return i;
+  };
+  for (const g of tiles) {
+    const [cx, cz] = tileWorld(g.tile);
+    const centre = vertex(cx, cz, g.color);
+    const ring: number[] = [];
+    for (let k = 0; k < 6; k++) {
+      const a = Math.PI / 6 + (k * Math.PI) / 3;
+      const x = cx + Math.cos(a) * size;
+      const z = cz - Math.sin(a) * size;
+      const key = `${Math.round(x * 1000)},${Math.round(z * 1000)}`;
+      let i = cornerIndex.get(key);
+      if (i === undefined) {
+        i = vertex(x, z, [0, 0, 0]);
+        count[i] = 0;
+        cornerIndex.set(key, i);
+      }
+      sum[i * 3] += g.color[0];
+      sum[i * 3 + 1] += g.color[1];
+      sum[i * 3 + 2] += g.color[2];
+      count[i]! += 1;
+      ring.push(i);
+    }
+    for (let k = 0; k < 6; k++) idx.push(centre, ring[k]!, ring[(k + 1) % 6]!);
+  }
+  const n = pos.length / 3;
+  const colors = new Float32Array(n * 3);
+  const normals = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const c = Math.max(count[i]!, 1);
+    colors[i * 3] = sum[i * 3]! / c;
+    colors[i * 3 + 1] = sum[i * 3 + 1]! / c;
+    colors[i * 3 + 2] = sum[i * 3 + 2]! / c;
+    normals[i * 3 + 1] = 1;
+  }
+  return { positions: new Float32Array(pos), colors, normals, indices: new Uint32Array(idx) };
 }
 
 /** Default camera frame for clouds: the fitted camera at `distance` along the prototype direction. */
@@ -239,6 +352,14 @@ export function orbHeightFor(castleHeight: number): number {
   const h = Number.isFinite(castleHeight) && castleHeight > 0 ? castleHeight : CASTLE_HEIGHT_FALLBACK;
   return h * ORB_CASTLE_HEIGHTS;
 }
+/** Orb sphere radius; its ring has radius 1.5 times that and a 0.05 tube. */
+export const ORB_RADIUS = 0.55;
+export const ORB_RING_RADIUS = ORB_RADIUS * 1.5;
+export const ORB_RING_TUBE = 0.05;
+/** Farthest any part of the orb (the outer edge of its ring) reaches from the orb centre. */
+export const ORB_EXTENT = ORB_RING_RADIUS + ORB_RING_TUBE;
+/** Vertical float of the orb around its base height (with motion). */
+export const ORB_BOB = 0.15;
 
 // ---- Film grain ---------------------------------------------------------------------------
 

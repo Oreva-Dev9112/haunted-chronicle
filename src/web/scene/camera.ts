@@ -1,6 +1,9 @@
+import { CASTLE_MODEL } from "@core/kit";
 import { CASTLE_RADIUS, CASTLE_TILE, hexDistance } from "@core/layout";
-import { islandRadiusFor } from "@core/scenery";
-import type { VillageViewModel } from "@core/view";
+import { islandRadiusFor, tileWorld } from "@core/scenery";
+import type { CitizenView, VillageViewModel } from "@core/view";
+import { footprintOf, heightOf, houseModels } from "./walking";
+import { CASTLE_HEIGHT_FALLBACK, ORB_BOB, ORB_EXTENT, orbHeightFor } from "./sceneMath";
 
 /** Prototype camera (reference/look/Big3.tsx): position [0, 30, 27], fov 34, island radius 9. */
 export const REFERENCE_POSITION: readonly [number, number, number] = [0, 30, 27];
@@ -43,6 +46,195 @@ export function fitCamera(islandRadius: number, fovDeg = REFERENCE_FOV, aspect =
   return { position: [x * k, y * k, z * k], distance: Math.hypot(x, y, z) * k, scale };
 }
 
+// ---- Near limits ----------------------------------------------------------------------------
+
+/** Camera near plane (the Canvas camera). */
+export const CAMERA_NEAR = 0.5;
+/** Room kept between the camera and any model, beyond the near plane. */
+const CAMERA_PAD = CAMERA_NEAR + 0.35;
+/**
+ * Closest orbit distance: with the target on the ground at the castle (the tallest model), every
+ * camera position this far away is outside the castle's bounding sphere plus the near plane.
+ */
+export const MIN_CAMERA_DISTANCE = Math.hypot(heightOf(CASTLE_MODEL), footprintOf(CASTLE_MODEL)) + CAMERA_PAD;
+/** Steepest orbit angle from straight down: the camera stays well above the grass. */
+export const MAX_POLAR_ANGLE = 1.36;
+/** Lowest camera height above the ground plane. */
+export const MIN_CAMERA_HEIGHT = CAMERA_NEAR + 0.3;
+
+/** A model the camera keeps out of: an upright cylinder at x/z with radius r and height h. */
+export interface CameraObstacle {
+  x: number;
+  z: number;
+  r: number;
+  h: number;
+}
+
+/** The castle and every house of the view, as cylinders from the measured kit sizes. */
+export function cameraObstacles(citizens: readonly Pick<CitizenView, "path" | "seed" | "houseModel" | "districtId" | "houseState" | "tile">[]): CameraObstacle[] {
+  const [cx, cz] = tileWorld(CASTLE_TILE);
+  const out: CameraObstacle[] = [{ x: cx, z: cz, r: footprintOf(CASTLE_MODEL), h: heightOf(CASTLE_MODEL) }];
+  const models = houseModels(citizens);
+  for (const c of citizens) {
+    const [x, z] = tileWorld(c.tile);
+    const m = models.get(c.path)!;
+    out.push({ x, z, r: footprintOf(m), h: heightOf(m) });
+  }
+  return out;
+}
+
+/**
+ * Camera position moved up just enough to stay above the ground and out of every model (plus the
+ * near plane). Pure; returns the same values when the position is already clear.
+ */
+export function keepCameraClear(position: Vec3, obstacles: readonly CameraObstacle[]): [number, number, number] {
+  let y = Math.max(position[1], MIN_CAMERA_HEIGHT);
+  for (const o of obstacles) {
+    if (Math.hypot(position[0] - o.x, position[2] - o.z) < o.r + CAMERA_PAD && y < o.h + CAMERA_PAD) y = o.h + CAMERA_PAD;
+  }
+  return [position[0], y, position[2]];
+}
+
+// ---- Chronicler orb keep-out ----------------------------------------------------------------
+
+/**
+ * The orb's angular size (its ring's full width) is kept at or below this share of the vertical
+ * fov, under the 35% bound with some room.
+ */
+export const ORB_SCREEN_SHARE = 0.32;
+
+/** Sphere the camera stays outside of, around the Chronicler orb above the castle. */
+export interface OrbKeepOut {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+}
+
+/**
+ * Keep-out radius for a camera with this vertical fov: the distance at which the orb's full extent
+ * spans ORB_SCREEN_SHARE of the fov, plus the orb's float (it bobs up and down by ORB_BOB).
+ */
+export function orbKeepOutRadius(fovDeg = REFERENCE_FOV): number {
+  const half = (ORB_SCREEN_SHARE * Math.max(fovDeg, 1) * Math.PI) / 360;
+  return ORB_EXTENT / Math.sin(half) + ORB_BOB;
+}
+
+/** The orb's keep-out sphere for an orb at `orbHeight` above the castle. Applied in both views (the same limits whether or not the orb is drawn). */
+export function orbKeepOut(orbHeight = orbHeightFor(CASTLE_HEIGHT_FALLBACK), fovDeg = REFERENCE_FOV): OrbKeepOut {
+  const [x, z] = tileWorld(CASTLE_TILE);
+  return { x, y: orbHeight, z, r: orbKeepOutRadius(fovDeg) };
+}
+
+/** Angular size (radians) of the orb's full extent seen from `position`, for an orb centre at `centre`. */
+export function orbAngularSize(position: Vec3, centre: Vec3): number {
+  const d = Math.hypot(position[0] - centre[0], position[1] - centre[1], position[2] - centre[2]);
+  return d <= ORB_EXTENT ? Math.PI : 2 * Math.asin(ORB_EXTENT / d);
+}
+
+/**
+ * Camera position moved out of the orb's keep-out sphere: straight away from the orb centre when
+ * the camera is level with or above it, else sideways at the same height (so it never sinks
+ * toward the grass). Pure; unchanged when already outside.
+ */
+export function keepCameraOffOrb(position: Vec3, orb: OrbKeepOut): [number, number, number] {
+  const dx = position[0] - orb.x;
+  const dy = position[1] - orb.y;
+  const dz = position[2] - orb.z;
+  const r = orb.r * (1 + 1e-9);
+  if (dx * dx + dy * dy + dz * dz >= orb.r * orb.r) return [position[0], position[1], position[2]];
+  if (dy >= 0) {
+    const d = Math.hypot(dx, dy, dz);
+    if (d < 1e-9) return [orb.x, orb.y + r, orb.z];
+    return [orb.x + (dx / d) * r, orb.y + (dy / d) * r, orb.z + (dz / d) * r];
+  }
+  const flat = Math.hypot(dx, dz);
+  const need = Math.sqrt(r * r - dy * dy);
+  const [ux, uz] = flat > 1e-9 ? [dx / flat, dz / flat] : [0, 1];
+  return [orb.x + ux * need, position[1], orb.z + uz * need];
+}
+
+/**
+ * The full camera guard: above the grass, out of every model (plus the near plane) and outside the
+ * orb's keep-out sphere. Lifting out of a house can bring the camera back toward the orb's height,
+ * so the two steps repeat until both hold. Pure.
+ */
+export function guardCamera(position: Vec3, obstacles: readonly CameraObstacle[], orb: OrbKeepOut | null): [number, number, number] {
+  let p = keepCameraClear(position, obstacles);
+  if (!orb) return p;
+  for (let i = 0; i < 16; i++) {
+    const q = keepCameraOffOrb(p, orb);
+    const next = keepCameraClear(q, obstacles);
+    if (next[0] === p[0] && next[1] === p[1] && next[2] === p[2]) return p;
+    p = next;
+  }
+  return p;
+}
+
+// ---- Default framing and the title ----------------------------------------------------------
+
+/**
+ * Bottom edge of the tallest title box in CSS pixels from the top of the window: the welcome
+ * title, subtitle and wrapped intro line, stacked under the button bar on narrow windows, plus a gap.
+ */
+export const TITLE_BOTTOM_PX = 250;
+/** Castle top is never placed below this share of the window height (it stays well on screen). */
+const CASTLE_LOWEST = 0.6;
+
+/** Screen y (CSS px from the top) of a world point for a camera at `position` looking at `target`. */
+export function screenY(position: Vec3, target: Vec3, point: Vec3, fovDeg: number, viewportH: number): number {
+  const f = norm(sub(target, position));
+  const right = norm(cross(f, [0, 1, 0]));
+  const up = cross(right, f);
+  const v = sub(point, position);
+  const depth = dot(v, f);
+  const ndc = dot(v, up) / depth / Math.tan((fovDeg * Math.PI) / 360);
+  return ((1 - ndc) / 2) * viewportH;
+}
+
+export interface CameraFraming extends CameraFit {
+  /** Orbit target: the island centre, pushed back a little when needed so the castle clears the title. */
+  target: [number, number, number];
+}
+
+/**
+ * Default (fitted) camera: fitCamera's direction and distance, with the camera and target slid
+ * back along the view's ground direction just far enough that the castle top projects below the
+ * title box. The castle stays in the upper middle of the window.
+ */
+export function defaultFraming(islandRadius: number, fovDeg = REFERENCE_FOV, aspect = REFERENCE_ASPECT, viewportH = 900, castleHeight = heightOf(CASTLE_MODEL)): CameraFraming {
+  const fit = fitCamera(islandRadius, fovDeg, aspect);
+  const top: Vec3 = [0, castleHeight, 0];
+  const at = (shift: number) => {
+    const target: Vec3 = [0, 0, -shift];
+    const position: Vec3 = [fit.position[0], fit.position[1], fit.position[2] - shift];
+    return { target, position, y: screenY(position, target, top, fovDeg, viewportH) };
+  };
+  const want = Math.min(TITLE_BOTTOM_PX, viewportH * CASTLE_LOWEST);
+  let shift = 0;
+  if (at(0).y < want) {
+    let lo = 0;
+    let hi = fit.distance;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (at(mid).y < want) lo = mid;
+      else hi = mid;
+    }
+    shift = hi;
+  }
+  const f = at(shift);
+  return { ...fit, position: [...f.position], target: [...f.target] };
+}
+
+type V = readonly [number, number, number];
+const sub = (a: V, b: V): [number, number, number] => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a: V, b: V): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V, b: V): [number, number, number] => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a: V): [number, number, number] => {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+
 /** Camera distance from a focused house or Tombstone (close enough to read the house). */
 export const FOCUS_DISTANCE = 16;
 /** Duration of the smooth camera move to a focused tile. */
@@ -63,7 +255,7 @@ export function focusPose(position: Vec3, target: Vec3, point: Vec3, distance = 
     [dx, dy, dz] = REFERENCE_POSITION;
     len = Math.hypot(dx, dy, dz);
   }
-  const k = distance / len;
+  const k = Math.max(distance, MIN_CAMERA_DISTANCE) / len;
   return {
     position: [point[0] + dx * k, point[1] + dy * k, point[2] + dz * k],
     target: [point[0], point[1], point[2]],

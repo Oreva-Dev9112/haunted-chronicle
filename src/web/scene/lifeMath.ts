@@ -6,6 +6,7 @@ import { edgeSegment, tileHeight, type BorderDetail } from "@core/scenery";
 import type { QualityTier } from "../state/quality";
 import { decorSpots } from "./sceneMath";
 import { tileToWorld } from "./tiles";
+import { FULL_WIND, type Wind } from "./wind";
 
 // ---- Budgets ------------------------------------------------------------------------------
 
@@ -143,14 +144,18 @@ export function wispEmitters(view: Pick<VillageViewModel, "ambience" | "citizens
     });
 }
 
-/** Wisp at `tS`: rises and drifts out of its house, fades in quickly and out slowly. */
-export function wispState(slot: ParticleSlot, e: Emitter, tS: number, out: ParticlePose = newParticlePose()): ParticlePose {
+/** Extra downwind drift of a wisp over its life at full wind strength. */
+export const WISP_WIND = 0.25;
+
+/** Wisp at `tS`: rises and drifts out of its house (and a little downwind), fades in quickly and out slowly. */
+export function wispState(slot: ParticleSlot, e: Emitter, tS: number, out: ParticlePose = newParticlePose(), wind: Readonly<Wind> = FULL_WIND): ParticlePose {
   const u = slotLife(slot, tS, WISP_LIFE_S);
   if (u < 0) return hide(out, e);
   const r = WISP_DRIFT * u;
   const wobble = Math.sin(u * 7 + slot.phase) * 0.08;
-  out.x = e.x + Math.cos(slot.dir) * r + wobble;
-  out.z = e.z + Math.sin(slot.dir) * r - wobble;
+  const w = WISP_WIND * wind.strength * u;
+  out.x = e.x + Math.cos(slot.dir) * r + wobble + wind.dirX * w;
+  out.z = e.z + Math.sin(slot.dir) * r - wobble + wind.dirZ * w;
   out.y = e.y + WISP_RISE * u;
   out.alpha = WISP_ALPHA * wispFade(u);
   out.size = WISP_SIZE * (0.7 + 0.6 * u);
@@ -176,13 +181,19 @@ export const CHIMNEY_TOPS: Readonly<Record<number, readonly [number, number, num
 };
 /** Share of chimney houses that smoke: more in the cozy day, fewer at night. */
 export const SMOKE_SHARE: Readonly<Record<Ambience, number>> = { day: 0.5, night: 0.25 };
-export const SMOKE_LIFE_S = 4.5;
-export const SMOKE_REST_S: readonly [number, number] = [0, 1.2];
-export const PUFFS_PER_CHIMNEY = 4;
-export const SMOKE_RISE = 1.3;
-export const SMOKE_WIND = 0.35;
-export const SMOKE_ALPHA = 0.5;
-export const SMOKE_SIZE: readonly [number, number] = [0.14, 0.42];
+export const SMOKE_LIFE_S = 3.2;
+export const SMOKE_REST_S: readonly [number, number] = [0, 0.6];
+export const PUFFS_PER_CHIMNEY = 5;
+/** Height of a small kit house (models 6 to 9 measure 0.93; 10 to 13 measure 1.28). */
+export const HOUSE_HEIGHT = 1;
+/** A puff rises about one house height above its chimney, then is gone. */
+export const SMOKE_RISE = HOUSE_HEIGHT;
+/** Nothing of the smoke is ever drawn higher than this above the chimney top. */
+export const SMOKE_CEILING = 1.2 * HOUSE_HEIGHT;
+export const SMOKE_WIND = 0.22;
+export const SMOKE_ALPHA = 0.45;
+/** Puff diameter in world units at birth and at the top of the rise: small puffs, never balls. */
+export const SMOKE_SIZE: readonly [number, number] = [0.08, 0.22];
 
 export interface HouseAt {
   model: number;
@@ -203,18 +214,20 @@ export function chimneyEmitters(houses: readonly HouseAt[], ambience: Ambience):
   return out;
 }
 
-/** A smoke puff: rises from the chimney, leans with the wind, grows and fades. */
-export function smokeState(slot: ParticleSlot, e: Emitter, tS: number, out: ParticlePose = newParticlePose()): ParticlePose {
+/** A smoke puff: rises from the chimney, leans downwind with the shared wind, grows and fades. */
+export function smokeState(slot: ParticleSlot, e: Emitter, tS: number, out: ParticlePose = newParticlePose(), wind: Readonly<Wind> = FULL_WIND): ParticlePose {
   const u = slotLife(slot, tS, SMOKE_LIFE_S);
   if (u < 0) return hide(out, e);
-  out.x = e.x + SMOKE_WIND * u * u + Math.sin(u * 5 + slot.phase) * 0.04;
-  out.z = e.z + Math.sin(slot.dir) * 0.06 * u;
+  const lean = SMOKE_WIND * wind.strength * u * u;
+  out.x = e.x + wind.dirX * lean + Math.sin(u * 5 + slot.phase) * 0.03 * u;
+  out.z = e.z + wind.dirZ * lean + Math.sin(slot.dir) * 0.05 * u;
   out.y = e.y + SMOKE_RISE * u;
   out.alpha = SMOKE_ALPHA * smokeFade(u);
   out.size = SMOKE_SIZE[0] + (SMOKE_SIZE[1] - SMOKE_SIZE[0]) * u;
   return out;
 }
-export const smokeFade = (u: number): number => (u < 0 || u >= 1 ? 0 : smooth(u / 0.12) * (1 - smooth((u - 0.3) / 0.7)));
+/** Smoke opacity over its life: fades in at the chimney, reaches 0 at the top of the rise (u = 1). */
+export const smokeFade = (u: number): number => (u < 0 || u >= 1 ? 0 : smooth(u / 0.1) * (1 - smooth((u - 0.25) / 0.75)));
 
 // ---- Fireflies (freed districts, cursed view) ---------------------------------------------
 
@@ -347,11 +360,17 @@ export const FLAG_AMPLITUDE = 0.05;
 export const FLAG_WAVES = 1.25;
 export const FLAG_SPEED = 4.2;
 
-/** Sideways cloth offset at `u` along the flag (0 at the pole, 1 at the free end). Zero at the pole. */
-export function flagWave(u: number, tS: number): number {
+/**
+ * Sideways cloth offset at `u` along the flag (0 at the pole, 1 at the free end). Zero at the pole.
+ * `strength` is the shared wind strength (mirrored in the flag shader as uFlagWind).
+ */
+export function flagWave(u: number, tS: number, strength = 1): number {
   const k = clamp01(u);
-  return FLAG_AMPLITUDE * k * Math.sin(k * FLAG_WAVES * Math.PI * 2 - tS * FLAG_SPEED);
+  return FLAG_AMPLITUDE * strength * k * Math.sin(k * FLAG_WAVES * Math.PI * 2 - tS * FLAG_SPEED);
 }
+
+/** Yaw (radians about y) that turns the flag cloth, modelled along -z, to point downwind. */
+export const flagYaw = (wind: Readonly<Wind>): number => Math.atan2(-wind.dirX, -wind.dirZ);
 
 // ---- Tree sway ----------------------------------------------------------------------------
 
@@ -362,10 +381,13 @@ export const TREE_SWAY_SPEED = 1.1;
 /** Per-instance phase from the tree's world position (mirrored in the tree shader). */
 export const treePhase = (x: number, z: number): number => x * 0.37 + z * 0.61;
 
-/** Sideways sway at local height `y` of a tree `height` high. Zero at and below the base. */
-export function treeSway(y: number, height: number, phase: number, tS: number): number {
+/**
+ * Sideways sway at local height `y` of a tree `height` high. Zero at and below the base. The sway
+ * runs along (1, 0.6), the shared wind direction; `strength` is the shared wind strength (uTreeWind).
+ */
+export function treeSway(y: number, height: number, phase: number, tS: number, strength = 1): number {
   const h = clamp01(y / Math.max(height, 1e-6));
-  return TREE_SWAY * height * h * h * Math.sin(tS * TREE_SWAY_SPEED + phase);
+  return TREE_SWAY * strength * height * h * h * Math.sin(tS * TREE_SWAY_SPEED + phase);
 }
 
 // ---- Water ripples ------------------------------------------------------------------------

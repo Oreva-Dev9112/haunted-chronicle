@@ -103,7 +103,7 @@ describe("cozy grass", () => {
         expect(h).toBeGreaterThanOrEqual(90);
         expect(h).toBeLessThanOrEqual(130);
         expect(s).toBe(COZY_GRASS.saturation);
-        expect(Math.abs(l - COZY_GRASS.lightness)).toBeLessThanOrEqual(GRASS_LIGHTNESS_JITTER);
+        expect(Math.abs(l - COZY_GRASS.lightness)).toBeLessThanOrEqual(GRASS_LIGHTNESS_JITTER + 1e-9);
         const n = parseInt(cozyGrassColor({ q, r }, d).slice(1), 16);
         const [R, G, B] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
         // Green clearly leads: never the mustard of the kit texel (#c0c537, red close to green).

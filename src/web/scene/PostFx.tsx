@@ -169,9 +169,10 @@ void main() {
 /**
  * Composer pass that draws the face layer. It sits after SSAO and the ink outline and before bloom,
  * tilt-shift, vignette and grain, so faces are never hatched or outlined but are blurred and graded
- * with the rest of the scene. Scene fog applies because faces are drawn with the real scene.
+ * with the rest of the scene. Faces are lit by the scene lights (put on the face layer by FaceLayers)
+ * and take the scene fog and tone mapping like the body.
  *
- * Occlusion: the main render's depth (the composer's depth texture, which never contains faces) is
+ * Occlusion (houses, other bodies and faces in front): the main render's depth (the composer's depth texture, which never contains faces) is
  * first written into the current buffer's depth with a full-screen triangle, then faces are drawn
  * with depthTest on and depthWrite off. Colour is drawn into the input buffer in place (no swap).
  */
@@ -251,6 +252,26 @@ export function FaceLayers({ composer }: { composer: boolean }) {
     else camera.layers.enable(FACE_LAYER);
     return () => camera.layers.disable(FACE_LAYER);
   }, [camera, composer]);
+  // Faces are lit like the body: the face pass sees only the face layer, and a camera skips lights
+  // that are not on its layers, so every scene light is also put on the face layer (it stays on layer 0).
+  const scene = useThree((s) => s.scene);
+  const lastSlot = useRef(-1);
+  const sync = useMemo(
+    () => () => {
+      scene.traverse((o) => {
+        if ((o as THREE.Light).isLight && !o.layers.isEnabled(FACE_LAYER)) o.layers.enable(FACE_LAYER);
+      });
+    },
+    [scene],
+  );
+  useEffect(() => sync(), [sync]);
+  useFrame(({ clock }) => {
+    const slot = Math.floor(clock.elapsedTime * 5);
+    if (lastSlot.current !== slot) {
+      lastSlot.current = slot;
+      sync();
+    }
+  });
   return null;
 }
 

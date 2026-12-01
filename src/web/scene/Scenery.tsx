@@ -14,6 +14,7 @@ import { useDawnSelector } from "../state/dawnStore";
 import { useReducedMotion } from "../state/reducedMotion";
 import { SHORE_COLOR, SHORE_OPACITY, WATER_SHIMMER_AMPLITUDE, shorelineArrays } from "./sceneMath";
 import { TREE_SWAY, TREE_SWAY_SPEED, WATER_RIPPLE_AMPLITUDE } from "./lifeMath";
+import { newWind, windAt, windMood } from "./wind";
 
 interface Placed {
   tile: Tile;
@@ -140,6 +141,9 @@ export function patchWater(material: THREE.Material): THREE.Material {
 
 /** One time uniform for every swaying tree material; 0 under reduced motion, so trees stand still. */
 const TREE_TIME = { value: 0 };
+/** Shared wind strength at the island centre (treeSway's `strength`); 1 under reduced motion (still trees as before). */
+const TREE_WIND = { value: 1 };
+const TREE_WIND_SAMPLE = newWind();
 
 /**
  * Gentle tree sway (treeSway in lifeMath.ts): vertices move sideways by height squared, so the trunk
@@ -149,8 +153,9 @@ export function patchTree(material: THREE.Material, height: number): THREE.Mater
   const h = Math.max(height, 0.01).toFixed(3);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTreeTime = TREE_TIME;
+    shader.uniforms.uTreeWind = TREE_WIND;
     shader.vertexShader =
-      "uniform float uTreeTime;\n" +
+      "uniform float uTreeTime;\nuniform float uTreeWind;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
@@ -160,7 +165,7 @@ export function patchTree(material: THREE.Material, height: number): THREE.Mater
     #ifdef USE_INSTANCING
     hcBase = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);
     #endif
-    float hcSway = ${TREE_SWAY.toFixed(4)} * ${h} * hcH * hcH * sin(uTreeTime * ${TREE_SWAY_SPEED.toFixed(3)} + hcBase.x * 0.37 + hcBase.y * 0.61);
+    float hcSway = ${TREE_SWAY.toFixed(4)} * uTreeWind * ${h} * hcH * hcH * sin(uTreeTime * ${TREE_SWAY_SPEED.toFixed(3)} + hcBase.x * 0.37 + hcBase.y * 0.61);
     transformed.x += hcSway;
     transformed.z += hcSway * 0.6;
   }`,
@@ -336,6 +341,7 @@ export function Scenery({ view }: { view: VillageViewModel }) {
   useFrame(({ clock }) => {
     WATER_TIME.value = reduced ? 0 : clock.elapsedTime;
     TREE_TIME.value = reduced ? 0 : clock.elapsedTime;
+    TREE_WIND.value = reduced ? 1 : windAt(clock.elapsedTime * 1000, 0, 0, windMood(view.ambience), false, TREE_WIND_SAMPLE).strength;
     const g = waterRef.current;
     if (!g) return;
     g.position.y = reduced ? 0 : Math.sin(clock.elapsedTime * 0.8) * 0.04;

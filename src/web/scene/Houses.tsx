@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { CASTLE_MODEL, modelFor } from "@core/kit";
 import { CASTLE_TILE } from "@core/layout";
@@ -10,6 +11,8 @@ import { tileToWorld } from "./tiles";
 import { dawnTint, quantiseDawn } from "../state/dawn";
 import { useDawnSelector } from "../state/dawnStore";
 import { castleNightTints, houseNightTints, tileKey } from "./tint";
+import { SETTLE_TOTAL_MS, detectFreedDistricts, newSettlePose, settleDelay, settleOffset, type SettlePose } from "./transitions";
+import { useReducedMotion } from "../state/reducedMotion";
 
 export interface HousePlacement {
   path: string;
@@ -51,9 +54,109 @@ const CASTLE_FALLBACK: KitPart = {
   material: new THREE.MeshStandardMaterial({ color: "#9a8f86" }),
 };
 
-function ModelInstances({ part, tiles, tints }: { part: KitPart; tiles: Tile[]; tints?: Map<string, THREE.Color> }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
+// ---- Freed settling -----------------------------------------------------------------------
+
+/** Who owns an instance for settling: its district and its seed (for the stagger delay). */
+export interface SettleOwner {
+  districtId: string;
+  seed: number;
+}
+/** District id -> settle start (ms on the scene clock). Empty almost always. */
+export type SettleStarts = Map<string, number>;
+export interface SettleSpec {
+  starts: SettleStarts;
+  /** Parallel to the instances. */
+  owners: readonly SettleOwner[];
+}
+const SETTLE_GRACE_MS = 250;
+
+/**
+ * Watches the view and starts a settle for every District that became Freed in the Cursed view
+ * (detectFreedDistricts: never on the first view, a Preview switch or the JINX). Entries drop out a
+ * little after SETTLE_TOTAL_MS. Under reduced motion nothing starts and running settles stop.
+ */
+export function useFreedSettle(view: VillageViewModel): SettleStarts {
+  const reduced = useReducedMotion();
+  const clock = useThree((s) => s.clock);
+  const prev = useRef<VillageViewModel | null>(null);
+  const starts = useMemo<SettleStarts>(() => new Map(), []);
   useLayoutEffect(() => {
+    if (reduced) starts.clear();
+    else for (const id of detectFreedDistricts(prev.current, view)) starts.set(id, clock.elapsedTime * 1000);
+    prev.current = view;
+  }, [view, reduced, clock, starts]);
+  useFrame(({ clock: c }) => {
+    if (starts.size === 0) return;
+    const now = c.elapsedTime * 1000;
+    for (const [id, start] of starts) if (now - start > SETTLE_TOTAL_MS + SETTLE_GRACE_MS) starts.delete(id);
+  });
+  return starts;
+}
+
+interface SettleWork {
+  m: THREE.Matrix4;
+  p: THREE.Vector3;
+  q: THREE.Quaternion;
+  s: THREE.Vector3;
+  pose: SettlePose;
+  /** Some instance is drawn away from its resting place. */
+  displaced: boolean;
+}
+export const newSettleWork = (): SettleWork => ({ m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), pose: newSettlePose(), displaced: false });
+
+/**
+ * One frame of settling for an InstancedMesh. Does nothing unless a settle runs or an instance is
+ * still displaced; then rewrites only the instances of settling districts (and, once, every
+ * instance back to rest when the last settle ends). `place(i, pose, work)` composes work.m.
+ */
+export function applySettle(mesh: THREE.InstancedMesh, spec: SettleSpec, nowMs: number, work: SettleWork, place: (i: number, pose: SettlePose, work: SettleWork) => void): void {
+  if (spec.starts.size === 0 && !work.displaced) return;
+  let displaced = false;
+  const rest = work.displaced;
+  for (let i = 0; i < spec.owners.length; i++) {
+    const owner = spec.owners[i]!;
+    const start = spec.starts.get(owner.districtId);
+    if (start === undefined) {
+      if (!rest) continue;
+      work.pose.dy = 0;
+      work.pose.scale = 1;
+    } else {
+      settleOffset(nowMs - start, settleDelay(owner.seed), work.pose);
+      if (work.pose.dy !== 0 || work.pose.scale !== 1) displaced = true;
+    }
+    place(i, work.pose, work);
+    mesh.setMatrixAt(i, work.m);
+  }
+  work.displaced = displaced;
+  mesh.instanceMatrix.needsUpdate = true;
+}
+
+function ModelInstances({ part, tiles, tints, settle }: { part: KitPart; tiles: Tile[]; tints?: Map<string, THREE.Color>; settle?: SettleSpec }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const work = useMemo(newSettleWork, []);
+  const bases = useMemo(() => {
+    const b = new Float32Array(tiles.length * 3);
+    tiles.forEach((t, i) => {
+      const [x, z] = tileToWorld(t);
+      b[i * 3] = x;
+      b[i * 3 + 1] = tileHeight(t);
+      b[i * 3 + 2] = z;
+    });
+    return b;
+  }, [tiles]);
+  useFrame(({ clock }) => {
+    const mesh = ref.current;
+    if (!mesh || !settle) return;
+    applySettle(mesh, settle, clock.elapsedTime * 1000, work, (i, pose, w) => {
+      w.p.set(bases[i * 3]!, bases[i * 3 + 1]! + pose.dy, bases[i * 3 + 2]!);
+      w.q.identity();
+      w.s.setScalar(pose.scale);
+      w.m.compose(w.p, w.q, w.s);
+    });
+  });
+  useLayoutEffect(() => {
+    // Every instance is written at rest below; a running settle takes over again on the next frame.
+    work.displaced = false;
     const mesh = ref.current;
     if (!mesh) return;
     const m = new THREE.Matrix4();
@@ -81,21 +184,35 @@ function partsFor(kit: Kit, index: number, fallback: KitPart): KitPart[] {
 }
 
 /** One InstancedMesh per kit part per model index. */
-export function ModelGroup({ kit, model, tiles, fallback = FALLBACK, tints }: { kit: Kit; model: number; tiles: Tile[]; fallback?: KitPart; tints?: Map<string, THREE.Color> }) {
+export function ModelGroup({ kit, model, tiles, fallback = FALLBACK, tints, settle }: { kit: Kit; model: number; tiles: Tile[]; fallback?: KitPart; tints?: Map<string, THREE.Color>; settle?: SettleSpec }) {
   if (tiles.length === 0) return null;
   return (
     <>
       {partsFor(kit, model, fallback).map((p, i) => (
-        <ModelInstances key={i} part={p} tiles={tiles} tints={tints} />
+        <ModelInstances key={i} part={p} tiles={tiles} tints={tints} settle={settle} />
       ))}
     </>
   );
+}
+
+/** Settle owners for a list of house paths (district and seed of each path's Citizen). */
+export function settleOwners(view: Pick<VillageViewModel, "citizens">, paths: readonly string[]): SettleOwner[] {
+  const byPath = new Map(view.citizens.map((c) => [c.path, c]));
+  return paths.map((p) => {
+    const c = byPath.get(p);
+    return { districtId: c?.districtId ?? "", seed: c?.seed ?? 0 };
+  });
 }
 
 /** Houses, landmarks and the Castle. Reads only the VillageViewModel. */
 export function Houses({ view }: { view: VillageViewModel }) {
   const kit = useKit();
   const groups = useMemo(() => buildHouseGroups(view), [view.citizens]);
+  const starts = useFreedSettle(view);
+  const placed = useMemo(
+    () => [...groups].map(([model, items]) => ({ model, tiles: items.map((p) => p.tile), settle: { starts, owners: settleOwners(view, items.map((p) => p.path)) } })),
+    [groups, starts],
+  );
   const dawn = useDawnSelector(quantiseDawn);
   const tints = useMemo(() => houseNightTints(view, dawn), [view.ambience, view.districts, view.citizens, dawn]);
   const tintsOrUndefined = tints.size > 0 ? tints : undefined;
@@ -108,8 +225,8 @@ export function Houses({ view }: { view: VillageViewModel }) {
   return (
     <group>
       <ModelGroup kit={kit} model={castle.model} tiles={castleTiles} fallback={CASTLE_FALLBACK} tints={castleTints} />
-      {[...groups].map(([model, items]) => (
-        <ModelGroup key={model} kit={kit} model={model} tiles={items.map((p) => p.tile)} tints={tintsOrUndefined} />
+      {placed.map(({ model, tiles, settle }) => (
+        <ModelGroup key={model} kit={kit} model={model} tiles={tiles} tints={tintsOrUndefined} settle={settle} />
       ))}
     </group>
   );

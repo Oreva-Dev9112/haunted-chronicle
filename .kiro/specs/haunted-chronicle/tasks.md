@@ -694,6 +694,32 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Remove "Send first prompt"; move Cozy and Cursed into Settings as "Preview: Cozy / Cursed" (preview only, never changes the Phase); the main bar keeps only Director and Settings, in the live village and the Demo
     - _Requirements: 6.9, 8.14, 8.15, 19.7_
 
+  - [x] 23.11 Bug fixes - citizens, walking paths, and camera
+    - Each Citizen is one pastel bean body, slightly darker than its face colour, with the face drawn on the upper front of that body; no separate head and no ring; same size as now
+    - Walking paths stay outside house footprints; the camera's minimum zoom distance never clips models, and the title never covers the castle at default zoom
+    - _Requirements: 6.3, 7.1, 18.1_
+
+  - [x] 23.12 Bug fixes - cozy tint, ground, smoke, and fences
+    - The Cozy view never shows cursed tints (castle and nearby houses stay their cozy colours); cloud shadows are soft and light
+    - The ground reads as one continuous surface up close; smoke is small puffs that rise about one house height and fade, with no dots in the sky; every fence piece lies flat along its hex edge, with a test
+    - _Requirements: 6.1, 7.10, 7.11, 8.14_
+
+  - [x] 23.13 Motion polish - citizen walking
+    - Citizens step with a slight bounce and sway, ease in and out of starts and stops, turn smoothly, and squash on landing and stretch while moving, gently; two Citizens meeting on a path never pass through each other (one steps aside or waits); body shape unchanged; all stopped under Reduced_Motion
+    - _Requirements: 6.3, 18.1_
+
+  - [x] 23.14 Motion polish - shared wind and settling
+    - Smoke, wisps, and flags follow one subtle shared gust pattern; when a District is freed its house and fence pieces briefly ease into place; all stopped under Reduced_Motion
+    - _Requirements: 6.1, 12.3, 18.1_
+
+  - [x] 23.15 Visual fix - round citizens, face on the surface, orb clearance
+    - Citizens are round bubbles as wide as they are tall (circular lathe profile, `BEAN_RADIUS` 0.5, same height); the face sits on the body surface facing the camera, tilted up at most 35 degrees; the camera's zoom and orbit limits keep it clear of the Chronicler orb; all motion work is kept
+    - _Requirements: 6.3, 15.5_
+
+  - [x] 23.16 Visual fix - lit, curved, better-proportioned faces
+    - Citizen faces are lit like the body (never brighter than the body at night, still bright in Cozy), sit on the sphere as a small curved patch, are about 30% bigger with eyes further apart and slightly below the middle, a wider and thicker smile just under the eyes and cheeks under the outer eye corners, and never show through houses or other Citizens; round bodies, size, motion and door tests unchanged
+    - _Requirements: 6.3, 7.10_
+
 - [x] 24. Steering files
   - [x] 24.1 Create the product steering file
     - Create `.kiro/steering/product.md`: what Haunted Chronicle is, who it is for (the intro line of requirement 7.9), the cozy to cursed story, the rule that only the user declares the project finished, and the rule that the world never lies; describe only behaviour that exists in the code at this point
@@ -813,6 +839,10 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 6203, "tasks": ["23.6", "23.7"] },
     { "id": 6204, "tasks": ["23.8", "23.9"] },
     { "id": 6205, "tasks": ["23.10"] },
+    { "id": 6206, "tasks": ["23.11", "23.12"] },
+    { "id": 6207, "tasks": ["23.13", "23.14"] },
+    { "id": 6208, "tasks": ["23.15"] },
+    { "id": 6209, "tasks": ["23.16"] },
     { "id": 63, "tasks": ["24.1", "24.2", "24.3"] },
     { "id": 64, "tasks": ["25.1"] },
     { "id": 65, "tasks": ["25.2"] },

@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { pastelColor } from "../../src/web/scene/Citizen";
+import { FACE_TEXTURE_LIMIT, bodyColor, pastelColor } from "../../src/web/scene/Citizen";
+
+describe("bodyColor", () => {
+  it("is the seed's pastel hue, 10-15% darker", () => {
+    for (const seed of [0, 7, 12345, 99999]) {
+      const p = pastelColor(seed);
+      const b = bodyColor(seed);
+      expect(b.hue).toBe(p.hue);
+      expect(b.saturation).toBe(p.saturation);
+      expect(b.lightness / p.lightness).toBeGreaterThanOrEqual(0.85);
+      expect(b.lightness / p.lightness).toBeLessThanOrEqual(0.9);
+    }
+    // Face textures are shared by expression only.
+    expect(FACE_TEXTURE_LIMIT).toBe(4);
+  });
+});
 
 describe("pastelColor", () => {
   it("is deterministic and pastel", () => {

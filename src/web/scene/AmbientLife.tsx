@@ -28,6 +28,7 @@ import {
   crowState,
   fireflyAnchors,
   fireflyState,
+  flagYaw,
   newCrowPose,
   newParticlePose,
   particleSlots,
@@ -40,6 +41,7 @@ import {
   type ParticlePose,
   type ParticleSlot,
 } from "./lifeMath";
+import { FULL_WIND, newWind, windAt, windMood, type Wind, type WindMood } from "./wind";
 
 // ---- Soft point sprites -------------------------------------------------------------------
 
@@ -77,10 +79,14 @@ function pointMaterial(color: string, additive: boolean, soft: number): THREE.Sh
   });
 }
 
-type StateFn = (slot: ParticleSlot, e: Emitter, tS: number, out: ParticlePose) => ParticlePose;
+type StateFn = (slot: ParticleSlot, e: Emitter, tS: number, out: ParticlePose, wind: Readonly<Wind>) => ParticlePose;
 
-/** One Points object for a whole kind; every particle is updated in one useFrame without allocating. */
-function ParticleField({ name, emitters, slots, state, color, additive, soft, renderOrder }: {
+/**
+ * One Points object for a whole kind; every particle is updated in one useFrame without allocating.
+ * With a wind mood, the shared wind is sampled once per emitter per frame (slots are grouped by
+ * emitter), so a gust reaches each chimney or house in turn as it travels across the island.
+ */
+function ParticleField({ name, emitters, slots, state, color, additive, soft, renderOrder, mood }: {
   name: string;
   emitters: readonly Emitter[];
   slots: readonly ParticleSlot[];
@@ -89,6 +95,7 @@ function ParticleField({ name, emitters, slots, state, color, additive, soft, re
   additive: boolean;
   soft: number;
   renderOrder: number;
+  mood?: WindMood;
 }) {
   const count = slots.length;
   const geometry = useMemo(() => {
@@ -102,6 +109,7 @@ function ParticleField({ name, emitters, slots, state, color, additive, soft, re
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
   const pose = useMemo(newParticlePose, []);
+  const wind = useMemo(newWind, []);
   useFrame(({ clock, camera, size, viewport }) => {
     const fov = (camera as THREE.PerspectiveCamera).fov ?? 34;
     material.uniforms.uPixels!.value = (size.height * viewport.dpr) / (2 * Math.tan((fov * Math.PI) / 360));
@@ -112,9 +120,15 @@ function ParticleField({ name, emitters, slots, state, color, additive, soft, re
     const p = pos.array as Float32Array;
     const a = alpha.array as Float32Array;
     const s = sz.array as Float32Array;
+    let windEmitter = -1;
     for (let i = 0; i < count; i++) {
       const slot = slots[i]!;
-      state(slot, emitters[slot.emitter]!, t, pose);
+      const e = emitters[slot.emitter]!;
+      if (mood && slot.emitter !== windEmitter) {
+        windEmitter = slot.emitter;
+        windAt(t * 1000, e.x, e.z, mood, false, wind);
+      }
+      state(slot, e, t, pose, wind);
       p[i * 3] = pose.x;
       p[i * 3 + 1] = pose.y;
       p[i * 3 + 2] = pose.z;
@@ -133,7 +147,7 @@ function ParticleField({ name, emitters, slots, state, color, additive, soft, re
 export function GhostWisps({ view, budget }: { view: VillageViewModel; budget: ParticleBudget }) {
   const emitters = useMemo(() => wispEmitters(view), [view.ambience, view.citizens, view.districts]);
   const slots = useMemo(() => particleSlots(emitters, WISPS_PER_HOUSE, budget.wisps, WISP_LIFE_S, WISP_REST_S), [emitters, budget.wisps]);
-  return <ParticleField name="ghost-wisps" emitters={emitters} slots={slots} state={wispState} color="#cfe6ee" additive soft={1.6} renderOrder={5} />;
+  return <ParticleField name="ghost-wisps" emitters={emitters} slots={slots} state={wispState} color="#cfe6ee" additive soft={1.6} renderOrder={5} mood={windMood(view.ambience)} />;
 }
 
 /** Soft puffs rising from a deterministic subset of chimneys (both views, more by day). */
@@ -145,7 +159,7 @@ export function ChimneySmoke({ view, budget }: { view: VillageViewModel; budget:
   }, [view.citizens, view.ambience]);
   const slots = useMemo(() => particleSlots(emitters, PUFFS_PER_CHIMNEY, budget.smoke, SMOKE_LIFE_S, SMOKE_REST_S), [emitters, budget.smoke]);
   const night = view.ambience === "night";
-  return <ParticleField name="chimney-smoke" emitters={emitters} slots={slots} state={smokeState} color={night ? "#5d6563" : "#f4f1ea"} additive={false} soft={1.2} renderOrder={5} />;
+  return <ParticleField name="chimney-smoke" emitters={emitters} slots={slots} state={smokeState} color={night ? "#5d6563" : "#f4f1ea"} additive={false} soft={1.2} renderOrder={5} mood={windMood(view.ambience)} />;
 }
 
 /** Warm blinking points near the lanterns and houses of Freed Districts (cursed view only). */
@@ -218,6 +232,11 @@ export function FenceCrows({ view, budget }: { view: VillageViewModel; budget: P
 
 /** One time uniform for the flag; 0 under reduced motion, so the cloth is still. */
 const FLAG_TIME = { value: 0 };
+/** Shared wind strength at the castle (flagWave's `strength`); 1 under reduced motion (the still cloth as before). */
+const FLAG_WIND = { value: 1 };
+const FLAG_WIND_SAMPLE = newWind();
+/** The cloth points downwind; the base wind direction is constant. */
+const FLAG_YAW = flagYaw(FULL_WIND);
 const POLE_RADIUS = 0.02;
 const FLAG_GEOMETRY = new THREE.PlaneGeometry(FLAG_LENGTH, FLAG_HEIGHT, 10, 3)
   .translate(FLAG_LENGTH / 2 + POLE_RADIUS, 0, 0)
@@ -227,12 +246,13 @@ function flagMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: "#c23a2c", roughness: 0.85, side: THREE.DoubleSide });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uFlagTime = FLAG_TIME;
-    shader.vertexShader = "uniform float uFlagTime;\n" + shader.vertexShader.replace(
+    shader.uniforms.uFlagWind = FLAG_WIND;
+    shader.vertexShader = "uniform float uFlagTime;\nuniform float uFlagWind;\n" + shader.vertexShader.replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
   {
     float u = clamp((-position.z - ${POLE_RADIUS.toFixed(3)}) / ${FLAG_LENGTH.toFixed(3)}, 0.0, 1.0);
-    transformed.x += ${FLAG_AMPLITUDE.toFixed(4)} * u * sin(u * ${(FLAG_WAVES * Math.PI * 2).toFixed(4)} - uFlagTime * ${FLAG_SPEED.toFixed(3)});
+    transformed.x += ${FLAG_AMPLITUDE.toFixed(4)} * uFlagWind * u * sin(u * ${(FLAG_WAVES * Math.PI * 2).toFixed(4)} - uFlagTime * ${FLAG_SPEED.toFixed(3)});
   }`,
     );
   };
@@ -245,8 +265,12 @@ export function CastleFlag({ view, reducedMotion }: { view: VillageViewModel; re
   const material = useMemo(flagMaterial, []);
   useEffect(() => () => material.dispose(), [material]);
   useEffect(() => { material.color.set(view.ambience === "night" ? "#6a2620" : "#c23a2c"); }, [material, view.ambience]);
-  useFrame(({ clock }) => { FLAG_TIME.value = reducedMotion ? 0 : clock.elapsedTime; });
-  return <mesh name="castle-flag" geometry={FLAG_GEOMETRY} material={material} position={[FLAG_POLE_TOP[0], FLAG_POLE_TOP[1] - 0.02 - FLAG_HEIGHT / 2, FLAG_POLE_TOP[2]]} castShadow />;
+  const mood = windMood(view.ambience);
+  useFrame(({ clock }) => {
+    FLAG_TIME.value = reducedMotion ? 0 : clock.elapsedTime;
+    FLAG_WIND.value = reducedMotion ? 1 : windAt(clock.elapsedTime * 1000, FLAG_POLE_TOP[0], FLAG_POLE_TOP[2], mood, false, FLAG_WIND_SAMPLE).strength;
+  });
+  return <mesh name="castle-flag" geometry={FLAG_GEOMETRY} material={material} position={[FLAG_POLE_TOP[0], FLAG_POLE_TOP[1] - 0.02 - FLAG_HEIGHT / 2, FLAG_POLE_TOP[2]]} rotation={[0, FLAG_YAW, 0]} castShadow />;
 }
 
 /** All ambient and spooky life, gated by view: the cursed-only kinds never render in cozy. */

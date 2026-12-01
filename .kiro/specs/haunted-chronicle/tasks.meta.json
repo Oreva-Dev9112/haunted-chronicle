@@ -1699,6 +1699,98 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796076006562
       }
+    ],
+    "23.11 Bug fixes - citizens, walking paths, and camera": [
+      {
+        "executionId": "3bd404a6-5bb3-47c4-9249-3c08cb67777f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796076944291
+      },
+      {
+        "executionId": "3bd404a6-5bb3-47c4-9249-3c08cb67777f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796078181436
+      }
+    ],
+    "23.12 Bug fixes - cozy tint, ground, smoke, and fences": [
+      {
+        "executionId": "3bd404a6-5bb3-47c4-9249-3c08cb67777f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796076945431
+      },
+      {
+        "executionId": "3bd404a6-5bb3-47c4-9249-3c08cb67777f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796078182245
+      },
+      {
+        "executionId": "3bd404a6-5bb3-47c4-9249-3c08cb67777f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796078187613
+      },
+      {
+        "executionId": "3bd404a6-5bb3-47c4-9249-3c08cb67777f",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796080112827
+      }
+    ],
+    "23.13 Motion polish - citizen walking": [
+      {
+        "executionId": "922a3c89-ccfc-4d35-8562-654e0a284fe1",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796080546864
+      },
+      {
+        "executionId": "922a3c89-ccfc-4d35-8562-654e0a284fe1",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796081983313
+      }
+    ],
+    "23.14 Motion polish - shared wind and settling": [
+      {
+        "executionId": "922a3c89-ccfc-4d35-8562-654e0a284fe1",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796080547162
+      },
+      {
+        "executionId": "922a3c89-ccfc-4d35-8562-654e0a284fe1",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796082395567
+      }
+    ],
+    "23.15 Visual fix - round citizens, face on the surface, orb clearance": [
+      {
+        "executionId": "69574860-160f-4049-a0ef-877bbd647694",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796083034939
+      },
+      {
+        "executionId": "bd1b5e26-a4bd-40b9-85b8-900a15022d66",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796083933563
+      },
+      {
+        "executionId": "ad502c97-3a0c-43d4-9297-9efce793d85e",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796085170207
+      },
+      {
+        "executionId": "d082e293-3706-4f39-b91f-d2676ffd6275",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796112324781
+      }
+    ],
+    "23.16 Visual fix - lit, curved, better-proportioned faces": [
+      {
+        "executionId": "ad502c97-3a0c-43d4-9297-9efce793d85e",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796085170902
+      },
+      {
+        "executionId": "ad502c97-3a0c-43d4-9297-9efce793d85e",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796088214445
+      }
     ]
   }
 }

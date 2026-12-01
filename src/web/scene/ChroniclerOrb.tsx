@@ -7,13 +7,24 @@ import type { VillageViewModel } from "@core/view";
 import { useReducedMotion } from "../state/reducedMotion";
 import { tileToWorld } from "./tiles";
 import { useKit } from "./kit";
-import { CASTLE_HEIGHT_FALLBACK, orbHeightFor } from "./sceneMath";
+import { CASTLE_HEIGHT_FALLBACK, ORB_BOB, ORB_RADIUS, ORB_RING_RADIUS, ORB_RING_TUBE, orbHeightFor } from "./sceneMath";
 import { ringColors } from "../state/dawn";
 import { getDawn } from "../state/dawnStore";
 
 /** Orb height when the kit is not loaded: two castle heights of the measured castle model. */
 export const ORB_HEIGHT = orbHeightFor(CASTLE_HEIGHT_FALLBACK);
-export const ORB_RADIUS = 0.55;
+export { ORB_RADIUS };
+
+/** Orb base height: two castle heights up, measured from the kit's castle model (not guessed). */
+export function orbBaseHeight(kit: ReturnType<typeof useKit>): number {
+  if (!kit || kit === "failed") return ORB_HEIGHT;
+  let top = 0;
+  for (const p of kit.parts(CASTLE_MODEL)) {
+    p.geometry.computeBoundingBox();
+    top = Math.max(top, p.geometry.boundingBox?.max.y ?? 0);
+  }
+  return orbHeightFor(top);
+}
 
 /** Eye scale-y at time t (seconds). Constant 1 under reduced motion; otherwise a short blink every ~4s. */
 export function eyeOpenness(t: number, reducedMotion: boolean): number {
@@ -33,16 +44,7 @@ export function ChroniclerOrb({ view, reducedMotion }: { view: VillageViewModel;
   const system = useReducedMotion();
   const reduced = reducedMotion ?? system;
   const kit = useKit();
-  // Two castle heights up, measured from the kit's castle model (not guessed).
-  const baseHeight = useMemo(() => {
-    if (!kit || kit === "failed") return ORB_HEIGHT;
-    let top = 0;
-    for (const p of kit.parts(CASTLE_MODEL)) {
-      p.geometry.computeBoundingBox();
-      top = Math.max(top, p.geometry.boundingBox?.max.y ?? 0);
-    }
-    return orbHeightFor(top);
-  }, [kit]);
+  const baseHeight = useMemo(() => orbBaseHeight(kit), [kit]);
   const group = useRef<THREE.Group>(null);
   const eyeL = useRef<THREE.Mesh>(null);
   const eyeR = useRef<THREE.Mesh>(null);
@@ -50,7 +52,7 @@ export function ChroniclerOrb({ view, reducedMotion }: { view: VillageViewModel;
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
-    if (group.current) group.current.position.y = baseHeight + (reduced ? 0 : Math.sin(t * 0.8) * 0.15);
+    if (group.current) group.current.position.y = baseHeight + (reduced ? 0 : Math.sin(t * 0.8) * ORB_BOB);
     const open = eyeOpenness(t, reduced);
     if (eyeL.current) eyeL.current.scale.y = open;
     if (eyeR.current) eyeR.current.scale.y = open;
@@ -72,7 +74,7 @@ export function ChroniclerOrb({ view, reducedMotion }: { view: VillageViewModel;
         <meshStandardMaterial color="#120a18" roughness={0.35} metalness={0.4} />
       </mesh>
       <mesh rotation={[Math.PI / 2.4, 0, 0]}>
-        <torusGeometry args={[ORB_RADIUS * 1.5, 0.05, 12, 48]} />
+        <torusGeometry args={[ORB_RING_RADIUS, ORB_RING_TUBE, 12, 48]} />
         <meshStandardMaterial ref={ring} color="#4a0a0a" emissive="#ff2a2a" emissiveIntensity={1.4} />
       </mesh>
       <mesh ref={eyeL} position={[-0.18, 0.08, ORB_RADIUS * 0.9]}>
