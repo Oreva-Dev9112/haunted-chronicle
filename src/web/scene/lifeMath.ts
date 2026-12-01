@@ -39,13 +39,14 @@ export const RAIN_TIER_SHARE: Readonly<Record<QualityTier, number>> = { high: 1,
 export const SPLASH_TIER_SHARE: Readonly<Record<QualityTier, number>> = { high: 1, medium: 0.6, low: 0, off: 0 };
 
 /** Particle counts per kind for a quality tier. Reduced motion gives zero of every kind. */
-export function particleBudget(tier: QualityTier, reducedMotion: boolean): ParticleBudget {
+export function particleBudget(tier: QualityTier, reducedMotion: boolean, rainShare = 1): ParticleBudget {
   const share = TIER_SHARE[tier];
   const out: ParticleBudget = { wisps: 0, smoke: 0, fireflies: 0, crows: 0, bats: 0, rain: 0, splashes: 0 };
   if (reducedMotion) return out;
   for (const kind of Object.keys(TIER_MIN) as ParticleKind[]) out[kind] = Math.max(TIER_MIN[kind], Math.round(HIGH_BUDGET[kind] * share));
-  out.rain = Math.round(HIGH_BUDGET.rain * RAIN_TIER_SHARE[tier]);
-  out.splashes = Math.round(HIGH_BUDGET.splashes * SPLASH_TIER_SHARE[tier]);
+  // `rainShare` is the adaptive controller's last step (task 23.20): half the streaks and splash rings.
+  out.rain = Math.round(HIGH_BUDGET.rain * RAIN_TIER_SHARE[tier] * rainShare);
+  out.splashes = Math.round(HIGH_BUDGET.splashes * SPLASH_TIER_SHARE[tier] * rainShare);
   return out;
 }
 

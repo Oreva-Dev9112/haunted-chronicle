@@ -67,7 +67,7 @@ function addNearFade(m: THREE.MeshBasicMaterial): void {
  * the scene fog turned the old grey-green puffs into the colour of the ground they lay on.
  * Positions are written in place each frame: nothing is allocated per frame.
  */
-export function GroundFog({ view, quality, radius, reduced }: { view: VillageViewModel; quality: QualityTier; radius: number; reduced: boolean }) {
+export function GroundFog({ view, quality, radius, reduced, share = 1 }: { view: VillageViewModel; quality: QualityTier; radius: number; reduced: boolean; share?: number }) {
   const land = Math.max(2 * radius, 4);
   const lanes = useMemo(() => {
     const tileByPath = new Map(view.citizens.map((c) => [c.path, c.tile]));
@@ -80,7 +80,7 @@ export function GroundFog({ view, quality, radius, reduced }: { view: VillageVie
     );
     return fogLanesFrom(paths.map((p) => pathPolyline(p)));
   }, [view.citizens, view.districts]);
-  const puffs = useMemo(() => fogPuffs(FOG_PUFFS[quality], land, lanes), [quality, land, lanes]);
+  const puffs = useMemo(() => fogPuffs(Math.round(FOG_PUFFS[quality] * share), land, lanes), [quality, share, land, lanes]);
   const texture = useMemo(fogTexture, []);
   const material = useMemo(() => {
     // depthTest on, depthWrite off, drawn in the transparent pass after every opaque Citizen: a puff behind

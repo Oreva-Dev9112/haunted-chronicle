@@ -7,8 +7,8 @@ import { useKit, type Kit, type KitPart } from "./kit";
 import { tileToWorld } from "./tiles";
 import { GROUND_Y, SQUARE_Y } from "./sceneMath";
 import { NIGHT_DARK } from "./tint";
-import { applySettle, newSettleWork, useFreedSettle, type SettleOwner, type SettleSpec } from "./Houses";
-import { edgeSeed } from "./transitions";
+import { applySettle, newSettleWork, useFreedSettle, type SettleOwner, type SettleSpec, type SettleWork } from "./Houses";
+import { edgeSeed, type SettlePose } from "./transitions";
 
 /** Kit fence pieces are 0.5 high; this keeps them low beside 0.9 to 1.3 high houses. */
 export const FENCE_HEIGHT_SCALE = 0.8;
@@ -75,16 +75,20 @@ function DetailModelInstances({ part, transforms, tint, settle }: { part: KitPar
   const ref = useRef<THREE.InstancedMesh>(null);
   const work = useMemo(newSettleWork, []);
   const up = useMemo(() => new THREE.Vector3(0, 1, 0), []);
-  useFrame(({ clock }) => {
-    const mesh = ref.current;
-    if (!mesh || !settle) return;
-    applySettle(mesh, settle, clock.elapsedTime * 1000, work, (i, pose, w) => {
+  const placeAt = useMemo(
+    () => (i: number, pose: SettlePose, w: SettleWork) => {
       const t = transforms[i]!;
       w.p.set(t.x, t.y + pose.dy, t.z);
       w.q.setFromAxisAngle(up, t.rotation);
       w.s.set(t.scale * pose.scale, (t.scaleY ?? t.scale) * pose.scale, t.scale * pose.scale);
       w.m.compose(w.p, w.q, w.s);
-    });
+    },
+    [transforms, up],
+  );
+  useFrame(({ clock }) => {
+    const mesh = ref.current;
+    if (!mesh || !settle) return;
+    applySettle(mesh, settle, clock.elapsedTime * 1000, work, placeAt);
   });
   useLayoutEffect(() => {
     work.displaced = false;
@@ -125,34 +129,38 @@ function partsFor(kit: Kit, model: number): KitPart[] {
   return centred;
 }
 
+type ViewDetails = ReturnType<typeof deriveVillageDetails>;
+/** Pure: the fence runs, well and arch gate of a view. */
+export function deriveViewDetails(view: Pick<VillageViewModel, "citizens" | "districts">): ViewDetails {
+  const tileByPath = new Map(view.citizens.map((citizen) => [citizen.path, citizen.tile]));
+  return deriveVillageDetails(
+    view.districts.map((district) => ({
+      id: district.id,
+      seedAnchor: district.seedAnchor,
+      citizenTiles: district.citizenPaths.flatMap((path) => (tileByPath.has(path) ? [tileByPath.get(path)!] : [])),
+    })),
+  );
+}
+/** Pure: detail transforms grouped by kit model (the cozy view draws every group, the cursed view only the fences). */
+export function detailGroups(details: ViewDetails): Map<number, DetailTransform[]> {
+  const map = new Map<number, DetailTransform[]>();
+  for (const border of details.borders) {
+    const list = map.get(border.model) ?? [];
+    list.push(borderTransform(border));
+    map.set(border.model, list);
+  }
+  for (const model of details.models) {
+    const list = map.get(model.model) ?? [];
+    list.push(modelTransform(model));
+    map.set(model.model, list);
+  }
+  return map;
+}
 /** Fence runs along district edges, the well and the arch gate. All repeated geometry is instanced. */
 export function WorldDetails({ view }: { view: VillageViewModel }) {
   const kit = useKit();
-  const details = useMemo(() => {
-    const tileByPath = new Map(view.citizens.map((citizen) => [citizen.path, citizen.tile]));
-    return deriveVillageDetails(
-      view.districts.map((district) => ({
-        id: district.id,
-        seedAnchor: district.seedAnchor,
-        citizenTiles: district.citizenPaths.flatMap((path) => (tileByPath.has(path) ? [tileByPath.get(path)!] : [])),
-      })),
-    );
-  }, [view.citizens, view.districts]);
-
-  const grouped = useMemo(() => {
-    const map = new Map<number, DetailTransform[]>();
-    for (const border of details.borders) {
-      const list = map.get(border.model) ?? [];
-      list.push(borderTransform(border));
-      map.set(border.model, list);
-    }
-    for (const model of details.models) {
-      const list = map.get(model.model) ?? [];
-      list.push(modelTransform(model));
-      map.set(model.model, list);
-    }
-    return map;
-  }, [details]);
+  const details = useMemo(() => deriveViewDetails(view), [view.citizens, view.districts]);
+  const grouped = useMemo(() => detailGroups(details), [details]);
 
   const starts = useFreedSettle(view);
   const fences = useMemo(() => {

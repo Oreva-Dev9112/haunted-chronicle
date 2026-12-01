@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { pageNow } from "../state/visibility";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
@@ -39,7 +40,7 @@ export function CameraFocus({ controls, reducedMotion }: { controls: React.RefOb
       c.update();
       return;
     }
-    glide.current = { fromPos: camera.position.clone(), fromTarget: c.target.clone(), toPos, toTarget, startMs: performance.now() };
+    glide.current = { fromPos: camera.position.clone(), fromTarget: c.target.clone(), toPos, toTarget, startMs: pageNow() };
   }, [request, camera, controls, reducedMotion]);
 
   // A drag, pan or wheel by the user cancels the glide.
@@ -57,7 +58,7 @@ export function CameraFocus({ controls, reducedMotion }: { controls: React.RefOb
     const g = glide.current;
     const c = controls.current;
     if (!g || !c) return;
-    const t = (performance.now() - g.startMs) / FOCUS_MS;
+    const t = (pageNow() - g.startMs) / FOCUS_MS;
     const k = easeFocus(t);
     camera.position.lerpVectors(g.fromPos, g.toPos, k);
     c.target.lerpVectors(g.fromTarget, g.toTarget, k);

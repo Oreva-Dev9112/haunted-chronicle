@@ -1827,6 +1827,25 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796129858923
       }
+    ],
+    "23.20 Performance - draw calls, pixel ratio, adaptive quality": [
+      {
+        "executionId": "57cce707-4f1a-4c81-aee6-10bdb42b5cff",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796134727897
+      }
+    ],
+    "23.21 Save Tombstones across restarts": [
+      {
+        "executionId": "57cce707-4f1a-4c81-aee6-10bdb42b5cff",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796134728239
+      },
+      {
+        "executionId": "085d89d3-687d-40db-ade0-67c3d47f6306",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796139490614
+      }
     ]
   }
 }

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { VillageViewModel } from "@core/view";
 import { tileToWorld } from "./tiles";
@@ -60,44 +60,49 @@ const discTexture = (() => {
   };
 })();
 
+/** Unit disc lying on the ground; each instance scales it to its district's glow radius. */
+const DISC = new THREE.CircleGeometry(1, 32).rotateX(-Math.PI / 2);
+const scratchM = new THREE.Matrix4();
+const scratchP = new THREE.Vector3();
+const scratchS = new THREE.Vector3();
+const NO_TURN = new THREE.Quaternion();
+
 /**
- * Red light over each sick district and a warm one over each freed district (Big3.tsx),
- * plus a soft ground glow disc under every one. Static: nothing flickers or flashes.
+ * A warm light over each freed district and a soft ground glow disc under every one (Big3.tsx). Static:
+ * nothing flickers or flashes. Only freed districts show a glow (sick ones show their red house windows
+ * and embers instead), so the discs share one look and are drawn as one InstancedMesh.
  */
 export function DistrictGlow({ view }: { view: VillageViewModel }) {
   const glows = useMemo(() => buildGlows(view).filter((glow) => glow.kind === "freed"), [view.districts, view.citizens]);
   const map = useMemo(discTexture, []);
+  const material = useMemo(
+    () => new THREE.MeshBasicMaterial({ map, color: WARM, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+    [map],
+  );
+  useEffect(() => () => material.dispose(), [material]);
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    glows.forEach((g, i) => {
+      const r = glowDiscRadius(g.kind, g.radius);
+      mesh.setMatrixAt(i, scratchM.compose(scratchP.set(g.x, 0.08, g.z), NO_TURN, scratchS.set(r, r, r)));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [glows]);
   return (
     <group name="district-glow">
       {glows.map((g, i) => {
         // Capped so the nearest roof never gets more light than the moon gives; falls off by distance squared.
         const light = glowLightFor(g.kind, g.radius);
         return (
-        <group key={g.id} position={[g.x, 0, g.z]}>
-          {i < MAX_GLOW_LIGHTS && (
-            <pointLight
-              position={[0, light.height, 0]}
-              color={g.kind === "sick" ? RED : WARM}
-              intensity={light.intensity}
-              distance={light.distance}
-              decay={light.decay}
-            />
-          )}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.08, 0]} renderOrder={1}>
-            <circleGeometry args={[glowDiscRadius(g.kind, g.radius), 32]} />
-            <meshBasicMaterial
-              map={map}
-              color={g.kind === "sick" ? RED : WARM}
-              transparent
-              opacity={g.kind === "sick" ? 0.35 : 0.14}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-              toneMapped={false}
-            />
-          </mesh>
-        </group>
+          i < MAX_GLOW_LIGHTS && (
+            <pointLight key={g.id} position={[g.x, light.height, g.z]} color={WARM} intensity={light.intensity} distance={light.distance} decay={light.decay} />
+          )
         );
       })}
+      {glows.length > 0 && <instancedMesh key={glows.length} ref={ref} name="district-glow-discs" args={[DISC, material, glows.length]} renderOrder={1} />}
     </group>
   );
 }

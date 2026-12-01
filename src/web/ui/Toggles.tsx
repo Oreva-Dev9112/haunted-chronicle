@@ -10,6 +10,8 @@ export interface TogglesProps {
   /** Current render quality tier. The quality switch shows only when `onQuality` is given. */
   quality?: QualityTier;
   onQuality?: (q: QualityTier) => void;
+  /** Read-only line under the quality switch: the active tier and any step the frame-rate controller took ("High (SSAO off)"). */
+  qualityLabel?: string;
   /** Storm sound (off by default). The sound toggle shows only when `onSound` is given. */
   sound?: boolean;
   onSound?: (on: boolean) => void;
@@ -24,7 +26,7 @@ export interface TogglesProps {
  * Sound and Reduce motion. The settings panel is absolutely positioned, so it does not change the bar's
  * measured size (title layout, `--hc-toolbar-bottom`).
  */
-export function Toggles({ mode, onMode, quality, onQuality, sound = false, onSound, reducedMotion = false, onReducedMotion, onDirector }: TogglesProps) {
+export function Toggles({ mode, onMode, quality, qualityLabel, onQuality, sound = false, onSound, reducedMotion = false, onReducedMotion, onDirector }: TogglesProps) {
   const ref = useRef<HTMLElement>(null);
   useToolbarMetrics(ref);
   return (
@@ -51,15 +53,15 @@ export function Toggles({ mode, onMode, quality, onQuality, sound = false, onSou
           Director
         </button>
       )}
-      <SettingsMenu mode={mode} onMode={onMode} quality={quality} onQuality={onQuality} sound={sound} onSound={onSound} reducedMotion={reducedMotion} onReducedMotion={onReducedMotion} />
+      <SettingsMenu mode={mode} onMode={onMode} quality={quality} qualityLabel={qualityLabel} onQuality={onQuality} sound={sound} onSound={onSound} reducedMotion={reducedMotion} onReducedMotion={onReducedMotion} />
     </nav>
   );
 }
 
-type SettingsProps = Pick<TogglesProps, "mode" | "onMode" | "quality" | "onQuality" | "sound" | "onSound" | "reducedMotion" | "onReducedMotion">;
+type SettingsProps = Pick<TogglesProps, "mode" | "onMode" | "quality" | "qualityLabel" | "onQuality" | "sound" | "onSound" | "reducedMotion" | "onReducedMotion">;
 
 /** WAI-ARIA disclosure: a button with aria-expanded/aria-controls and a named group of form controls. */
-function SettingsMenu({ mode, onMode, quality, onQuality, sound = false, onSound, reducedMotion = false, onReducedMotion }: SettingsProps) {
+function SettingsMenu({ mode, onMode, quality, qualityLabel, onQuality, sound = false, onSound, reducedMotion = false, onReducedMotion }: SettingsProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const previewId = useId();
@@ -143,6 +145,11 @@ function SettingsMenu({ mode, onMode, quality, onQuality, sound = false, onSound
               ))}
             </select>
           </label>
+        )}
+        {onQuality && qualityLabel && (
+          <div role="status" aria-live="polite" style={{ paddingLeft: 4, fontSize: "0.85em", opacity: 0.8 }}>
+            Quality: {qualityLabel}
+          </div>
         )}
         {onSound && (
           <button type="button" className={UI_BUTTON_CLASS} aria-pressed={sound} aria-label={sound ? "Sound on" : "Sound off"} onClick={() => onSound(!sound)}>

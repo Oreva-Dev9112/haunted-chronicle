@@ -379,7 +379,7 @@ interface District {
 }
 
 interface Castle { taskIds: string[]; dark: boolean; }
-interface Tombstone { path: string; tile: { q: number; r: number }; diedAtEventSeq: number; }
+interface Tombstone { path: string; tile: { q: number; r: number }; diedAtEventSeq: number; atMs: number; }
 
 // --- Events (derived, not stored in Snapshot) ---
 // Every Event carries seq (ordering) and atMs (milliseconds from the injected clock).
@@ -678,11 +678,11 @@ For all World_States `W`, the view model at the end of the Reveal equals `cursed
 - **MCP: village server not reachable** (connection refused, ping fails, or timeout after the 3 s state fetch): the client runs "ensure the server" once more. If it still fails, the tool returns an MCP error result with text such as "The Haunted Chronicle village server is not reachable at 127.0.0.1:<port>", and never answers from cached or locally computed data.
 - **MCP: start failure** (spawn error, child exits early, or `server.json` shows no port within 10 s): the tool returns an error result that says the village server did not start and includes the child's exit code when known. The details go to stderr. stdout stays clean protocol output.
 - **MCP: malformed `/api/state` reply**: `parseStateResponse` returns an error and the tool reports "unexpected reply from the village server".
-- **MCP: server dies mid-session**: the next tool call finds no live server and starts a new one (the new server restores the saved phase, JINX state, Chronicle, and finished flag from `.haunted/state.json` per req 8.9, and starts with no tombstones per req 24.6). The tool reply reflects that new state.
+- **MCP: server dies mid-session**: the next tool call finds no live server and starts a new one (the new server restores the saved phase, JINX state, Chronicle, finished flag, and tombstones from `.haunted/state.json` per req 8.9 and 24.5). The tool reply reflects that new state.
 - **Hook command failure modes**: see Hook. Every failure path exits 0 silently within about 500 ms plus process start-up (req 8.2–8.3).
 - **`POST /api/finish` rejected**: wrong or missing token or foreign `Origin` returns 403; a failed gate returns 409 with the unmet condition. Neither changes state.
 - **`declare_finished` via MCP**: never mutates state; returns the refusal message, or the "already declared by the user" message (req 13.4, 16.6).
-- **Story persistence (req 8.9)**: `src/core/persisted.ts` prints and validates `.haunted/state.json` (`version`, `projectRoot`, `phase`, `jinxSeq`, `nextSeq`, `chronicle`, `chronicleOpen`, `finished`, `savedAtMs`). It holds no file contents, secret values, or token; Chronicle entries carry only paths, lines, and fixed details. `src/server/story-store.ts` reads it at start (unless `start --fresh`) and ignores it with a stderr note when it is unreadable, invalid, or for another project root. The restored fields seed the first derivation, which still has no `previous` (no births) and re-checks the finished flag (req 13.5). Saves are debounced about 500 ms, written through a temp file and rename, and flushed on clean shutdown. Tombstones are never saved.
+- **Story persistence (req 8.9)**: `src/core/persisted.ts` prints and validates `.haunted/state.json` (`version`, `projectRoot`, `phase`, `jinxSeq`, `nextSeq`, `chronicle`, `chronicleOpen`, `tombstones` (optional, sorted by path: `path`, `tile`, `diedAtEventSeq`, `atMs`), `finished`, `savedAtMs`). It holds no file contents, secret values, or token; Chronicle entries carry only paths, lines, and fixed details. `src/server/story-store.ts` reads it at start (unless `start --fresh`) and ignores it with a stderr note when it is unreadable, invalid, or for another project root. The restored fields seed the first derivation, which still has no `previous` (no births) and re-checks the finished flag (req 13.5). Saves are debounced about 500 ms, written through a temp file and rename, and flushed on clean shutdown. A tombstone change alone triggers a save. Restored tombstones seed the first derivation (their paths join `everSeenPaths`, their tiles stay free of houses); one whose file exists again at start is dropped without a birth.
 - **Finished flag invalidation**: any Snapshot change that reintroduces an unticked task, a sick citizen, or a secret clears `finished` on the next derivation (req 13.5).
 - **SSE client disconnect**: the browser reconnects automatically and receives the full current `world` first, so no state is lost.
 
@@ -731,7 +731,7 @@ The following are covered as integration or example tests, because behavior does
 - Atomic report rename (22.8).
 - Scanner ignoring `.haunted` (2.2, 2.7).
 - Reuse of a running village and stale file replacement (23.3, 23.4) with a real second process.
-- Tombstones clearing on restart (24.6) across two process lifetimes.
+- Tombstones kept across a restart, and cleared by `--fresh` or a re-create (24.5, 24.6), across two process lifetimes.
 - Intro line text (7.9, 19.7): component snapshot test.
 - Reveal fade under Reduced_Motion (8.13): component test asserting no flash class/keyframe.
 - Toggle preview leaving Phase unchanged (8.14, 8.15).

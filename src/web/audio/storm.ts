@@ -32,6 +32,8 @@ const RAIN_LEVEL = 0.16;
 const RAIN_FADE_SEC = 1.2;
 /** Smallest change in rain or wind that touches the audio params again. */
 const INTENSITY_EPS = 0.02;
+/** Fade to silence when the tab is hidden (seconds). */
+const PAUSE_FADE_SEC = 0.15;
 
 export interface StormAudio {
   readonly enabled: boolean;
@@ -47,6 +49,8 @@ export interface StormAudio {
   setStormIntensity(rain: number, wind: number): void;
   /** Schedules one deep thunder roll `delaySec` from now, if enabled. `loudness` (0..1) falls with distance. */
   thunder(seed: number, index: number, delaySec: number, loudness?: number): void;
+  /** The tab is hidden (true): fade to silence and suspend the context; false: resume, only if the user has it on. */
+  setPaused(paused: boolean): void;
   dispose(): void;
 }
 
@@ -98,6 +102,7 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
   let noise: AudioBuffer | null = null;
   let white: AudioBuffer | null = null;
   let enabled = false;
+  let paused = false;
   let windWanted = false;
   let rainLevel = 0;
   let windLevel = 0.6;
@@ -240,6 +245,22 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
         stopTimer = setTimeout(() => {
           if (!enabled && c.state === "running") void c.suspend().catch(() => undefined);
         }, MASTER_FADE_SEC * 1000 + 100);
+      }
+    },
+    setPaused(next) {
+      if (next === paused) return;
+      paused = next;
+      if (!ctx || !master) return;
+      const c = ctx;
+      clearTimeout(stopTimer);
+      if (next) {
+        ramp(master.gain, 0, c.currentTime, PAUSE_FADE_SEC);
+        stopTimer = setTimeout(() => {
+          if (paused && c.state === "running") void c.suspend().catch(() => undefined);
+        }, PAUSE_FADE_SEC * 1000 + 50);
+      } else if (enabled) {
+        if (c.state === "suspended") void c.resume().catch(() => undefined);
+        ramp(master.gain, 1, c.currentTime, MASTER_FADE_SEC);
       }
     },
     setWindActive(active) {

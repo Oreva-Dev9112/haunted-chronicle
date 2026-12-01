@@ -85,7 +85,7 @@ export function fogRange(cameraDistance = REFERENCE_DISTANCE): [number, number] 
   return [FOG_NEAR * k, FOG_FAR * k];
 }
 
-const CLOUD_SLOTS = cloudSlots(CLOUD_COUNT);
+export const CLOUD_SLOTS = cloudSlots(CLOUD_COUNT);
 const NO_PARTING = { spread: 1, shrink: 1 };
 
 /** Top of the kit castle model, measured from its geometry; the fallback when the kit is missing. */
@@ -115,7 +115,8 @@ function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: 
   /** Current base opacity of the style (dawn changes it for dark clouds); each cloud multiplies its fade in. */
   const baseOpacity = useRef(look.opacity);
   const spot = useMemo<CloudShadowSpot>(() => ({ x: 0, z: 0, rx: 0, rz: 0 }), []);
-  const shadows = useRef<(THREE.Mesh | null)[]>([]);
+  // The cozy cloud shadows are one InstancedMesh (one draw call for all of them).
+  const shadows = useRef<THREE.InstancedMesh>(null);
   const blob = useMemo(() => (style === "white" ? cloudShadowMaterial() : null), [style]);
   useEffect(() => () => {
     blob?.map?.dispose();
@@ -160,9 +161,10 @@ function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: 
   );
 
   const place = (t: number) => {
-    CLOUD_SLOTS.forEach((slot, i) => {
+    for (let i = 0; i < CLOUD_SLOTS.length; i++) {
+      const slot = CLOUD_SLOTS[i]!;
       const g = refs.current[i];
-      if (!g) return;
+      if (!g) continue;
       const c = cloudPlacement(slot, look, t, islandRadius, scale, frame, scratch);
       // The cursed cloud lanes open up and the clouds shrink as the dawn rises.
       const part = style === "dark" ? cloudParting(getDawn()) : NO_PARTING;
@@ -170,14 +172,25 @@ function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: 
       g.scale.setScalar(Math.max(c.scale * part.shrink, 1e-4));
       g.visible = c.fade > 0.001;
       const opacity = baseOpacity.current * c.fade;
-      for (const p of styled?.[i] ?? []) for (const mat of Array.isArray(p.material) ? p.material : [p.material]) mat.opacity = opacity;
-      const m = shadows.current[i];
-      if (!m) return;
+      const list = styled ? styled[i] : undefined;
+      if (list) {
+        for (let j = 0; j < list.length; j++) {
+          const material = list[j]!.material;
+          if (Array.isArray(material)) for (let k = 0; k < material.length; k++) material[k]!.opacity = opacity;
+          else material.opacity = opacity;
+        }
+      }
+      const m = shadows.current;
+      if (!m) continue;
       cloudShadowSpot(c, DAY.sunPos, spot);
-      m.position.set(spot.x, CLOUD_SHADOW_Y, spot.z);
-      m.scale.set(Math.max(spot.rx, 1e-4), Math.max(spot.rz, 1e-4), 1);
-    });
+      m.setMatrixAt(i, shadowM.compose(shadowP.set(spot.x, CLOUD_SHADOW_Y, spot.z), NO_TURN, shadowS.set(Math.max(spot.rx, 1e-4), Math.max(spot.rz, 1e-4), 1)));
+    }
+    if (shadows.current) shadows.current.instanceMatrix.needsUpdate = true;
   };
+  // Start every cloud and shadow at its t = 0 place (what the old per-mesh props gave).
+  useLayoutEffect(() => {
+    if (styled) place(0);
+  }, [styled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Dark clouds turn warm white and golden with the dawn (the scene value, not the world state).
   const lastDawn = useRef(-1);
@@ -214,7 +227,7 @@ function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: 
 
   if (!styled) return null;
   return (
-    <group>
+    <group name="clouds">
       {CLOUD_SLOTS.map((slot, i) => {
         const c = cloudPlacement(slot, look, 0, islandRadius, scale, frame);
         return (
@@ -232,28 +245,15 @@ function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: 
           </group>
         );
       })}
-      {blob &&
-        CLOUD_SLOTS.map((slot, i) => {
-          const c = cloudShadowSpot(cloudPlacement(slot, look, 0, islandRadius, scale, frame), DAY.sunPos);
-          return (
-            <mesh
-              key={`shadow-${i}`}
-              ref={(m) => {
-                shadows.current[i] = m;
-              }}
-              name="cloud-shadow"
-              geometry={SHADOW_DISC}
-              material={blob}
-              position={[c.x, CLOUD_SHADOW_Y, c.z]}
-              scale={[Math.max(c.rx, 1e-4), Math.max(c.rz, 1e-4), 1]}
-              renderOrder={1}
-            />
-          );
-        })}
+      {blob && <instancedMesh ref={shadows} name="cloud-shadow" args={[SHADOW_DISC, blob, CLOUD_SLOTS.length]} renderOrder={1} frustumCulled={false} />}
     </group>
   );
 }
 
+const shadowM = new THREE.Matrix4();
+const shadowP = new THREE.Vector3();
+const shadowS = new THREE.Vector3();
+const NO_TURN = new THREE.Quaternion();
 /** Unit disc lying on the ground plane, for the cozy cloud shadows. */
 const SHADOW_DISC = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
 

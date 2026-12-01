@@ -41,7 +41,7 @@ describe("event derivation", () => {
     const w0 = deriveWorldState(snap(["a.ts", "b.ts"]), null, { nowMs: 0 }).world;
     const tile = w0.citizens.find((c) => c.path === "a.ts")!.tile;
     const w1 = deriveWorldState(snap(["b.ts"]), w0, { nowMs: 1 });
-    expect(w1.world.tombstones).toEqual([{ path: "a.ts", tile, diedAtEventSeq: 0 }]);
+    expect(w1.world.tombstones).toEqual([{ path: "a.ts", tile, diedAtEventSeq: 0, atMs: 1 }]);
     expect(w1.world.citizens.map((c) => c.path)).toEqual(["b.ts"]);
 
     // The Tombstone stays across unrelated derivations.

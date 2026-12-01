@@ -733,6 +733,14 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Cursed view only: rain streaks stay about 2 px wide at most and fade out near the camera; the ground fog tops out near 0.5, fades near the camera and has soft edges so Citizen faces stay readable at default zoom; splash rings are half the size, about 40% as bright and fade faster
     - _Requirements: 7.10, 18.1_
 
+  - [-] 23.20 Performance - draw calls, pixel ratio, adaptive quality
+    - Cap the pixel ratio at 1.5 on High and 1 on Medium and Low; draw all Citizen faces in one instanced mesh with one expression atlas, and fog, rain, and splashes as one instanced draw each, staying under 200 draw calls for a 250-file village; adaptive quality steps one tier down when fps stays under 45 for 3 s (SSAO first, then tilt-shift, then half the fog and rain), never steps back up in a session, and shows the active tier in Settings; pre-compile materials at load and allocate nothing inside `useFrame`; pause rendering while the tab is hidden; no visual redesign
+    - _Requirements: 6.5_
+
+  - [x] 23.21 Save Tombstones across restarts
+    - Save Tombstones (path, tile, time) in `.haunted/state.json` and restore them on start, so a deleted file's stone survives a restart while its Chronicle entry does
+    - _Requirements: 24.5, 24.6_
+
 - [x] 24. Steering files
   - [x] 24.1 Create the product steering file
     - Create `.kiro/steering/product.md`: what Haunted Chronicle is, who it is for (the intro line of requirement 7.9), the cozy to cursed story, the rule that only the user declares the project finished, and the rule that the world never lies; describe only behaviour that exists in the code at this point
@@ -859,6 +867,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 6210, "tasks": ["23.17"] },
     { "id": 6211, "tasks": ["23.18"] },
     { "id": 6212, "tasks": ["23.19"] },
+    { "id": 6213, "tasks": ["23.20", "23.21"] },
     { "id": 63, "tasks": ["24.1", "24.2", "24.3"] },
     { "id": 64, "tasks": ["25.1"] },
     { "id": 65, "tasks": ["25.2"] },

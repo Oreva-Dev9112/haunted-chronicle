@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { KIT } from "@core/kit";
@@ -46,24 +46,36 @@ function partsFor(kit: Kit, model: number): KitPart[] {
   return parts.length > 0 ? parts : [GRAVE_FALLBACK];
 }
 
+const markerM = new THREE.Matrix4();
+const markerP = new THREE.Vector3();
+const markerS = new THREE.Vector3();
+const NO_TURN = new THREE.Quaternion();
+/** One part of a marker model, drawn for every marker tile as one InstancedMesh. */
+function MarkerInstances({ part, tiles, offset, scale }: { part: KitPart; tiles: Tile[]; offset: readonly [number, number]; scale: number }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    tiles.forEach((t, i) => {
+      const [x, z] = tileToWorld(t);
+      mesh.setMatrixAt(i, markerM.compose(markerP.set(x + offset[0], tileHeight(t), z + offset[1]), NO_TURN, markerS.setScalar(scale)));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [tiles, offset, scale]);
+  return <instancedMesh key={tiles.length} ref={ref} castShadow receiveShadow args={[part.geometry, part.material as THREE.Material, tiles.length]} />;
+}
 function Markers({ kit, model, tiles, offset, scale }: { kit: Kit; model: number; tiles: Tile[]; offset: readonly [number, number]; scale: number }) {
   const parts = useMemo(() => partsFor(kit, model), [kit, model]);
+  if (tiles.length === 0) return null;
   return (
     <>
-      {tiles.map((t, n) => {
-        const [x, z] = tileToWorld(t);
-        return (
-          <group key={`${t.q},${t.r},${n}`} position={[x + offset[0], tileHeight(t), z + offset[1]]} scale={scale}>
-            {parts.map((p, i) => (
-              <mesh key={i} geometry={p.geometry} material={p.material} castShadow receiveShadow />
-            ))}
-          </group>
-        );
-      })}
+      {parts.map((p, i) => (
+        <MarkerInstances key={i} part={p} tiles={tiles} offset={offset} scale={scale} />
+      ))}
     </>
   );
 }
-
 const EYE_BASE = new THREE.Color("#ff2b1c");
 const EYE_MATERIAL = new THREE.MeshBasicMaterial({ color: EYE_BASE.clone().multiplyScalar(3.5), toneMapped: false });
 

@@ -5,6 +5,8 @@ import * as THREE from "three";
 import type { CitizenView, Expression, VillageViewModel } from "@core/view";
 import { FACE_SIZE } from "./sceneMath";
 import { FACE_LAYOUT, faceCap, faceMatrix, facePatchGrid } from "./faceLayout";
+import { ATLAS_CELL_UV, FACE_ATLAS_PX, FACE_CELL_PX, FACE_EXPRESSIONS, cellPixelOrigin, fillUvOffsets } from "./faceAtlas";
+import { clampFrameDelta } from "../state/visibility";
 import {
   BODY_PROFILE_STEPS,
   BODY_RADIAL_SEGMENTS,
@@ -45,14 +47,14 @@ export const FACE_LAYER = 1;
 export const FACE_RENDER_ORDER = 10;
 const HUE_STEPS = 24;
 const INK = "#3a2218";
-const textures = new Map<string, THREE.CanvasTexture>();
-/** Face textures no longer depend on the body colour: one per expression. */
+let atlasTexture: THREE.CanvasTexture | undefined;
+/** Face marks no longer depend on the body colour: four expressions, in one atlas texture (task 23.20). */
 export const FACE_TEXTURE_LIMIT = 4;
 
 export { FACE_SIZE };
 
 /** Canvas size of a face texture; marks are placed from FACE_LAYOUT (patch space, x right, y up, -0.5..0.5). */
-const FACE_TEX = 256;
+const FACE_TEX = FACE_CELL_PX;
 const fx = (x: number): number => (0.5 + x) * FACE_TEX;
 const fy = (y: number): number => (0.5 - y) * FACE_TEX;
 const fl = (v: number): number => v * FACE_TEX;
@@ -153,39 +155,52 @@ export function bodyColor(seed: number): { hue: number; saturation: number; ligh
   return { hue: p.hue, saturation: p.saturation, lightness: Math.round(p.lightness * 0.87 * 10) / 10 };
 }
 
-/** Face marks only (eyes, mouth, blush) on a transparent background, for the curved patch. One texture per expression. */
-function faceTexture(expression: Expression): THREE.CanvasTexture {
-  const hit = textures.get(expression);
-  if (hit) return hit;
+/** Draws one expression's marks (eyes, mouth, blush) into the current cell: 0..FACE_TEX on both axes. */
+function drawFace(g: CanvasRenderingContext2D, expression: Expression): void {
+  // Cheeks: pink blush, or a queasy green flush when sick, under the outer corners of the eyes.
+  const cheek = expression === "sick" ? "rgba(120,170,70,0.6)" : "rgba(255,110,120,0.5)";
+  disc(g, fx(-FACE_LAYOUT.cheekX), fy(FACE_LAYOUT.cheekY), fl(FACE_LAYOUT.cheekRadius), cheek);
+  disc(g, fx(FACE_LAYOUT.cheekX), fy(FACE_LAYOUT.cheekY), fl(FACE_LAYOUT.cheekRadius), cheek);
+  eyes(g, expression);
+  mouth(g, expression);
+  if (expression === "scared") {
+    // Small sweat drop above the right eye.
+    const x = fx(FACE_LAYOUT.eyeX);
+    const y = fy(FACE_LAYOUT.eyeY + 0.2);
+    g.fillStyle = "#6fb4e8";
+    g.beginPath();
+    g.moveTo(x, y - fl(0.05));
+    g.quadraticCurveTo(x + fl(0.04), y, x + fl(0.03), y + fl(0.02));
+    g.arc(x, y + fl(0.02), fl(0.03), 0, Math.PI, false);
+    g.quadraticCurveTo(x - fl(0.04), y, x, y - fl(0.05));
+    g.closePath();
+    g.fill();
+  }
+}
+
+/** The one face atlas: a 2 x 2 grid of the four expressions on a transparent background, for the curved patch. */
+function faceAtlas(): THREE.CanvasTexture {
+  if (atlasTexture) return atlasTexture;
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = FACE_TEX;
+  canvas.width = canvas.height = FACE_ATLAS_PX;
   const g = canvas.getContext("2d");
   if (g) {
-    // Cheeks: pink blush, or a queasy green flush when sick, under the outer corners of the eyes.
-    const cheek = expression === "sick" ? "rgba(120,170,70,0.6)" : "rgba(255,110,120,0.5)";
-    disc(g, fx(-FACE_LAYOUT.cheekX), fy(FACE_LAYOUT.cheekY), fl(FACE_LAYOUT.cheekRadius), cheek);
-    disc(g, fx(FACE_LAYOUT.cheekX), fy(FACE_LAYOUT.cheekY), fl(FACE_LAYOUT.cheekRadius), cheek);
-    eyes(g, expression);
-    mouth(g, expression);
-    if (expression === "scared") {
-      // Small sweat drop above the right eye.
-      const x = fx(FACE_LAYOUT.eyeX);
-      const y = fy(FACE_LAYOUT.eyeY + 0.2);
-      g.fillStyle = "#6fb4e8";
+    for (const expression of FACE_EXPRESSIONS) {
+      const o = cellPixelOrigin(expression);
+      g.save();
       g.beginPath();
-      g.moveTo(x, y - fl(0.05));
-      g.quadraticCurveTo(x + fl(0.04), y, x + fl(0.03), y + fl(0.02));
-      g.arc(x, y + fl(0.02), fl(0.03), 0, Math.PI, false);
-      g.quadraticCurveTo(x - fl(0.04), y, x, y - fl(0.05));
-      g.closePath();
-      g.fill();
+      g.rect(o.x, o.y, FACE_TEX, FACE_TEX);
+      g.clip();
+      g.translate(o.x, o.y);
+      drawFace(g, expression);
+      g.restore();
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.premultiplyAlpha = true;
   tex.anisotropy = 4;
-  textures.set(expression, tex);
+  atlasTexture = tex;
   return tex;
 }
 
@@ -239,24 +254,39 @@ function faceGeometry(): THREE.BufferGeometry {
 const FACE_GEOMETRY = faceGeometry();
 
 /**
- * Face material shader: the texture's alpha cuts the marks out, and each mark's albedo is held to a
- * cap times the body's own albedo luminance (the material colour is the body colour), so lit by the
- * same lights and fogged and tone mapped like the body it is never brighter than the body at night
- * (cap 1) and stays bright and clear in Cozy.
+ * Face material shader. Every face is one instance of one mesh: the vertex shader moves the patch uv into
+ * the instance's atlas cell (`uvOffset`) and passes the body colour (`faceBody`, the same linear colour the
+ * body instance has). The texture's alpha cuts the marks out, and each mark's albedo is held to a cap
+ * (`uFaceCap`: 1 at night, 1.4 in Cozy) times the body's own albedo luminance, so lit by the same lights and
+ * fogged and tone mapped like the body it is never brighter than the body at night and stays bright and
+ * clear in Cozy.
  */
-function faceShader(cap: number): (shader: THREE.WebGLProgramParametersWithUniforms) => void {
+function faceShader(cap: { value: number }): (shader: THREE.WebGLProgramParametersWithUniforms) => void {
   return (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      "#include <map_fragment>",
-      `#ifdef USE_MAP
+    shader.uniforms.uFaceCap = cap;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec2 uvOffset;\nattribute vec3 faceBody;\nvarying vec3 vFaceBody;")
+      .replace(
+        "#include <uv_vertex>",
+        `#include <uv_vertex>
+#ifdef USE_MAP
+  vMapUv = vMapUv * ${ATLAS_CELL_UV.toFixed(4)} + uvOffset;
+#endif
+  vFaceBody = faceBody;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uFaceCap;\nvarying vec3 vFaceBody;")
+      .replace(
+        "#include <map_fragment>",
+        `#ifdef USE_MAP
   vec4 faceTex = texture2D( map, vMapUv );
   vec3 faceRgb = faceTex.rgb / max( faceTex.a, 0.004 );
   float faceLuma = dot( faceRgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-  float faceBodyLuma = dot( diffuse, vec3( 0.2126, 0.7152, 0.0722 ) );
-  faceRgb *= min( 1.0, ${cap.toFixed(3)} * faceBodyLuma / max( faceLuma, 0.0001 ) );
+  float faceBodyLuma = dot( vFaceBody, vec3( 0.2126, 0.7152, 0.0722 ) );
+  faceRgb *= min( 1.0, uFaceCap * faceBodyLuma / max( faceLuma, 0.0001 ) );
   diffuseColor = vec4( faceRgb, diffuseColor.a * faceTex.a );
 #endif`,
-    );
+      );
   };
 }
 const BLOB_GEOMETRY = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -295,65 +325,8 @@ export function citizenBodyColor(c: { seed: number; redTint: boolean }, out: THR
   return out;
 }
 
-interface FaceProps {
-  citizen: CitizenView;
-  night: boolean;
-  register: (path: string, mesh: THREE.Mesh | null) => void;
-  onHover: (path: string | null) => void;
-  onSelect: (path: string) => void;
-}
-
-/**
- * One curved face patch on the face layer (drawn by PostFx's FacePass, free of SSAO and ink). It is a
- * lit material (the scene's lights, fog and tone mapping, like the body), so it is never brighter
- * than the body at night. Depth tested against the scene (houses, other bodies) without writing depth;
- * a small polygon offset keeps it from z-fighting with its own body 1% below it.
- */
-function Face({ citizen, night, register, onHover, onSelect }: FaceProps) {
-  const map = useMemo(() => faceTexture(citizen.expression), [citizen.expression]);
-  const color = useMemo(() => citizenBodyColor(citizen, new THREE.Color()), [citizen.seed, citizen.redTint]);
-  const cap = faceCap(night);
-  return (
-    <mesh
-      ref={(m) => {
-        if (m) {
-          m.layers.set(FACE_LAYER);
-          m.matrixAutoUpdate = false;
-        }
-        register(citizen.path, m);
-      }}
-      geometry={FACE_GEOMETRY}
-      renderOrder={FACE_RENDER_ORDER}
-      frustumCulled={false}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        onHover(citizen.path);
-      }}
-      onPointerOut={() => onHover(null)}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect(citizen.path);
-      }}
-    >
-      <meshStandardMaterial
-        key={night ? "n" : "d"}
-        color={color}
-        map={map}
-        roughness={0.78}
-        metalness={0}
-        transparent
-        depthTest
-        depthWrite={false}
-        polygonOffset
-        polygonOffsetFactor={-2}
-        polygonOffsetUnits={-2}
-        onBeforeCompile={faceShader(cap)}
-        customProgramCacheKey={() => `face-lit-${cap}`}
-      />
-    </mesh>
-  );
-}
-
+/** `noHull` keeps the low tier's outline hulls off the faces. */
+const FACE_USER_DATA = { noHull: true };
 const m4 = new THREE.Matrix4();
 const v3 = new THREE.Vector3();
 const s3 = new THREE.Vector3();
@@ -385,11 +358,36 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
   const bodies = useRef<THREE.InstancedMesh>(null);
   const blobs = useRef<THREE.InstancedMesh>(null);
   const tip = useRef<THREE.Group>(null);
-  const faces = useRef(new Map<string, THREE.Mesh>());
-  const register = useMemo(() => (path: string, m: THREE.Mesh | null) => {
-    if (m) faces.current.set(path, m);
-    else faces.current.delete(path);
-  }, []);
+  // All faces: one InstancedMesh, one atlas texture, one lit material (task 23.20).
+  const faceMesh = useRef<THREE.InstancedMesh>(null);
+  const faceCap$ = useMemo(() => ({ value: faceCap(false) }), []);
+  const faceAtlasMap = useMemo(faceAtlas, []);
+  const faceMaterial = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({
+        color: "#ffffff",
+        map: faceAtlasMap,
+        roughness: 0.78,
+        metalness: 0,
+        transparent: true,
+        depthTest: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      });
+    m.onBeforeCompile = faceShader(faceCap$);
+    m.customProgramCacheKey = () => "face-atlas-lit";
+    return m;
+  }, [faceAtlasMap, faceCap$]);
+  // The patch geometry with the two per-instance attributes (atlas cell offset, body colour), sized to the citizens.
+  const faceGeometry = useMemo(() => {
+    const g = FACE_GEOMETRY.clone();
+    g.setAttribute("uvOffset", new THREE.InstancedBufferAttribute(new Float32Array(view.citizens.length * 2), 2));
+    g.setAttribute("faceBody", new THREE.InstancedBufferAttribute(new Float32Array(view.citizens.length * 3), 3));
+    return g;
+  }, [view.citizens.length]);
+  useEffect(() => () => faceGeometry.dispose(), [faceGeometry]);
+  useEffect(() => () => faceMaterial.dispose(), [faceMaterial]);
   const layout = villagerLayout(villagerHeight(fitDistance));
   const network = useMemo(() => walkNetwork(view), [view.citizens, view.districts]);
   const walls = useMemo(() => wallGrid(network.obstacles), [network]);
@@ -464,12 +462,37 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }, [citizens]);
 
+  // Face attributes: the atlas cell of each expression and the body colour (the lit face is capped against it).
+  useLayoutEffect(() => {
+    const uv = faceGeometry.getAttribute("uvOffset") as THREE.InstancedBufferAttribute;
+    const body = faceGeometry.getAttribute("faceBody") as THREE.InstancedBufferAttribute;
+    fillUvOffsets(citizens.map((c) => c.expression), uv.array as Float32Array);
+    const color = new THREE.Color();
+    citizens.forEach((c, i) => {
+      citizenBodyColor(c, color);
+      body.setXYZ(i, color.r, color.g, color.b);
+    });
+    uv.needsUpdate = true;
+    body.needsUpdate = true;
+  }, [citizens, faceGeometry]);
+  const night = view.ambience === "night";
+  useLayoutEffect(() => {
+    faceCap$.value = faceCap(night);
+  }, [night, faceCap$]);
+  // The raycaster must reach every face wherever the bodies walk, so the instanced bounds cover the whole scene.
+  useLayoutEffect(() => {
+    const m = faceMesh.current;
+    if (!m) return;
+    m.layers.set(FACE_LAYER);
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+  }, [faceGeometry]);
+
   useFrame(() => {
     const body = bodies.current;
     const blob = blobs.current;
     if (!body || !blob) return;
     const t = clock.elapsedTime * 1000;
-    const dtMs = lastMs.current === null ? 0 : t - lastMs.current;
+    const dtMs = lastMs.current === null ? 0 : clampFrameDelta(t - lastMs.current);
     lastMs.current = t;
     const cr = crowd.current;
     if (!cr || cr.n !== citizens.length) return;
@@ -478,6 +501,8 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
     if (reducedMotion) cr.visible.fill(0);
     else stepCrowd(cr, dtMs, layout.bodyRadius, walls, poseAt);
     const shown = selected ?? hovered;
+    const faceM4 = faceMesh.current;
+    const faceArr = faceM4 && faceM4.count === citizens.length ? (faceM4.instanceMatrix.array as Float32Array) : null;
     for (let i = 0; i < citizens.length; i++) {
       const c = citizens[i]!;
       const entry = entries.current[i];
@@ -500,24 +525,32 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
       const b = layout.bodyRadius * 2.4 * k * (1 - Math.min(lift * 4, 0.5));
       m4.compose(v3.set(px, pose.y + 0.01, pz), NO_ROTATION, s3.set(b, 1, b));
       blob.setMatrixAt(i, m4);
-      const face = faces.current.get(c.path);
-      if (face) {
-        face.visible = visible && pose.scale > 0.02;
-        // The face is a curved patch of the body surface, from the body centre toward the camera (tilted up
-        // at most 35 degrees), at 1.01 times the body's current radius there (squash, stretch and roll included).
-        const half = tall / 2;
-        frame.x = px - Math.sin(shape.sway) * Math.cos(heading) * half;
-        frame.y = y + Math.cos(shape.sway) * half;
-        frame.z = pz + Math.sin(shape.sway) * Math.sin(heading) * half;
-        frame.radius = wide;
-        frame.halfHeight = half;
-        frame.heading = heading;
-        frame.roll = shape.sway;
-        // Turning or glancing turns the face a little sideways, staying on the surface.
-        const glance = (Math.sin(heading - Math.atan2(camera.position.x - px, camera.position.z - pz)) + pose.look) * FACE_GLANCE;
-        faceMatrix(frame, camera.position, glance, faceSpot, faceM);
-        face.matrix.fromArray(faceM);
-        face.matrixWorldNeedsUpdate = true;
+      if (faceArr) {
+        const o = i * 16;
+        if (visible && pose.scale > 0.02) {
+          // The face is a curved patch of the body surface, from the body centre toward the camera (tilted up
+          // at most 35 degrees), at 1.01 times the body's current radius there (squash, stretch and roll included).
+          const half = tall / 2;
+          frame.x = px - Math.sin(shape.sway) * Math.cos(heading) * half;
+          frame.y = y + Math.cos(shape.sway) * half;
+          frame.z = pz + Math.sin(shape.sway) * Math.sin(heading) * half;
+          frame.radius = wide;
+          frame.halfHeight = half;
+          frame.heading = heading;
+          frame.roll = shape.sway;
+          // Turning or glancing turns the face a little sideways, staying on the surface.
+          const glance = (Math.sin(heading - Math.atan2(camera.position.x - px, camera.position.z - pz)) + pose.look) * FACE_GLANCE;
+          faceMatrix(frame, camera.position, glance, faceSpot, faceM);
+          for (let k = 0; k < 16; k++) faceArr[o + k] = faceM[k]!;
+        } else {
+          // Hidden: a tiny, invertible matrix at the body keeps raycasting well defined.
+          faceArr.fill(0, o, o + 16);
+          faceArr[o] = faceArr[o + 5] = faceArr[o + 10] = HIDDEN_SCALE;
+          faceArr[o + 12] = px;
+          faceArr[o + 13] = y;
+          faceArr[o + 14] = pz;
+          faceArr[o + 15] = 1;
+        }
       }
       if (c.path === shown && tip.current) tip.current.position.set(px, y + layout.height * shape.scaleY + 0.25, pz);
       if (i < positions.x.length) {
@@ -528,19 +561,20 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
     }
     body.instanceMatrix.needsUpdate = true;
     blob.instanceMatrix.needsUpdate = true;
+    if (faceArr && faceM4) faceM4.instanceMatrix.needsUpdate = true;
   });
 
   const pick = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     if (e.instanceId !== undefined && citizens[e.instanceId]) onHover(citizens[e.instanceId]!.path);
   };
-  const night = view.ambience === "night";
   const shown = citizens.find((c) => c.path === (selected ?? hovered));
   if (citizens.length === 0) return null;
   return (
     <group name="villagers">
       <instancedMesh
         key={`b${citizens.length}`}
+        name="citizen-bodies"
         ref={bodies}
         args={[BODY_GEOMETRY, bodyMaterial, citizens.length]}
         castShadow
@@ -553,10 +587,25 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
           if (e.instanceId !== undefined && citizens[e.instanceId]) onSelect(citizens[e.instanceId]!.path);
         }}
       />
-      <instancedMesh key={`s${citizens.length}`} ref={blobs} args={[BLOB_GEOMETRY, blobMaterial, citizens.length]} frustumCulled={false} raycast={() => null} />
-      {citizens.map((c) => (
-        <Face key={c.path} citizen={c} night={night} register={register} onHover={onHover} onSelect={onSelect} />
-      ))}
+      <instancedMesh key={`s${citizens.length}`} name="citizen-shadow-blobs" ref={blobs} args={[BLOB_GEOMETRY, blobMaterial, citizens.length]} frustumCulled={false} raycast={() => null} />
+      <instancedMesh
+        key={`f${citizens.length}`}
+        name="citizen-faces"
+        ref={faceMesh}
+        args={[faceGeometry, faceMaterial, citizens.length]}
+        userData={FACE_USER_DATA}
+        renderOrder={FACE_RENDER_ORDER}
+        frustumCulled={false}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          if (e.instanceId !== undefined && citizens[e.instanceId]) onHover(citizens[e.instanceId]!.path);
+        }}
+        onPointerOut={() => onHover(null)}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (e.instanceId !== undefined && citizens[e.instanceId]) onSelect(citizens[e.instanceId]!.path);
+        }}
+      />
       {shown && (
         <group ref={tip}>
           <Html center style={{ pointerEvents: "none" }}>

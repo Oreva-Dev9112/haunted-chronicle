@@ -158,3 +158,19 @@ describe("Toggles with few settings", () => {
     expect(document.activeElement).toBe(previewButton("Cozy"));
   });
 });
+describe("Settings quality line (task 23.20)", () => {
+  const line = () => panel().querySelector('[role="status"]');
+  it("shows the active tier and each adaptive step as a polite status, in addition to the select", () => {
+    const labels = ["High", "High (SSAO off)", "High (no tilt-shift)", "High (reduced fog and rain)"];
+    for (const label of labels) {
+      act(() => root.render(createElement(Toggles, { mode: "cozy", onMode: () => {}, quality: "high", onQuality: () => {}, qualityLabel: label })));
+      expect(line()?.textContent).toBe(`Quality: ${label}`);
+      expect(line()?.getAttribute("aria-live")).toBe("polite");
+      expect(panel().querySelector("select")).not.toBeNull();
+    }
+  });
+  it("is absent without a quality switch", () => {
+    act(() => root.render(createElement(Toggles, { mode: "cozy", onMode: () => {}, qualityLabel: "High" })));
+    expect(line()).toBeNull();
+  });
+});

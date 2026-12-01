@@ -30,6 +30,7 @@ import { CastleCrows } from "./CastleCrows";
 import { AmbientLife } from "./AmbientLife";
 import { particleBudget } from "./lifeMath";
 import { PostFx } from "./PostFx";
+import { StatsProbe } from "./StatsProbe";
 import { dawnTint, quantiseDawn } from "../state/dawn";
 import { useDawnSelector } from "../state/dawnStore";
 import { DistrictGlow } from "./DistrictGlow";
@@ -50,7 +51,13 @@ import {
 import { CameraFocus } from "./CameraFocus";
 import { DirectorRig } from "./camera/DirectorMode";
 import { useReducedMotion } from "../state/reducedMotion";
-import type { QualityTier } from "../state/quality";
+import { degradeParticleShare, pixelRatioFor, type DegradeLevel, type QualityTier } from "../state/quality";
+import { AdaptiveQuality } from "./AdaptiveQuality";
+import { PageVisibility } from "./PageVisibility";
+import { WarmupDriver } from "./Warmup";
+import { WARM_DONE, nextWarmStep, warmViewFor } from "./warmupPlan";
+import { resetStormClock } from "../state/storm";
+import { resetStormFx } from "../state/stormFx";
 import { loadingPresentation } from "../state/loading";
 import { stormActive } from "../state/storm";
 import { UI_BUTTON_CLASS } from "../ui/theme";
@@ -91,6 +98,7 @@ function Island({
   view,
   controls,
   quality,
+  degrade,
   reducedMotion,
   directing,
   onDirectorDone,
@@ -98,6 +106,7 @@ function Island({
   view: VillageViewModel;
   controls: React.RefObject<OrbitControlsImpl | null>;
   quality: QualityTier;
+  degrade: DegradeLevel;
   reducedMotion: boolean;
   directing: boolean;
   onDirectorDone: () => void;
@@ -109,7 +118,9 @@ function Island({
   const [selected, setSelected] = useState<string | null>(null);
 
   const dawn = useDawnSelector(quantiseDawn);
-  const budget = useMemo(() => particleBudget(quality, reducedMotion), [quality, reducedMotion]);
+  // Degrade level 3 halves the fog puffs, rain streaks and splash rings (task 23.20).
+  const share = degradeParticleShare(degrade);
+  const budget = useMemo(() => particleBudget(quality, reducedMotion, share), [quality, reducedMotion, share]);
   const radius = useMemo(() => islandRadiusOf(view), [view.citizens, view.tombstones]);
 
   // Grass under the whole island, tinted per district. Houses, scenery and water are separate components.
@@ -179,7 +190,7 @@ function Island({
       <ChroniclerOrb view={view} reducedMotion={reducedMotion} />
       <CastleCrows view={view} />
       <AmbientLife view={view} budget={budget} reducedMotion={reducedMotion} />
-      {view.ambience === "night" && <GroundFog view={view} quality={quality} radius={radius} reduced={reducedMotion} />}
+      {view.ambience === "night" && <GroundFog view={view} quality={quality} radius={radius} reduced={reducedMotion} share={share} />}
       {view.ambience === "night" && <Rain active budget={budget} radius={radius} fitDistance={fit.distance} />}
       <DistrictGlow view={view} />
       <HealEffect view={view} reducedMotion={reducedMotion} />
@@ -193,7 +204,7 @@ function Island({
         onHover={setHovered}
         onSelect={(p) => setSelected((cur) => (cur === p ? null : p))}
       />
-      <PostFx tier={quality} ambience={view.ambience} fitDistance={fit.distance} controls={controls} />
+      <PostFx tier={quality} degrade={degrade} ambience={view.ambience} fitDistance={fit.distance} controls={controls} />
       <OrbitControls ref={controls} enabled={!directing} minDistance={MIN_CAMERA_DISTANCE} maxDistance={fit.distance * 2} maxPolarAngle={MAX_POLAR_ANGLE} />
       <CameraFocus controls={controls} reducedMotion={reducedMotion} />
       <DirectorRig active={directing} view={view} fitDistance={fit.distance} controls={controls} reducedMotion={reducedMotion} onDone={onDirectorDone} />
@@ -230,6 +241,11 @@ const ZOOM_STEP = 0.8;
 export interface VillageSceneProps {
   view: VillageViewModel | null;
   quality?: QualityTier;
+  /** Adaptive degrade level (0..3) applied on top of the tier; the scene reports a step through `onDegrade`. */
+  degrade?: DegradeLevel;
+  onDegrade?: (level: DegradeLevel) => void;
+  /** The other projection (cozy when the cursed one is shown and the reverse): built once under the loading overlay to pre-compile its materials. */
+  alternate?: VillageViewModel | null;
   /** Director_Mode is playing: the rig drives the camera, orbit input and the zoom buttons and stats card are off. */
   directing?: boolean;
   onDirectorDone?: () => void;
@@ -237,7 +253,7 @@ export interface VillageSceneProps {
 
 const noop = () => {};
 
-export function VillageScene({ view, quality = "high", directing = false, onDirectorDone = noop }: VillageSceneProps) {
+export function VillageScene({ view, quality = "high", degrade = 0, onDegrade = noop, alternate = null, directing = false, onDirectorDone = noop }: VillageSceneProps) {
   const reducedMotion = useReducedMotion();
   const [kitStatus, setKitStatus] = useState<SceneKitStatus>("loading");
   useEffect(() => {
@@ -246,6 +262,26 @@ export function VillageScene({ view, quality = "high", directing = false, onDire
     return () => { live = false; };
   }, []);
   const loading = loadingPresentation(kitStatus, reducedMotion);
+  // Pre-compile warm-up under the loading overlay (task 23.20): shown view, other view, shown view again.
+  const [warmStep, setWarmStep] = useState(0);
+  const warming = view !== null && kitStatus === "ready" && warmStep < WARM_DONE;
+  const hasAlternate = alternate !== null;
+  const advanceWarm = (next: number) => {
+    setWarmStep(next);
+    // The warm view must leave no trace: back to a calm storm for a village that is still cozy.
+    if (next >= WARM_DONE && view && view.ambience === "day") {
+      resetStormClock();
+      resetStormFx();
+    }
+  };
+  const shownView = view && warming ? warmViewFor(warmStep, view, alternate) : view;
+  // Pixel ratio per tier, followed through the Canvas `dpr` prop (no new canvas or composer).
+  const [deviceRatio, setDeviceRatio] = useState(() => (typeof window === "undefined" ? 1 : window.devicePixelRatio));
+  useEffect(() => {
+    const sync = () => setDeviceRatio(window.devicePixelRatio);
+    window.addEventListener("resize", sync);
+    return () => window.removeEventListener("resize", sync);
+  }, []);
   const controls = useRef<OrbitControlsImpl | null>(null);
   const zoom = (factor: number) => {
     const c = controls.current;
@@ -263,9 +299,14 @@ export function VillageScene({ view, quality = "high", directing = false, onDire
       <Canvas
         shadows
         camera={{ position: [0, 30, 27], fov: REFERENCE_FOV, near: CAMERA_NEAR, far: 1200 }}
+        dpr={pixelRatioFor(quality, deviceRatio)}
         gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
-        style={{ position: "fixed", inset: 0, background: "#061012", opacity: loading.sceneOpacity, transition: `opacity ${loading.transitionMs}ms ease` }}>
-        {view && kitStatus === "ready" && <Island view={view} controls={controls} quality={quality} reducedMotion={reducedMotion} directing={directing} onDirectorDone={onDirectorDone} />}
+        style={{ position: "fixed", inset: 0, background: "#061012", opacity: warming ? 0 : loading.sceneOpacity, transition: `opacity ${loading.transitionMs}ms ease` }}>
+        <StatsProbe />
+        <PageVisibility />
+        <AdaptiveQuality tier={quality} level={degrade} onLevel={onDegrade} />
+        {warming && <WarmupDriver step={warmStep} nextStep={nextWarmStep(warmStep, hasAlternate)} onStep={advanceWarm} />}
+        {shownView && kitStatus === "ready" && <Island view={shownView} controls={controls} quality={quality} degrade={degrade} reducedMotion={reducedMotion} directing={directing} onDirectorDone={onDirectorDone} />}
       </Canvas>
       {view && !directing && <StatsCard view={view} />}
       {!directing && (
@@ -278,9 +319,9 @@ export function VillageScene({ view, quality = "high", directing = false, onDire
           </button>
         </div>
       )}
-      {loading.visible && (
+      {(loading.visible || warming) && (
         <div role={kitStatus === "error" ? "alert" : "status"} aria-live="polite" style={{ position: "fixed", inset: 0, zIndex: 10000, display: "grid", placeItems: "center", background: "#05090a", color: "#d7e3df", fontFamily: "Georgia, serif", fontSize: 22, letterSpacing: "0.04em" }}>
-          {loading.message}
+          {loading.message ?? "The village is waking…"}
         </div>
       )}
     </>

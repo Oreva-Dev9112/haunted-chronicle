@@ -12,7 +12,7 @@ The village shows the project's real state:
 - Failing Vitest tests make the failing code sick, and sickness spreads to every file that imports a sick file. Sick houses and districts glow red. Dark and sick are separate states.
 - Secrets found in code appear as gravestones in the file's yard.
 - Fixed problems heal. A district with all tasks ticked, no sick citizens, and no gravestones is freed and gets lanterns.
-- New files are births and deleted files are deaths. A deleted file leaves a tombstone for the rest of the session.
+- New files are births and deleted files are deaths. A deleted file leaves a tombstone, saved in `.haunted/state.json` across restarts until the file is re-created.
 - A rule-based Chronicler (templates only, no AI model) writes short gothic entries (30 words or fewer, no emoji) about real events. Each entry has an evidence line naming a real file.
 
 An MCP server lets Kiro ask what is haunting the project (`whats_haunting`, `world_status`, `declare_finished`) and get real file paths and line numbers. A hosted demo replays a recorded session for people who have not installed the tool.
@@ -43,7 +43,7 @@ The intro line shown on the intro screen (requirement 7.9) and in the demo (19.7
 ## Rule: the world never lies
 
 - The village renders only what the world state contains, and the world state contains only what exists in the project snapshot: citizens for real files, districts for real folders, real tasks, real failures, real secrets.
-- The one exception is a tombstone or "citizen died" entry, whose path really existed earlier in the same session. A tombstone is a marker, not a citizen.
+- The one exception is a tombstone or "citizen died" entry, whose path really existed earlier (in this session or a restored one). A tombstone is a marker, not a citizen.
 - Concealment in the Cozy view is presentation only. The world engine ignores View_Mode, and the MCP server and the Chronicle data always use the real state, never filtered by phase or view.
 - Secret values are never stored. Only the pattern name, file, and line are kept.
 - If the tool cannot reach the village server, MCP tools report an error instead of answering from cached or locally computed data.

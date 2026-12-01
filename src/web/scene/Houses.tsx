@@ -94,7 +94,7 @@ export function useFreedSettle(view: VillageViewModel): SettleStarts {
   return starts;
 }
 
-interface SettleWork {
+export interface SettleWork {
   m: THREE.Matrix4;
   p: THREE.Vector3;
   q: THREE.Quaternion;
@@ -147,15 +147,19 @@ function ModelInstances({ part, tiles, tints, settle, wet }: { part: KitPart; ti
     });
     return b;
   }, [tiles]);
-  useFrame(({ clock }) => {
-    const mesh = ref.current;
-    if (!mesh || !settle) return;
-    applySettle(mesh, settle, clock.elapsedTime * 1000, work, (i, pose, w) => {
+  const placeAt = useMemo(
+    () => (i: number, pose: SettlePose, w: SettleWork) => {
       w.p.set(bases[i * 3]!, bases[i * 3 + 1]! + pose.dy, bases[i * 3 + 2]!);
       w.q.identity();
       w.s.setScalar(pose.scale);
       w.m.compose(w.p, w.q, w.s);
-    });
+    },
+    [bases],
+  );
+  useFrame(({ clock }) => {
+    const mesh = ref.current;
+    if (!mesh || !settle) return;
+    applySettle(mesh, settle, clock.elapsedTime * 1000, work, placeAt);
   });
   useLayoutEffect(() => {
     // Every instance is written at rest below; a running settle takes over again on the next frame.
@@ -227,7 +231,7 @@ export function Houses({ view }: { view: VillageViewModel }) {
     return t.size > 0 ? t : undefined;
   }, [view.ambience, view.castle, castle.tile, dawn]);
   return (
-    <group>
+    <group name="houses">
       <ModelGroup kit={kit} model={castle.model} tiles={castleTiles} fallback={CASTLE_FALLBACK} tints={castleTints} wet={wet} />
       {placed.map(({ model, tiles, settle }) => (
         <ModelGroup key={model} kit={kit} model={model} tiles={tiles} tints={tintsOrUndefined} settle={settle} wet={wet} />

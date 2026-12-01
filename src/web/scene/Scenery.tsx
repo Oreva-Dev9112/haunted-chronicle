@@ -17,7 +17,7 @@ import { SHORE_COLOR, SHORE_OPACITY, WATER_SHIMMER_AMPLITUDE, shorelineArrays } 
 import { TREE_SWAY, TREE_SWAY_SPEED, WATER_RIPPLE_AMPLITUDE } from "./lifeMath";
 import { newWind, windAt, windMood } from "./wind";
 
-interface Placed {
+export interface Placed {
   tile: Tile;
   rotation: number;
 }
@@ -337,31 +337,35 @@ function WaterRing({ items, tint }: { items: Placed[]; tint?: THREE.Color }) {
   );
 }
 
+type ViewScenery = ReturnType<typeof deriveScenery>;
+/** Pure: the derived scenery (trees, hills, rocks, water tiles) of a view. */
+export function deriveViewScenery(view: Pick<VillageViewModel, "citizens" | "districts" | "tombstones">): ViewScenery {
+  const tiles = new Map<string, Tile>(view.citizens.map((c) => [c.path, c.tile]));
+  const anchors = new Map<string, Tile>(view.districts.map((d) => [d.id, d.seedAnchor]));
+  return deriveScenery({ tiles, anchors }, view.tombstones.map((t) => t.tile));
+}
+/** Pure: scenery items grouped by kit model (one InstancedMesh per kit part per model). */
+export function sceneryByModel(scenery: ViewScenery, view: Pick<VillageViewModel, "districts" | "deadTrees">): Map<number, Placed[]> {
+  const map = new Map<number, Placed[]>();
+  const items = resolveTreeModels(
+    scenery.items,
+    view.districts.map((d) => ({ id: d.id, dark: d.dark, sick: d.redGlow, freed: d.decor !== null })),
+    view.deadTrees,
+  );
+  for (const it of items) {
+    const list = map.get(it.model) ?? [];
+    list.push({ tile: it.tile, rotation: it.rotation });
+    map.set(it.model, list);
+  }
+  return map;
+}
 /** Trees, hills, rocks, fences, and the water ring (req 6.1, 18.1). */
 export function Scenery({ view }: { view: VillageViewModel }) {
   const reduced = useReducedMotion();
   const waterRef = useRef<THREE.Group>(null);
 
-  const scenery = useMemo(() => {
-    const tiles = new Map<string, Tile>(view.citizens.map((c) => [c.path, c.tile]));
-    const anchors = new Map<string, Tile>(view.districts.map((d) => [d.id, d.seedAnchor]));
-    return deriveScenery({ tiles, anchors }, view.tombstones.map((t) => t.tile));
-  }, [view.citizens, view.districts, view.tombstones]);
-
-  const byModel = useMemo(() => {
-    const map = new Map<number, Placed[]>();
-    const items = resolveTreeModels(
-      scenery.items,
-      view.districts.map((d) => ({ id: d.id, dark: d.dark, sick: d.redGlow, freed: d.decor !== null })),
-      view.deadTrees,
-    );
-    for (const it of items) {
-      const list = map.get(it.model) ?? [];
-      list.push({ tile: it.tile, rotation: it.rotation });
-      map.set(it.model, list);
-    }
-    return map;
-  }, [scenery, view.deadTrees, view.districts]);
+  const scenery = useMemo(() => deriveViewScenery(view), [view.citizens, view.districts, view.tombstones]);
+  const byModel = useMemo(() => sceneryByModel(scenery, view), [scenery, view.deadTrees, view.districts]);
 
   const dawn = useDawnSelector(quantiseDawn);
   const tint = useMemo(() => (view.ambience === "night" ? new THREE.Color(dawnTint(NIGHT_DARK, dawn)) : undefined), [view.ambience, dawn]);
@@ -383,11 +387,11 @@ export function Scenery({ view }: { view: VillageViewModel }) {
   });
 
   return (
-    <group>
+    <group name="scenery">
       {[...byModel].map(([model, items]) => (
         <ModelGroup key={model} index={model} items={items} fallback={FALLBACK} tint={tint} scale={deadModels.has(model) ? DEAD_TREE_SCALE : 1} sway={treeModels.has(model)} />
       ))}
-      <group ref={waterRef}>
+      <group ref={waterRef} name="water">
         <WaterHorizon tint={horizonTint} islandRadius={scenery.islandRadius} />
         <WaterRing items={water} tint={tint} />
         <Shoreline islandRadius={scenery.islandRadius} night={view.ambience === "night"} />

@@ -55,7 +55,7 @@ export function HouseStates({ view }: { view: VillageViewModel }) {
   const dawn = useDawnSelector(quantiseDawn);
   const tints = useMemo(() => houseNightTints(view, dawn), [view.ambience, view.districts, view.citizens, dawn]);
   return (
-    <group>
+    <group name="house-states">
       {[...groups].map(([model, tiles]) => (
         <ModelGroup key={model} kit={kit} model={model} tiles={tiles} tints={tints.size > 0 ? tints : undefined} settle={settles.get(model)} />
       ))}

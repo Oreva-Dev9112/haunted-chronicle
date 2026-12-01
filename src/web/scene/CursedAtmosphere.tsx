@@ -67,7 +67,8 @@ function Graveyard({ kit, props, reduced }: { kit: Kit; props: readonly Graveyar
   }, [props]);
   const candles = useMemo(() => props.filter((prop) => prop.candle).slice(0, 4), [props]);
   useFrame(({ clock }) => {
-    lights.current.forEach((light, index) => { if (light) light.intensity = reduced ? 0.55 : 0.5 + Math.sin(clock.elapsedTime * 1.7 + index * 2.1) * 0.08; });
+    const list = lights.current;
+    for (let index = 0; index < list.length; index++) { const light = list[index]; if (light) light.intensity = reduced ? 0.55 : 0.5 + Math.sin(clock.elapsedTime * 1.7 + index * 2.1) * 0.08; }
   });
   return <group name="problem-graveyards">
     {[...groups].map(([model, items]) => propParts(kit, model).map((part, index) => <PropInstances key={`${model}:${index}`} part={part} props={items} />))}
@@ -117,7 +118,7 @@ function WindowsAndEmbers({ windows, reduced }: { windows: readonly WindowDescri
   useFrame(({ clock }) => {
     const mesh = windowsRef.current; if (!mesh || reduced || rare.length === 0) return;
     const bright = 0.72 + Math.sin(clock.elapsedTime * 0.9) * 0.12;
-    rare.forEach((index) => { const state = windows[index]!.state; const base = WINDOW_COLORS[state]; flickerColor.copy(base).multiplyScalar(bright); mesh.setColorAt(index, flickerColor); });
+    for (let r = 0; r < rare.length; r++) { const index = rare[r]!; const base = WINDOW_COLORS[windows[index]!.state]; flickerColor.copy(base).multiplyScalar(bright); mesh.setColorAt(index, flickerColor); }
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });
   // A strike on a newly sick house flashes that house's window (and only that one), then restores its colour.

@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { stepDawn } from "./dawn";
+import { clampFrameDelta } from "./visibility";
 
 // One shared dawn value (0 night, 1 sunrise). The driver in App steps it; the scene reads it each frame
 // with getDawn(), and DOM components subscribe with useDawnValue().
@@ -37,7 +38,8 @@ export function useDawnDriver(target: 0 | 1, reducedMotion: boolean): void {
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
-      const next = stepDawn(value, target, now - last, false);
+      // A frame after a hidden tab must not finish the dawn at once.
+      const next = stepDawn(value, target, clampFrameDelta(now - last), false);
       last = now;
       setDawn(next);
       if (next !== target) raf = requestAnimationFrame(tick);

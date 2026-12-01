@@ -13,6 +13,7 @@ import { dawnTarget } from "../state/dawn";
 import { useDawnDriver } from "../state/dawnStore";
 import { stormActive } from "../state/storm";
 import { getRainLevel, onThunder } from "../state/stormFx";
+import { installPageVisibility, onPageHidden, pageClock } from "../state/visibility";
 import { windAt } from "../scene/wind";
 import { createStormAudio } from "../audio/storm";
 import { JinxOverlay } from "./JinxOverlay";
@@ -40,6 +41,8 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
   const { mode, setMode } = useViewMode(phase);
   const reduced = useReducedMotion();
   const quality = useQuality(views?.cursed.citizens.length ?? 0);
+  // The tab being hidden freezes the page clock (storm, dawn, glides) and the scene pauses itself (task 23.20).
+  useEffect(() => installPageVisibility(), []);
   const reveal = useJinxReveal(views !== null, jinxSeq, reduced, () => setMode("cursed"));
   // Until the swap, keep the cozy projection; then show cursedView of the current state.
   const view = views ? (reveal.swapped ? views[mode] : views.cozy) : null;
@@ -47,6 +50,8 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
   useDawnDriver(dawnTarget(view), reduced);
   // Storm: lightning in the scene and synthesized sound, both only in the cursed, unfinished view.
   const storm = stormActive(view);
+  // The other projection, built once under the loading overlay to pre-compile its materials.
+  const alternate = views && view ? (view === views.cozy ? views.cursed : views.cozy) : null;
   const audio = useMemo(() => createStormAudio(), []);
   const [sound, setSound] = useState(false);
   // Thunder comes from the scene's strikes (a delay that grows with the bolt's distance); the sound ignores it while off.
@@ -58,12 +63,14 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
       audio.setStormIntensity(0, 0.6);
       return;
     }
-    const sync = () => audio.setStormIntensity(getRainLevel(), windAt(performance.now(), 0, 0, "cursed").strength);
+    const sync = () => !pageClock.hidden && audio.setStormIntensity(getRainLevel(), windAt(performance.now(), 0, 0, "cursed").strength);
     sync();
     const id = setInterval(sync, 300);
     return () => clearInterval(id);
   }, [audio, storm]);
   useEffect(() => () => audio.dispose(), [audio]);
+  // Hidden tab: the sound fades to silence and the context suspends; it comes back only if the user had it on.
+  useEffect(() => onPageHidden((hidden) => audio.setPaused(hidden)), [audio]);
   const onSound = (on: boolean) => {
     setSound(on);
     audio.setEnabled(on); // inside the click: the AudioContext is created or resumed on a user gesture
@@ -77,7 +84,7 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
   const intro = useIntro(phase);
   return (
     <>
-      <VillageScene view={view} quality={quality.tier} directing={directing} onDirectorDone={stopDirector} />
+      <VillageScene view={view} quality={quality.tier} degrade={quality.degrade} onDegrade={quality.degradeTo} alternate={alternate} directing={directing} onDirectorDone={stopDirector} />
       <div style={hideWhile(directing)}>
         {view && <IntroOverlay view={view} phase={phase} intro={intro} reducedMotion={reduced} />}
         {view && <ChroniclePanel view={view} onFocus={focusCamera} />}
@@ -86,7 +93,7 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
       <div style={hideWhile(directing)}>
         <FinishedBanner finished={finished} reducedMotion={reduced} />
         {children}
-        <Toggles mode={mode} onMode={setMode} quality={quality.tier} onQuality={quality.setCap} sound={sound} onSound={onSound} reducedMotion={reduced} onReducedMotion={setReducedMotion} onDirector={startDirector} />
+        <Toggles mode={mode} onMode={setMode} quality={quality.tier} qualityLabel={quality.label} onQuality={quality.setCap} sound={sound} onSound={onSound} reducedMotion={reduced} onReducedMotion={setReducedMotion} onDirector={startDirector} />
       </div>
       {directing && <Letterbox />}
     </>

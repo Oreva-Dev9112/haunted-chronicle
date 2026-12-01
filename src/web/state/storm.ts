@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { pageNow } from "./visibility";
 import { STORM_SEED, THUNDER_DELAY_MS, nextStrike, strikeTimeMs } from "../scene/weather";
 
 /**
@@ -6,7 +7,8 @@ import { STORM_SEED, THUNDER_DELAY_MS, nextStrike, strikeTimeMs } from "../scene
  * or page load when the curse already happened). It never restarts during the page's life.
  */
 let startMs: number | null = null;
-const now = (): number => (typeof performance === "undefined" ? 0 : performance.now());
+// The tab-hidden time does not count: the storm resumes where it stopped (task 23.20).
+const now = (): number => pageNow();
 
 export function startStormClock(at: number = now()): void {
   if (startMs === null) startMs = at;

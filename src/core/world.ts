@@ -124,7 +124,7 @@ export function deriveWorldState(
   const died = new Set(changes.died);
   const newTombstones: Tombstone[] = base.citizens
     .filter((c) => died.has(c.path))
-    .map((c) => ({ path: c.path, tile: { ...c.tile }, diedAtEventSeq: deathSeq.get(c.path)! }));
+    .map((c) => ({ path: c.path, tile: { ...c.tile }, diedAtEventSeq: deathSeq.get(c.path)!, atMs: ctx.nowMs }));
   const tombstones = [
     ...base.tombstones.filter((t) => !present.has(t.path) && !died.has(t.path)),
     ...newTombstones,

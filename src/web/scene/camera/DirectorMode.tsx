@@ -1,5 +1,6 @@
 // Director_Mode (req 17): planned camera shots, letterbox bars, D to start, Escape to stop.
 import { useEffect, useMemo, useRef } from "react";
+import { pageNow } from "../../state/visibility";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
@@ -39,7 +40,7 @@ export function DirectorRig({
     const c = controls.current;
     if (!active || !c) return;
     const saved = { position: camera.position.clone(), target: c.target.clone(), zoom: camera.zoom };
-    run.current = { startMs: performance.now(), from: { position: saved.position.toArray(), target: saved.target.toArray() } };
+    run.current = { startMs: pageNow(), from: { position: saved.position.toArray(), target: saved.target.toArray() } };
     return () => {
       run.current = null;
       camera.position.copy(saved.position);
@@ -54,7 +55,7 @@ export function DirectorRig({
     const r = run.current;
     const c = controls.current;
     if (!r || !c) return;
-    const frame = directorFrame(shots, r.from, performance.now() - r.startMs, reducedMotion);
+    const frame = directorFrame(shots, r.from, pageNow() - r.startMs, reducedMotion);
     camera.position.set(...frame.pose.position);
     c.target.set(...frame.pose.target);
     c.update();

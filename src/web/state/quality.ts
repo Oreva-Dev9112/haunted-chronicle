@@ -5,11 +5,6 @@ export type QualityTier = "high" | "medium" | "low" | "off";
 
 export const QUALITY_TIERS: readonly QualityTier[] = ["high", "medium", "low", "off"];
 
-export interface FpsSample {
-  atMs: number;
-  fps: number;
-}
-
 export interface QualityFlags {
   ssao: boolean;
   bloom: boolean;
@@ -20,20 +15,7 @@ export interface QualityFlags {
   outline: "post" | "hull" | "none";
 }
 
-export interface QualityOptions {
-  /** Best tier the controller may use (manual cap). Defaults to `high`. */
-  cap?: QualityTier;
-  /** When the tier last changed. Samples older than this are ignored, so the tier cannot flap. */
-  lastChangeMs?: number;
-}
-
-export const DOWNGRADE_FPS = 30;
-export const DOWNGRADE_AFTER_MS = 2000;
-export const UPGRADE_FPS = 50;
-export const UPGRADE_AFTER_MS = 10000;
 export const LARGE_VILLAGE_FILES = 150;
-/** A window counts as covered when samples reach within this many ms of both its ends. */
-const COVER_TOLERANCE_MS = 500;
 
 const rank = (t: QualityTier): number => QUALITY_TIERS.indexOf(t);
 
@@ -45,52 +27,6 @@ export function clampToCap(tier: QualityTier, cap: QualityTier = "high"): Qualit
 /** Tier to start with: `low` above 150 files, otherwise `high`, never better than the cap. */
 export function initialQuality(fileCount: number, cap: QualityTier = "high"): QualityTier {
   return clampToCap(fileCount > LARGE_VILLAGE_FILES ? "low" : "high", cap);
-}
-
-/** Samples of the last `windowMs` ms, or null if they do not cover the whole window. */
-function windowSamples(samples: readonly FpsSample[], nowMs: number, windowMs: number, sinceMs: number): FpsSample[] | null {
-  const start = Math.max(nowMs - windowMs, sinceMs);
-  if (start > nowMs - windowMs) return null; // a recent change leaves too little history
-  const inWindow = samples.filter((s) => s.atMs >= start && s.atMs <= nowMs && Number.isFinite(s.fps));
-  if (inWindow.length === 0) return null;
-  const first = Math.min(...inWindow.map((s) => s.atMs));
-  const last = Math.max(...inWindow.map((s) => s.atMs));
-  if (first - start > COVER_TOLERANCE_MS || nowMs - last > COVER_TOLERANCE_MS) return null;
-  return inWindow;
-}
-
-const average = (xs: readonly FpsSample[]): number => xs.reduce((a, s) => a + s.fps, 0) / xs.length;
-
-/**
- * Next tier. Pure: all time comes from `nowMs` and the sample timestamps.
- * Drops one tier when the average fps over the last 2 s is under 30.
- * Rises one tier only when every sample of the last 10 s is above 50 and the cap allows it.
- */
-export function nextQuality(
-  current: QualityTier,
-  fpsSamples: readonly FpsSample[],
-  fileCount: number,
-  nowMs: number,
-  options: QualityOptions = {},
-): QualityTier {
-  const cap = options.cap ?? "high";
-  const since = options.lastChangeMs ?? -Infinity;
-  const tier = clampToCap(current, cap);
-  if (tier !== current) return tier;
-
-  const down = windowSamples(fpsSamples, nowMs, DOWNGRADE_AFTER_MS, since);
-  if (down && average(down) < DOWNGRADE_FPS) {
-    return rank(tier) < rank("off") ? QUALITY_TIERS[rank(tier) + 1] : tier;
-  }
-
-  const up = windowSamples(fpsSamples, nowMs, UPGRADE_AFTER_MS, since);
-  if (up && up.every((s) => s.fps > UPGRADE_FPS) && rank(tier) > rank(cap)) {
-    const better = QUALITY_TIERS[rank(tier) - 1];
-    // A big village does not climb above `low` on its own.
-    if (fileCount > LARGE_VILLAGE_FILES && rank(better) < rank("low")) return tier;
-    return better;
-  }
-  return tier;
 }
 
 /** Which effects each tier switches on. */
@@ -107,6 +43,104 @@ export function qualityFlags(tier: QualityTier): QualityFlags {
   }
 }
 
+// ---- Pixel ratio (task 23.20) --------------------------------------------------------------
+
+/** Highest device pixel ratio the canvas renders at, per tier. A Retina screen (2) costs four times a ratio of 1. */
+export const PIXEL_RATIO_CAP: Readonly<Record<QualityTier, number>> = { high: 1.5, medium: 1, low: 1, off: 1 };
+
+/** Canvas pixel ratio for a tier: the device ratio capped by the tier, never below 1. Pure. */
+export function pixelRatioFor(tier: QualityTier, devicePixelRatio: number): number {
+  const device = Number.isFinite(devicePixelRatio) ? devicePixelRatio : 1;
+  return Math.max(1, Math.min(device, PIXEL_RATIO_CAP[tier]));
+}
+
+// ---- Adaptive degradation (task 23.20) ------------------------------------------------------
+//
+// The tier (high, medium, low, off) is the player's choice (or the `?quality=` override) and keeps its flags.
+// On top of it the frame-rate controller applies a degrade level 0..3 that only ever goes up in a session:
+//   0 nothing, 1 SSAO off, 2 also tilt-shift off, 3 also the fog, rain and splash counts halved.
+
+export type DegradeLevel = 0 | 1 | 2 | 3;
+export const MAX_DEGRADE: DegradeLevel = 3;
+/** The controller steps down when fps stays under this ... */
+export const ADAPTIVE_FPS = 45;
+/** ... for this long without a single sample at or above it. */
+export const ADAPTIVE_WINDOW_MS = 3000;
+/** Samples are ignored for this long after load, after a step and after a pause (compile spikes, resume). */
+export const ADAPTIVE_GRACE_MS = 2000;
+/** A gap this long between two samples is a pause (hidden tab, stall), not a slow frame. */
+export const ADAPTIVE_PAUSE_GAP_MS = 1500;
+/** Share of the fog puffs, rain streaks and splash rings kept at degrade level 3. */
+export const DEGRADE_PARTICLE_SHARE = 0.5;
+
+export interface AdaptiveState {
+  level: DegradeLevel;
+  /** When the current run of low samples began, or null. */
+  lowSinceMs: number | null;
+  ignoreUntilMs: number;
+  lastSampleMs: number;
+}
+
+export function newAdaptiveState(nowMs: number): AdaptiveState {
+  return { level: 0, lowSinceMs: null, ignoreUntilMs: nowMs + ADAPTIVE_GRACE_MS, lastSampleMs: nowMs };
+}
+
+/** The tab was hidden or the page stalled: drop the running window and ignore the next samples. */
+export function pauseAdaptive(state: AdaptiveState, nowMs: number): void {
+  state.lowSinceMs = null;
+  state.ignoreUntilMs = nowMs + ADAPTIVE_GRACE_MS;
+  state.lastSampleMs = nowMs;
+}
+
+/**
+ * Feeds one fps sample taken at `nowMs`. Steps the level up by one (and returns true) when every sample
+ * of the last 3 s was under 45 fps. Never goes back down. Pure apart from writing into `state`; allocates nothing.
+ */
+export function stepAdaptive(state: AdaptiveState, fps: number, nowMs: number): boolean {
+  if (nowMs - state.lastSampleMs > ADAPTIVE_PAUSE_GAP_MS) pauseAdaptive(state, nowMs);
+  state.lastSampleMs = nowMs;
+  if (nowMs < state.ignoreUntilMs || !Number.isFinite(fps) || fps >= ADAPTIVE_FPS) {
+    state.lowSinceMs = null;
+    return false;
+  }
+  if (state.lowSinceMs === null) {
+    state.lowSinceMs = nowMs;
+    return false;
+  }
+  if (nowMs - state.lowSinceMs < ADAPTIVE_WINDOW_MS) return false;
+  state.lowSinceMs = null;
+  state.ignoreUntilMs = nowMs + ADAPTIVE_GRACE_MS;
+  if (state.level >= MAX_DEGRADE) return false;
+  state.level = (state.level + 1) as DegradeLevel;
+  return true;
+}
+
+/** The tier's flags with the degrade level applied: SSAO off from level 1, tilt-shift off from level 2. */
+export function effectiveFlags(tier: QualityTier, level: DegradeLevel = 0): QualityFlags {
+  const f = qualityFlags(tier);
+  return { ...f, ssao: f.ssao && level < 1, tiltShift: f.tiltShift && level < 2 };
+}
+
+/** Multiplier for the fog, rain and splash counts at a degrade level (1 until level 3, then one half). */
+export function degradeParticleShare(level: DegradeLevel): number {
+  return level >= 3 ? DEGRADE_PARTICLE_SHARE : 1;
+}
+
+const TIER_NAMES: Readonly<Record<QualityTier, string>> = { high: "High", medium: "Medium", low: "Low", off: "Off" };
+
+/**
+ * The read-only line in Settings: "High", or while the controller has degraded a tier "High (SSAO off)",
+ * "High (no tilt-shift)", "High (reduced fog and rain)". Levels that change nothing for a tier show the plain name.
+ */
+export function qualityLabel(tier: QualityTier, level: DegradeLevel = 0): string {
+  const base = TIER_NAMES[tier];
+  const flags = qualityFlags(tier);
+  if (level >= 3) return `${base} (reduced fog and rain)`;
+  if (level >= 2 && flags.tiltShift) return `${base} (no tilt-shift)`;
+  if (level >= 1 && flags.ssao) return `${base} (SSAO off)`;
+  return base;
+}
+
 export function isQualityTier(v: unknown): v is QualityTier {
   return typeof v === "string" && (QUALITY_TIERS as readonly string[]).includes(v);
 }
@@ -118,29 +152,23 @@ export function parseQualityOverride(search: string): QualityTier | null {
 }
 
 /**
- * Quality state for the Village. A `?quality=` URL value or a switch choice is a manual cap,
- * and the controller never upgrades past it. Feed it `fps` samples through `report`.
+ * Quality state for the Village. A `?quality=` URL value or a switch choice is the manual tier, and
+ * choosing one resets the degrade level to 0. The frame-rate controller raises `degrade` (never lowers it)
+ * through `degradeTo`.
  */
 export function useQuality(fileCount: number, search: string = typeof location === "undefined" ? "" : location.search) {
   const [cap, setCapState] = useState<QualityTier>(() => parseQualityOverride(search) ?? "high");
   const [tier, setTier] = useState<QualityTier>(() => initialQuality(fileCount, parseQualityOverride(search) ?? "high"));
-  const [changedAt, setChangedAt] = useState<number>(-Infinity);
+  const [degrade, setDegrade] = useState<DegradeLevel>(0);
 
   const setCap = useCallback((t: QualityTier) => {
     setCapState(t);
     setTier(t);
+    setDegrade(0);
   }, []);
 
-  const report = useCallback(
-    (samples: readonly FpsSample[], nowMs: number) => {
-      const next = nextQuality(tier, samples, fileCount, nowMs, { cap, lastChangeMs: changedAt });
-      if (next !== tier) {
-        setTier(next);
-        setChangedAt(nowMs);
-      }
-    },
-    [tier, cap, fileCount, changedAt],
-  );
+  /** Raise the level (the controller only steps up); lower values are ignored. */
+  const degradeTo = useCallback((level: DegradeLevel) => setDegrade((cur) => (level > cur ? level : cur)), []);
 
-  return { tier, cap, setCap, report, flags: qualityFlags(tier) };
+  return { tier, cap, setCap, degrade, degradeTo, flags: effectiveFlags(tier, degrade), label: qualityLabel(tier, degrade) };
 }

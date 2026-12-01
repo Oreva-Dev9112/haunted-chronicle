@@ -1,4 +1,4 @@
-// Story persistence across server lifetimes (req 8.9, 13.5, 24.6).
+// Story persistence across server lifetimes (req 8.9, 13.5, 24.5, 24.6).
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
@@ -48,6 +48,7 @@ interface World {
   nextSeq: number;
   chronicle: { seq: number; eventType: string }[];
   tombstones: unknown[];
+  citizens: { path: string }[];
 }
 
 async function project(tasks?: string): Promise<void> {
@@ -86,7 +87,7 @@ const stateFile = () => join(dir, ".haunted", "state.json");
 const readState = async () => JSON.parse(await readFile(stateFile(), "utf8"));
 
 describe("story persistence", () => {
-  it("restores the cursed phase and Chronicle on restart, with no tombstones, and continues seqs", async () => {
+  it("restores the cursed phase, Chronicle and tombstones on restart, and continues seqs", async () => {
     await project();
     let v = await boot();
     await raw(v.port, "POST", "/api/prompt-signal");
@@ -103,13 +104,13 @@ describe("story persistence", () => {
     expect(await readFile(join(dir, ".haunted", ".gitignore"), "utf8")).toBe("*\n");
     const saved = await readState();
     expect(saved).toMatchObject({ version: 1, projectRoot: dir, phase: "cursed", jinxSeq: before.jinxSeq, nextSeq: before.nextSeq });
-    expect(JSON.stringify(saved)).not.toContain("tombstones");
+    expect(saved.tombstones).toEqual(before.tombstones);
 
     v = await boot();
     const after = await v.world();
     expect(after.phase).toBe("cursed");
     expect(after.jinxSeq).toBe(before.jinxSeq);
-    expect(after.tombstones).toEqual([]);
+    expect(after.tombstones).toEqual(before.tombstones);
     for (const e of before.chronicle) expect(after.chronicle).toContainEqual(e);
     await writeFile(join(dir, "c.ts"), "export const c = 3;\n");
     await until(async () => (await v.world()).chronicle.some((e) => e.eventType === "citizen_born" && e.seq >= before.nextSeq));
@@ -117,6 +118,53 @@ describe("story persistence", () => {
     expect(new Set(seqs).size).toBe(seqs.length);
   }, 30_000);
 
+  it("keeps a deleted file's tombstone across restarts, and --fresh and a re-create clear it", async () => {
+    await project();
+    await writeFile(join(dir, "rain.ts"), "export const secretish = 'do-not-store-this';\n");
+    let v = await boot();
+    await raw(v.port, "POST", "/api/prompt-signal");
+    await until(async () => (await v.world()).citizens.some((c) => c.path === "rain.ts"));
+    await rm(join(dir, "rain.ts"));
+    await until(async () => (await v.world()).chronicle.some((e) => e.eventType === "citizen_died"));
+    const before = await v.world();
+    expect(before.tombstones).toHaveLength(1);
+    await until(async () => ((await readState().catch(() => ({}))).tombstones ?? []).length === 1);
+    await stop();
+    const saved = await readState();
+    expect(saved.tombstones).toEqual(before.tombstones);
+    expect(Object.keys(saved.tombstones[0]).sort()).toEqual(["atMs", "diedAtEventSeq", "path", "tile"]);
+    expect(JSON.stringify(saved)).not.toContain("do-not-store-this");
+    v = await boot();
+    const after = await v.world();
+    expect(after.tombstones).toEqual(before.tombstones);
+    expect(after.tombstones[0]).toMatchObject({ path: "rain.ts" });
+    expect(after.chronicle.some((e) => e.eventType === "citizen_died" && JSON.stringify(e).includes("rain.ts"))).toBe(true);
+    expect(after.chronicle).toEqual(expect.arrayContaining(before.chronicle));
+    expect(after.citizens.map((c: { path: string }) => c.path)).not.toContain("rain.ts");
+    // Re-creating the file removes the stone and the saved state follows.
+    await writeFile(join(dir, "rain.ts"), "export const r = 1;\n");
+    await until(async () => (await v.world()).tombstones.length === 0);
+    await until(async () => ((await readState().catch(() => ({}))).tombstones ?? []).length === 0);
+    await rm(join(dir, "rain.ts"));
+    await until(async () => (await v.world()).tombstones.length === 1);
+    await stop();
+    v = await boot({ fresh: true });
+    expect((await v.world()).tombstones).toEqual([]);
+  }, 40_000);
+  it("drops a restored tombstone when the file came back while the tool was down", async () => {
+    await project();
+    await writeFile(join(dir, "rain.ts"), "export const r = 1;\n");
+    let v = await boot();
+    await until(async () => (await v.world()).citizens.some((c) => c.path === "rain.ts"));
+    await rm(join(dir, "rain.ts"));
+    await until(async () => (await v.world()).tombstones.length === 1);
+    await stop();
+    await writeFile(join(dir, "rain.ts"), "export const r = 2;\n");
+    v = await boot();
+    const w = await v.world();
+    expect(w.tombstones).toEqual([]);
+    expect(w.citizens.map((c: { path: string }) => c.path)).toContain("rain.ts");
+  }, 30_000);
   it("--fresh starts cozy with an empty Chronicle, ignoring the saved story", async () => {
     await project();
     let v = await boot();

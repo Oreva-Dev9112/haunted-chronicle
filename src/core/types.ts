@@ -84,6 +84,8 @@ export interface Tombstone {
   path: string;
   tile: Tile;
   diedAtEventSeq: number;
+  /** Clock time of the death (`ctx.nowMs`); saved in `.haunted/state.json`. */
+  atMs: number;
 }
 
 // --- Events (derived, not stored in Snapshot) ---

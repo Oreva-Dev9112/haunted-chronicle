@@ -135,7 +135,8 @@ async function bootVillage(
   const clock = (): { nowMs: number } => ({ nowMs: Date.now() });
   const note = options.note ?? ((line: string) => process.stderr.write(line + "\n"));
 
-  // Saved story (req 8.9): restored unless --fresh; seeds the first derivation only.
+  // Saved story and tombstones (req 8.9, 24.5): restored unless --fresh; seeds the first derivation
+  // only. `sameStory` compares tombstones, so a delete or re-create alone schedules a save.
   const root = claim.info.projectRoot;
   const restored = options.fresh ? null : await loadStory(root, note);
   const seed = restored ? seedWorld(restored) : undefined;

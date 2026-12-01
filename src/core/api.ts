@@ -149,13 +149,14 @@ function castle(v: unknown, at: string): Castle {
   return { taskIds: strList(o, "taskIds", at + "."), dark: bool(o, "dark", at + ".") };
 }
 
-function tombstone(v: unknown, at: string): Tombstone {
+export function tombstone(v: unknown, at: string): Tombstone {
   const o = obj(v, at);
   const p = at + ".";
   return {
     path: str(o, "path", p),
     tile: tile(o.tile, p + "tile"),
     diedAtEventSeq: int(o, "diedAtEventSeq", p),
+    atMs: num(o, "atMs", p),
   };
 }
 

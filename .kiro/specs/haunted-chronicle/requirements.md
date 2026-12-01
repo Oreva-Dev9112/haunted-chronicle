@@ -10,7 +10,7 @@ Concealment applies to presentation only. The World_State, the MCP tools, and th
 
 Out of scope: picture-in-picture, AI-written Chronicle lines, accounts, any cloud backend.
 
-Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memory for one Tool session. In the Cozy_View the stats card shows only the Project name, File_Node count, and District count. Tombstones, Lanterns, and the Chronicle panel are hidden in the Cozy_View. The Chronicle panel lists only entries that occur at or after the JINX_Sequence; entries generated earlier are stored but not shown. Choosing the Cursed View_Mode before the curse previews the real state without changing the Phase. Sound is limited to synthesized thunder and wind (Web Audio, no audio files), off by default, and toggled by the user.
+Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.haunted/state.json` (path, tile, time) and restored on start, and cleared when the file is re-created or the Tool starts with `--fresh` or without a valid saved state. In the Cozy_View the stats card shows only the Project name, File_Node count, and District count. Tombstones, Lanterns, and the Chronicle panel are hidden in the Cozy_View. The Chronicle panel lists only entries that occur at or after the JINX_Sequence; entries generated earlier are stored but not shown. Choosing the Cursed View_Mode before the curse previews the real state without changing the Phase. Sound is limited to synthesized thunder and wind (Web Audio, no audio files), off by default, and toggled by the user.
 
 ## Glossary
 
@@ -42,7 +42,7 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memor
 - **Sick District**: A District containing at least one Sick Citizen. The Village renders it glowing red.
 - **Dark District**: A District with at least one unticked Task assigned. The Village renders it dark.
 - **Gravestone**: A marker in a house's yard showing a secret was found in that file.
-- **Tombstone**: A small marker the Village shows in the Cursed_View at the former tile of a deleted File_Node, for the rest of the Tool session. A Tombstone records the deleted path and tile. A Tombstone is not a Citizen and is not persisted across Tool restarts.
+- **Tombstone**: A small marker the Village shows in the Cursed_View at the former tile of a deleted File_Node. A Tombstone records the deleted path, tile, and time of death. A Tombstone is not a Citizen; it is saved in `.haunted/state.json` and restored on start.
 - **Freed District**: A District with all its Tasks ticked, no Sick Citizens, and no Gravestones.
 - **Lantern**: A light placed on a Freed District.
 - **Finished**: The World_State flag set only by the user's explicit declaration, and valid only while all Tasks are ticked, no Citizen is Sick, and no secret finding exists.
@@ -392,7 +392,7 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memor
 3. THE World_Engine SHALL produce only Districts whose folders exist in the Snapshot, plus the Castle.
 4. WHEN a file is deleted, THE World_Engine SHALL remove its Citizen, Gravestone, and Sickness_Source status from the next World_State.
 5. THE Village SHALL render only what the World_State contains.
-6. THE World_Engine SHALL produce a Tombstone only for a path that was a File_Node in a Snapshot of this Tool session and is absent from the current Snapshot.
+6. THE World_Engine SHALL produce a Tombstone only for a path that was a File_Node in a Snapshot of this Tool session, or that holds a restored Tombstone, and is absent from the current Snapshot.
 7. THE World_Engine SHALL treat a Tombstone as a marker and not as a Citizen, so that a Tombstone has no Sickness, no house, and no count in the File_Node count.
 8. THE Chronicler SHALL name a deleted path in an Evidence_Line only for a "citizen died" entry whose path was a File_Node in a Snapshot of this Tool session.
 9. THE Village MAY conceal World_State content in the Cozy_View as presentation only, and THE World_Engine SHALL compute the World_State without regard to the View_Mode.
@@ -443,8 +443,8 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones live only in memor
 2. THE World_Engine SHALL emit no "citizen born" Event for paths present in the initial scan.
 3. WHEN a path present in the previous Snapshot is absent from the new Snapshot because the file was deleted, THE World_Engine SHALL emit a "citizen died" Event for that path.
 4. WHEN a "citizen died" Event occurs and the View_Mode is Cursed, THE Village SHALL show a Tombstone at the dead Citizen's former tile.
-5. THE Village SHALL keep each Tombstone until the Tool restarts.
-6. WHEN the Tool restarts, THE Tool SHALL start with no Tombstones.
+5. THE Tool SHALL save each Tombstone (path, tile, time) in `.haunted/state.json` and restore it on start, until the file is re-created.
+6. WHEN the Tool starts with `--fresh` or without a valid saved state, THE Tool SHALL start with no Tombstones.
 7. THE World_Engine SHALL place no house on a tile occupied by a Tombstone.
 8. WHEN a file with a Tombstone is created again at the same path, THE World_Engine SHALL remove the Tombstone and emit a "citizen born" Event for that path.
 9. WHEN a file is renamed, THE World_Engine SHALL emit a "citizen died" Event for the old path and a "citizen born" Event for the new path.

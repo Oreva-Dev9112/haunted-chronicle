@@ -96,6 +96,7 @@ const previousArb: fc.Arbitrary<WorldState> = fc
           path: `gone/${path}`,
           tile: { q: 100 + i, r: 100 },
           diedAtEventSeq: i,
+          atMs: i,
         })),
       ],
     };

@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { EffectComposer, Bloom, SSAO, TiltShiftEffect, Vignette } from "@react-three/postprocessing";
-import { BlendFunction, Effect, EffectAttribute, Pass } from "postprocessing";
+import { BlendFunction, Effect, EffectAttribute, NormalPass, Pass, type EffectComposer as EffectComposerImpl } from "postprocessing";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { FACE_LAYER } from "./Citizen";
-import { qualityFlags, type QualityTier } from "../state/quality";
+import { effectiveFlags, type DegradeLevel, type QualityTier } from "../state/quality";
 import { useReducedMotion } from "../state/reducedMotion";
 import type { Ambience } from "@core/view";
 import { GRAIN_BRIGHT_FLOOR, GRAIN_DAY, GRAIN_LUMA_HIGH, GRAIN_LUMA_LOW, TILT_BLUR_WIDE, TILT_FEATHER, TILT_FOCUS_AREA, grainAmountFor, tiltShiftBlurFor } from "./sceneMath";
@@ -111,7 +111,8 @@ export function HullOutline({ thickness = 0.03 }: { thickness?: number }) {
     () => () => {
       scene.traverse((o) => {
         const mesh = o as THREE.InstancedMesh;
-        if (!mesh.isInstancedMesh || mesh.userData[HULL_TAG]) return;
+        // Effects that write no depth (fog, rain, splashes, glow discs, windows ...) get no hull: it would only add draws.
+        if (!mesh.isInstancedMesh || mesh.userData[HULL_TAG] || mesh.userData.noHull || skipsNormalPass(mesh.material)) return;
         let hull = mesh.children.find((c) => c.userData[HULL_TAG]) as THREE.InstancedMesh | undefined;
         if (!hull || hull.instanceMatrix !== mesh.instanceMatrix) {
           if (hull) mesh.remove(hull);
@@ -275,8 +276,77 @@ export function FaceLayers({ composer }: { composer: boolean }) {
   return null;
 }
 
+/**
+ * SSAO reads the normal pass, which draws the scene again with one normal material. Anything that does not
+ * write depth (fog puffs, rain, splashes, clouds, glow discs, wisps, windows: transparent with depthWrite off)
+ * adds nothing to the normals (it lies over surfaces the pass already drew), so those draw calls are skipped.
+ * Pure test of the rule.
+ */
+export function skipsNormalPass(material: { transparent?: boolean; depthWrite?: boolean } | readonly { transparent?: boolean; depthWrite?: boolean }[] | undefined | null): boolean {
+  if (!material) return false;
+  if (Array.isArray(material)) return material.length > 0 && material.every((m) => m.transparent === true && m.depthWrite === false);
+  const m = material as { transparent?: boolean; depthWrite?: boolean };
+  return m.transparent === true && m.depthWrite === false;
+}
+
+/**
+ * Wraps the composer's NormalPass so it leaves out objects that `skipsNormalPass`. The list is rebuilt
+ * twice a second (new objects appear when the view changes); each frame only flips `visible` and restores it.
+ */
+export function NormalPassTrim({ composer }: { composer: EffectComposerImpl | null }) {
+  const scene = useThree((s) => s.scene);
+  const skip = useMemo<THREE.Object3D[]>(() => [], []);
+  const hidden = useMemo<THREE.Object3D[]>(() => [], []);
+  const sync = useMemo(() => {
+    const visit = (o: THREE.Object3D): void => {
+      const m = o as THREE.Mesh;
+      if ((m.isMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite) && skipsNormalPass(m.material)) skip.push(o);
+    };
+    return () => {
+      skip.length = 0;
+      scene.traverse(visit);
+    };
+  }, [scene, skip]);
+  useEffect(() => {
+    if (!composer) return;
+    const pass = composer.passes.find((p): p is NormalPass => p instanceof NormalPass);
+    if (!pass) return;
+    sync();
+    const original = pass.render;
+    pass.render = function (this: NormalPass, ...args: Parameters<NormalPass["render"]>) {
+      let n = 0;
+      for (let i = 0; i < skip.length; i++) {
+        const o = skip[i]!;
+        if (o.visible) {
+          o.visible = false;
+          hidden[n++] = o;
+        }
+      }
+      try {
+        original.apply(this, args);
+      } finally {
+        for (let i = 0; i < n; i++) hidden[i]!.visible = true;
+      }
+    };
+    return () => {
+      pass.render = original;
+    };
+  }, [composer, sync, skip, hidden]);
+  const lastSlot = useRef(-1);
+  useFrame(({ clock }) => {
+    const slot = Math.floor(clock.elapsedTime * 2);
+    if (lastSlot.current !== slot) {
+      lastSlot.current = slot;
+      sync();
+    }
+  });
+  return null;
+}
+
 export interface PostFxProps {
   tier: QualityTier;
+  /** Adaptive degrade level (task 23.20): 1 turns SSAO off, 2 also tilt-shift. Default 0. */
+  degrade?: DegradeLevel;
   /** Day or night; sets the grain strength (much lighter at night). */
   ambience?: Ambience;
   /** Requested bloom intensity. Always capped. */
@@ -295,8 +365,9 @@ export function vignetteFor(ambience: Ambience): { offset: number; darkness: num
  * Postprocessing for the Village. Effects follow `qualityFlags(tier)`.
  * `low` uses the hull outline and no composer; `off` renders plain.
  */
-export function PostFx({ tier, ambience = "day", bloomIntensity = 0.5, fitDistance, controls }: PostFxProps) {
-  const flags = qualityFlags(tier);
+export function PostFx({ tier, degrade = 0, ambience = "day", bloomIntensity = 0.5, fitDistance, controls }: PostFxProps) {
+  const flags = effectiveFlags(tier, degrade);
+  const [composer, setComposer] = useState<EffectComposerImpl | null>(null);
   const vignette = vignetteFor(ambience);
   const reduced = useReducedMotion();
   const scene = useThree((s) => s.scene);
@@ -354,7 +425,8 @@ export function PostFx({ tier, ambience = "day", bloomIntensity = 0.5, fitDistan
   return (
     <>
     <FaceLayers composer />
-    <EffectComposer multisampling={0} enableNormalPass={flags.ssao}>
+    {flags.ssao && <NormalPassTrim composer={composer} />}
+    <EffectComposer ref={setComposer} multisampling={0} enableNormalPass={flags.ssao}>
       {flags.ssao ? <SSAO samples={16} radius={0.08} intensity={12} luminanceInfluence={0.6} /> : <></>}
       {flags.outline === "post" ? <primitive object={ink} /> : <></>}
       <primitive object={facePass} />

@@ -1,0 +1,60 @@
+// Pure layout of the one face atlas (task 23.20). All four expressions share one texture, a 2 x 2 grid of
+// square cells; every face is one instance of one InstancedMesh and picks its cell with a per-instance UV
+// offset. Inside a cell the marks use the same patch-space layout (FACE_LAYOUT) as the old per-expression
+// textures, so a face looks the same. No three or React imports.
+import type { Expression } from "@core/view";
+
+/** The four expressions, in cell order (row by row from the top left). */
+export const FACE_EXPRESSIONS: readonly Expression[] = ["happy", "scared", "sick", "praying"];
+/** Cells per row and column. */
+export const ATLAS_GRID = 2;
+/** Pixels of one cell (the old per-expression texture size). */
+export const FACE_CELL_PX = 256;
+/** Pixels of the whole atlas. */
+export const FACE_ATLAS_PX = FACE_CELL_PX * ATLAS_GRID;
+/** Share of the atlas one cell spans, in UV. */
+export const ATLAS_CELL_UV = 1 / ATLAS_GRID;
+
+/** Cell index of an expression (0..3). */
+export function expressionCell(expression: Expression): number {
+  const i = FACE_EXPRESSIONS.indexOf(expression);
+  return i < 0 ? 0 : i;
+}
+
+/** Top-left pixel of an expression's cell in the atlas canvas (y down). */
+export function cellPixelOrigin(expression: Expression): { x: number; y: number } {
+  const c = expressionCell(expression);
+  return { x: (c % ATLAS_GRID) * FACE_CELL_PX, y: Math.floor(c / ATLAS_GRID) * FACE_CELL_PX };
+}
+
+/**
+ * UV offset of an expression's cell: the lower-left corner of the cell in texture space (v up; a canvas
+ * texture is flipped, so the top row has the larger v). The shader maps a patch uv (0..1) to
+ * `uv * ATLAS_CELL_UV + offset`.
+ */
+export function cellUvOffset(expression: Expression, out: { u: number; v: number }): { u: number; v: number } {
+  const c = expressionCell(expression);
+  out.u = (c % ATLAS_GRID) * ATLAS_CELL_UV;
+  out.v = 1 - (Math.floor(c / ATLAS_GRID) + 1) * ATLAS_CELL_UV;
+  return out;
+}
+
+const scratch = { u: 0, v: 0 };
+
+/** Writes the per-instance UV offsets (two floats per citizen) for `expressions` into `out`. Allocation-free. */
+export function fillUvOffsets(expressions: ArrayLike<Expression>, out: Float32Array): Float32Array {
+  for (let i = 0; i < expressions.length; i++) {
+    cellUvOffset(expressions[i]!, scratch);
+    out[i * 2] = scratch.u;
+    out[i * 2 + 1] = scratch.v;
+  }
+  return out;
+}
+
+/** Where a patch point (x, y in -0.5..0.5, y up) lands in atlas UV for an expression: the same texel as the old texture's. */
+export function atlasUv(expression: Expression, patchX: number, patchY: number, out: { u: number; v: number }): { u: number; v: number } {
+  cellUvOffset(expression, out);
+  out.u += (0.5 + patchX) * ATLAS_CELL_UV;
+  out.v += (0.5 + patchY) * ATLAS_CELL_UV;
+  return out;
+}
