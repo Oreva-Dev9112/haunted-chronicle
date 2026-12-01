@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import type { Phase, WorldState } from "@core/types";
-import { cozyView, cursedView, type VillageViewModel } from "@core/view";
-
+import { useEffect, useState } from "react";
+import type { Phase } from "@core/types";
+import type { VillageViewModel } from "@core/view";
+import { createWorldFeed, type WorldFeedState } from "./worldFeed";
 export interface WorldStream {
   connected: boolean;
   projectName: string | null;
@@ -15,35 +15,31 @@ export interface WorldStream {
   /** Both projections of the same world. The selected View_Mode picks one. */
   views: { cozy: VillageViewModel; cursed: VillageViewModel } | null;
 }
-
-/** Subscribes to `GET /api/events` (SSE event `world`, data `{projectName, world}`). */
+/**
+ * Subscribes to `GET /api/events` (SSE event `world`, data `{projectName, world}`). A message that is the same
+ * text as the last one, or that changes nothing the page shows, causes no state change and no parse (see worldFeed.ts).
+ */
 export function useWorldStream(url = "/api/events"): WorldStream {
   const [connected, setConnected] = useState(false);
-  const [message, setMessage] = useState<{ projectName: string; world: WorldState; canFinish: boolean } | null>(null);
-
+  const [state, setState] = useState<WorldFeedState | null>(null);
   useEffect(() => {
     const source = new EventSource(url);
+    const feed = createWorldFeed();
     source.onopen = () => setConnected(true);
     source.onerror = () => setConnected(false);
     source.addEventListener("world", (ev) => {
-      try {
-        const data = JSON.parse((ev as MessageEvent<string>).data) as {
-          projectName: string;
-          world: WorldState;
-          canFinish?: boolean;
-        };
-        setMessage({ ...data, canFinish: data.canFinish === true });
-      } catch {
-        // Ignore malformed messages; the next one replaces them.
-      }
+      const next = feed.accept((ev as MessageEvent<string>).data);
+      if (next) setState(next);
     });
     return () => source.close();
   }, [url]);
-
-  const views = useMemo(() => {
-    if (!message) return null;
-    const { world, projectName } = message;
-    return { cozy: cozyView(world, projectName), cursed: cursedView(world, projectName) };
-  }, [message]);
-  return { connected, projectName: message?.projectName ?? null, phase: message?.world.phase ?? "cozy", jinxSeq: message?.world.jinxSeq ?? null, finished: message?.world.finished ?? false, canFinish: message?.canFinish ?? false, views };
+  return {
+    connected,
+    projectName: state?.projectName ?? null,
+    phase: state?.phase ?? "cozy",
+    jinxSeq: state?.jinxSeq ?? null,
+    finished: state?.finished ?? false,
+    canFinish: state?.canFinish ?? false,
+    views: state?.views ?? null,
+  };
 }

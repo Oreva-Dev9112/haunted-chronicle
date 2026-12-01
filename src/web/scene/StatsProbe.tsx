@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { countDraws, readStatsAllowed, type CountNode, type HcStats } from "../state/stats";
 
@@ -38,33 +38,51 @@ function Probe() {
     }),
     [scene],
   );
+  // Free until read: the readout is a getter, and the first read installs the render counter. Without a reader
+  // the probe does nothing per frame.
+  const active = useRef(false);
   useEffect(() => {
     const previous = gl.info.autoReset;
-    // The composer renders several times per frame: accumulate over the whole frame and reset it ourselves.
-    gl.info.autoReset = false;
-    window.__hcStats = stats;
-    // Draw calls of each renderer.render call of the last frame (main, normal pass, shadow-free passes, face pass ...).
     const render = gl.render.bind(gl);
     let current: number[] = [];
-    gl.render = (s, c) => {
-      const before = gl.info.render.calls;
-      render(s, c);
-      current.push(gl.info.render.calls - before);
-    };
-    stats.renderCalls = () => stats.lastRenders;
     const flush = () => {
       stats.lastRenders = current;
       current = [];
     };
-    stats.flush = flush;
+    const activate = () => {
+      if (active.current) return;
+      active.current = true;
+      // The composer renders several times per frame: accumulate over the whole frame and reset it ourselves.
+      gl.info.autoReset = false;
+      // Draw calls of each renderer.render call of the last frame (main, normal pass, shadow-free passes, face pass ...).
+      gl.render = (s, c) => {
+        const before = gl.info.render.calls;
+        render(s, c);
+        current.push(gl.info.render.calls - before);
+      };
+      stats.renderCalls = () => stats.lastRenders;
+      stats.flush = flush;
+    };
+    Object.defineProperty(window, "__hcStats", {
+      configurable: true,
+      get: () => {
+        activate();
+        return stats;
+      },
+    });
     return () => {
-      gl.render = render;
-      gl.info.autoReset = previous;
-      if (window.__hcStats === stats) delete window.__hcStats;
+      if (active.current) {
+        gl.render = render;
+        gl.info.autoReset = previous;
+        active.current = false;
+      }
+      const d = Object.getOwnPropertyDescriptor(window, "__hcStats");
+      if (d && d.get) delete window.__hcStats;
     };
   }, [gl, stats]);
   // First in the frame: read the previous frame's totals, then start counting again.
   useFrame((_, dt) => {
+    if (!active.current) return;
     stats.flush();
     stats.calls = gl.info.render.calls;
     stats.triangles = gl.info.render.triangles;

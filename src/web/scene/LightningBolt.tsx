@@ -42,7 +42,7 @@ export function LightningBolt({ islandRadius }: { active?: boolean; reduced?: bo
   const meshes = useRef<(THREE.Mesh | null)[]>([]);
   const shown = useRef<number[]>(Array.from({ length: MAX_BOLTS }, () => -1));
   const materials = useMemo(
-    () => Array.from({ length: MAX_BOLTS }, () => new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.5, 3.2), transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide })),
+    () => Array.from({ length: MAX_BOLTS }, () => new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.5, 3.2), transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true })),
     [],
   );
   useEffect(() => () => {

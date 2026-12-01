@@ -39,7 +39,7 @@ function HealMarker({ heal, reducedMotion, onDone }: { heal: Heal; reducedMotion
     <group ref={group} position={[heal.x, reducedMotion ? 0.6 : 0.2, heal.z]} name="heal-effect">
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         {reducedMotion ? <circleGeometry args={[1.2, 24]} /> : <ringGeometry args={[0.7, 1, 32]} />}
-        <meshBasicMaterial ref={mat} color={GREEN} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial ref={mat} color={GREEN} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} side={THREE.DoubleSide} forceSinglePass />
       </mesh>
     </group>
   );

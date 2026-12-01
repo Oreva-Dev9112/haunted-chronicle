@@ -17,6 +17,8 @@ import {
   type BodyFrame,
   citizenMood,
   citizenPose,
+  cachedCitizenPose,
+  createPoseCache,
   copyCrowdEntry,
   createCrowd,
   detectFreed,
@@ -28,7 +30,8 @@ import {
   stepCrowd,
   villagerHeight,
   villagerLayout,
-  walkNetwork,
+  walkNetworkCached,
+  walkNetworkKey,
   wallClear,
   wallGrid,
   type CitizenRoute,
@@ -389,7 +392,9 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
   useEffect(() => () => faceGeometry.dispose(), [faceGeometry]);
   useEffect(() => () => faceMaterial.dispose(), [faceMaterial]);
   const layout = villagerLayout(villagerHeight(fitDistance));
-  const network = useMemo(() => walkNetwork(view), [view.citizens, view.districts]);
+  // Routes depend on layout only (walkNetworkKey), so a message that changes faces or tints keeps them.
+  const networkKey = useMemo(() => walkNetworkKey(view), [view.citizens, view.districts]);
+  const network = useMemo(() => walkNetworkCached(view), [networkKey]);
   const walls = useMemo(() => wallGrid(network.obstacles), [network]);
   const states = useRef(new Map<string, Entry>());
   /** The same entries in citizen order, and the crowding state (own clocks, offsets, shown positions). */
@@ -399,13 +404,15 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
   const lastMs = useRef<number | null>(null);
   const prevView = useRef<VillageViewModel | null>(null);
   const pose = useMemo(newPose, []);
+  // Remembered poses: one crowding frame asks for the same time up to three times.
+  const poseCache = useMemo(() => createPoseCache(view.citizens.length), [view.citizens.length]);
   const poseAt = useMemo<PoseAt>(
     () => (i, tMs, out) => {
       const e = entries.current[i];
-      if (e) citizenPose(e.route, e.state, tMs, false, out);
+      if (e) cachedCitizenPose(poseCache, i, e.route, e.state, tMs, out);
       else out.visible = false;
     },
-    [],
+    [poseCache],
   );
   const citizens = view.citizens;
 
@@ -507,7 +514,8 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
       const c = citizens[i]!;
       const entry = entries.current[i];
       if (!entry) continue;
-      citizenPose(entry.route, entry.state, reducedMotion ? t : cr.clock[i]!, reducedMotion, pose);
+      if (reducedMotion) citizenPose(entry.route, entry.state, t, true, pose);
+      else cachedCitizenPose(poseCache, i, entry.route, entry.state, cr.clock[i]!, pose);
       const px = reducedMotion ? pose.x : cr.x[i]!;
       const pz = reducedMotion ? pose.z : cr.z[i]!;
       const heading = reducedMotion ? pose.heading : cr.heading[i]!;

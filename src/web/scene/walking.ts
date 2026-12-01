@@ -1,3 +1,4 @@
+import { hyp } from "./hyp";
 // Pure movement for walking Citizens. No three or React imports, so it runs in node tests.
 // Time is always passed in (ms); equal inputs give equal outputs.
 import type { Tile } from "@core/types";
@@ -78,7 +79,7 @@ export function bodyNormal(x: number, y: number, z: number, out: [number, number
   const nx = x;
   const ny = 2 * (2 * y - 1);
   const nz = z;
-  const len = Math.hypot(nx, ny, nz) || 1;
+  const len = hyp(nx, ny, nz) || 1;
   out[0] = nx / len;
   out[1] = ny / len;
   out[2] = nz / len;
@@ -144,7 +145,7 @@ export function facePlacement(body: BodyFrame, camera: { readonly x: number; rea
   const dx = camera.x - body.x;
   const dy = camera.y - body.y;
   const dz = camera.z - body.z;
-  const flat = Math.hypot(dx, dz);
+  const flat = hyp(dx, dz);
   const azimuth = (flat > 1e-9 ? Math.atan2(dx, dz) : body.heading) + glance;
   const tilt = Math.min(FACE_MAX_TILT, Math.max(-FACE_MAX_TILT, Math.atan2(dy, flat)));
   const ce = Math.cos(tilt);
@@ -180,8 +181,8 @@ export function makeLine(points: readonly P2[]): Line {
   const line: Line = { x: [], z: [], cum: [], length: 0 };
   for (const [x, z] of points) {
     const n = line.x.length;
-    if (n > 0 && Math.hypot(x - line.x[n - 1]!, z - line.z[n - 1]!) < 1e-6) continue;
-    line.length += n > 0 ? Math.hypot(x - line.x[n - 1]!, z - line.z[n - 1]!) : 0;
+    if (n > 0 && hyp(x - line.x[n - 1]!, z - line.z[n - 1]!) < 1e-6) continue;
+    line.length += n > 0 ? hyp(x - line.x[n - 1]!, z - line.z[n - 1]!) : 0;
     line.x.push(x);
     line.z.push(z);
     line.cum.push(line.length);
@@ -244,7 +245,7 @@ function densify(points: readonly P2[], step = 0.08): [number, number][] {
     const p = points[i]!;
     if (i > 0) {
       const a = points[i - 1]!;
-      const n = Math.max(1, Math.ceil(Math.hypot(p[0] - a[0], p[1] - a[1]) / step));
+      const n = Math.max(1, Math.ceil(hyp(p[0] - a[0], p[1] - a[1]) / step));
       for (let k = 1; k < n; k++) out.push([a[0] + ((p[0] - a[0]) * k) / n, a[1] + ((p[1] - a[1]) * k) / n]);
     }
     out.push([p[0], p[1]]);
@@ -402,7 +403,7 @@ const angleOf = (p: P2, c: P2): number => Math.atan2(p[1] - c[1], p[0] - c[0]);
 
 /** True when `p` keeps out of every house and the castle. */
 export function clearOf(p: P2, obstacles: readonly Obstacle[]): boolean {
-  for (const o of obstacles) if (Math.hypot(p[0] - o.x, p[1] - o.z) < o.keep - 1e-9) return false;
+  for (const o of obstacles) if (hyp(p[0] - o.x, p[1] - o.z) < o.keep - 1e-9) return false;
   return true;
 }
 
@@ -421,13 +422,13 @@ export function districtGraph(districtId: string, tiles: readonly Tile[], paths:
     const a = houses.get(tileKey(path.from));
     if (!a) continue;
     const pts = densify(pathPolyline(path));
-    const i = pts.findIndex((p) => Math.hypot(p[0] - a.centre[0], p[1] - a.centre[1]) >= a.ring);
+    const i = pts.findIndex((p) => hyp(p[0] - a.centre[0], p[1] - a.centre[1]) >= a.ring);
     if (i < 0) continue;
     if (path.kind === "lane") {
       const b = houses.get(tileKey(path.to));
       if (!b) continue;
       let j = pts.length - 1;
-      while (j >= 0 && Math.hypot(pts[j]![0] - b.centre[0], pts[j]![1] - b.centre[1]) < b.ring) j--;
+      while (j >= 0 && hyp(pts[j]![0] - b.centre[0], pts[j]![1] - b.centre[1]) < b.ring) j--;
       if (j < i) continue;
       const seg = pts.slice(i, j + 1);
       if (!seg.every((p) => clearOf(p, obstacles) && inside(p))) continue;
@@ -440,7 +441,7 @@ export function districtGraph(districtId: string, tiles: readonly Tile[], paths:
       for (let k = i; k < pts.length; k++) {
         const p = pts[k]!;
         if (!clearOf(p, obstacles) || !inside(p)) break;
-        if (seg.length > 0) walked += Math.hypot(p[0] - seg[seg.length - 1]![0], p[1] - seg[seg.length - 1]![1]);
+        if (seg.length > 0) walked += hyp(p[0] - seg[seg.length - 1]![0], p[1] - seg[seg.length - 1]![1]);
         if (walked > MAX_LANE_STROLL) break;
         seg.push(p);
       }
@@ -505,7 +506,7 @@ function capLine(points: readonly P2[], max: number): [number, number][] {
   for (const p of points) {
     if (out.length > 0) {
       const q = out[out.length - 1]!;
-      const step = Math.hypot(p[0] - q[0], p[1] - q[1]);
+      const step = hyp(p[0] - q[0], p[1] - q[1]);
       if (walked + step > max) break;
       walked += step;
     }
@@ -703,15 +704,19 @@ interface TimelinePoint {
   left: number;
 }
 
+const SEGMENTS: readonly Segment[] = ["out", "spot", "back", "door"];
+/** Duration (seconds) of segment `i` (0 out, 1 spot, 2 back, 3 door) of stroll `k`. */
+const segmentSeconds = (route: CitizenRoute, k: number, walk: number, i: number): number =>
+  i === 0 || i === 2 ? walk : i === 1 ? route.spotPause[k]! : route.doorPause[k]!;
 function timelineAt(route: CitizenRoute, tMs: number, out: TimelinePoint): TimelinePoint {
   let u = (((tMs / 1000 + route.phase) % route.period) + route.period) % route.period;
   for (let k = 0; k < route.out.length; k++) {
     const walk = easedDuration(route.out[k]!.length / route.speed);
-    const parts: [Segment, number][] = [["out", walk], ["spot", route.spotPause[k]!], ["back", walk], ["door", route.doorPause[k]!]];
-    for (const [seg, d] of parts) {
-      if (u < d || (k === route.out.length - 1 && seg === "door")) {
+    for (let i = 0; i < 4; i++) {
+      const d = segmentSeconds(route, k, walk, i);
+      if (u < d || (k === route.out.length - 1 && i === 3)) {
         out.k = k;
-        out.seg = seg;
+        out.seg = SEGMENTS[i]!;
         out.local = u;
         out.left = Math.max(0, d - u);
         return out;
@@ -725,10 +730,9 @@ function timelineAt(route: CitizenRoute, tMs: number, out: TimelinePoint): Timel
   out.left = 0;
   return out;
 }
-
 /** First moment at or after `tMs` when the stroll timeline is at the door. */
 function nextDoorMs(route: CitizenRoute, tMs: number): number {
-  const p = timelineAt(route, tMs, { k: 0, seg: "door", local: 0, left: 0 });
+  const p = timelineAt(route, tMs, scratchNextDoor);
   if (p.seg === "door") return tMs;
   const walk = easedDuration(route.out[p.k]!.length / route.speed);
   const rest = p.seg === "out" ? p.left + route.spotPause[p.k]! + walk : p.seg === "spot" ? p.left + walk : p.left;
@@ -794,9 +798,8 @@ interface Home {
   inside: boolean;
 }
 
-const scratchSample: Sample = { x: 0, z: 0, dx: 0, dz: 1 };
-const scratchAhead: Sample = { x: 0, z: 0, dx: 0, dz: 1 };
 const scratchTimeline: TimelinePoint = { k: 0, seg: "door", local: 0, left: 0 };
+const scratchNextDoor: TimelinePoint = { k: 0, seg: "door", local: 0, left: 0 };
 const scratchShape: GaitShape = newGaitShape();
 
 const lerpAngle = (a: number, b: number, t: number): number => a + angleDelta(a, b) * Math.min(Math.max(t, 0), 1);
@@ -810,23 +813,59 @@ function atDoor(route: CitizenRoute, out: CitizenPose): void {
   out.heading = 0;
 }
 
-/** Heading at distance s along a line, looking a little ahead so corners are anticipated. No allocation. */
+/** Result of `lineFrame`: the point at the distance asked and the heading there. */
+const frameAt = { x: 0, z: 0, heading: 0 };
+/**
+ * Point and heading at distance s along a line, looking a little ahead so corners are anticipated. The result
+ * is left in `frameAt`. Both samples are done inline (same arithmetic as sampleLine): this runs several times per
+ * citizen per frame, and every call with number arguments or a number result would box them on the heap.
+ */
+function lineFrame(line: Line, s: number, fallback: number): void {
+  const n = line.x.length;
+  if (n === 1 || line.length <= 0) {
+    // sampleLine's degenerate case: one point, direction (0, 1), and the ahead point is the same point.
+    frameAt.x = line.x[0] ?? 0;
+    frameAt.z = line.z[0] ?? 0;
+    frameAt.heading = headingOf(0, 1, fallback);
+    return;
+  }
+  const d = Math.min(Math.max(s, 0), line.length);
+  let i = 1;
+  while (i < n - 1 && line.cum[i]! < d) i++;
+  let seg = line.cum[i]! - line.cum[i - 1]!;
+  let t = seg > 0 ? (d - line.cum[i - 1]!) / seg : 0;
+  let ax = line.x[i - 1]!;
+  let az = line.z[i - 1]!;
+  const dx0 = line.x[i]! - ax;
+  const dz0 = line.z[i]! - az;
+  const px = ax + dx0 * t;
+  const pz = az + dz0 * t;
+  const d2 = Math.min(Math.max(Math.min(s + LOOK_AHEAD, line.length), 0), line.length);
+  let j = 1;
+  while (j < n - 1 && line.cum[j]! < d2) j++;
+  seg = line.cum[j]! - line.cum[j - 1]!;
+  t = seg > 0 ? (d2 - line.cum[j - 1]!) / seg : 0;
+  ax = line.x[j - 1]!;
+  az = line.z[j - 1]!;
+  const qx = ax + (line.x[j]! - ax) * t;
+  const qz = az + (line.z[j]! - az) * t;
+  frameAt.x = px;
+  frameAt.z = pz;
+  const dx = qx - px;
+  const dz = qz - pz;
+  frameAt.heading = dx * dx + dz * dz > 1e-8 ? Math.atan2(dx, dz) : headingOf(dx0, dz0, fallback);
+}
+/** Heading at distance s along a line (see lineFrame). */
 function lineHeading(line: Line, s: number, fallback: number): number {
-  sampleLine(line, s, scratchSample);
-  sampleLine(line, Math.min(s + LOOK_AHEAD, line.length), scratchAhead);
-  const dx = scratchAhead.x - scratchSample.x;
-  const dz = scratchAhead.z - scratchSample.z;
-  if (dx * dx + dz * dz > 1e-8) return Math.atan2(dx, dz);
-  return headingOf(scratchSample.dx, scratchSample.dz, fallback);
+  lineFrame(line, s, fallback);
+  return frameAt.heading;
 }
-
 function onLine(line: Line, s: number, out: CitizenPose): void {
-  out.heading = lineHeading(line, s, out.heading);
-  sampleLine(line, s, scratchSample);
-  out.x = scratchSample.x;
-  out.z = scratchSample.z;
+  lineFrame(line, s, out.heading);
+  out.heading = frameAt.heading;
+  out.x = frameAt.x;
+  out.z = frameAt.z;
 }
-
 /** Walking at distance s with gait g: the step phase and the bounce that goes with it. */
 function stepping(route: CitizenRoute, s: number, g: number, limp: boolean, out: CitizenPose): void {
   out.gait = g;
@@ -1001,6 +1040,53 @@ export function citizenPose(route: CitizenRoute, state: MotionState, tMs: number
   return out;
 }
 
+export function copyPose(from: CitizenPose, to: CitizenPose): void {
+  to.x = from.x;
+  to.y = from.y;
+  to.z = from.z;
+  to.heading = from.heading;
+  to.bob = from.bob;
+  to.hop = from.hop;
+  to.gait = from.gait;
+  to.stride = from.stride;
+  to.limp = from.limp;
+  to.scale = from.scale;
+  to.visible = from.visible;
+  to.look = from.look;
+}
+/**
+ * Two remembered poses per citizen. One crowding frame asks for the pose at the same time up to three
+ * times (the step, the move, the face), so the answer is kept and copied instead of evaluated again.
+ * An entry is only used for the same route and motion state, so a new mood or route starts clean.
+ */
+export interface PoseCache {
+  route: (CitizenRoute | null)[];
+  state: (MotionState | null)[];
+  /** Times of the two slots per citizen (NaN: empty). */
+  t: Float64Array;
+  next: Uint8Array;
+  pose: CitizenPose[];
+}
+export function createPoseCache(n: number): PoseCache {
+  return { route: new Array<CitizenRoute | null>(n).fill(null), state: new Array<MotionState | null>(n).fill(null), t: new Float64Array(n * 2).fill(NaN), next: new Uint8Array(n), pose: Array.from({ length: n * 2 }, newPose) };
+}
+/** `citizenPose(route, state, tMs, false, out)` for citizen `i`, from the cache when this time was just evaluated. */
+export function cachedCitizenPose(cache: PoseCache, i: number, route: CitizenRoute, state: MotionState, tMs: number, out: CitizenPose): void {
+  if (i >= cache.route.length) return evaluate(route, state, tMs, out);
+  if (cache.route[i] !== route || cache.state[i] !== state) {
+    cache.route[i] = route;
+    cache.state[i] = state;
+    cache.t[2 * i] = NaN;
+    cache.t[2 * i + 1] = NaN;
+  }
+  if (cache.t[2 * i] === tMs) return copyPose(cache.pose[2 * i]!, out);
+  if (cache.t[2 * i + 1] === tMs) return copyPose(cache.pose[2 * i + 1]!, out);
+  const slot = 2 * i + cache.next[i]!;
+  cache.next[i] = cache.next[i]! ^ 1;
+  evaluate(route, state, tMs, cache.pose[slot]!);
+  cache.t[slot] = tMs;
+  copyPose(cache.pose[slot]!, out);
+}
 /** State after switching to `mood` (or starting a lantern gathering) at `tMs`, starting from wherever `prev` had the citizen. */
 export function nextMotionState(route: CitizenRoute, prev: MotionState, mood: CitizenMood, tMs: number, gather: GatherPlan | null = null): MotionState {
   const home: Home = { line: null, inside: false };
@@ -1032,7 +1118,7 @@ export function gatherSpot(lantern: P2, index: number, count: number, obstacles:
   const r = GATHER_RADIUS + (index % 2) * 0.12;
   let p: [number, number] = [lantern[0] + Math.cos(a) * r, lantern[1] + Math.sin(a) * r];
   for (const o of obstacles) {
-    const d = Math.hypot(p[0] - o.x, p[1] - o.z);
+    const d = hyp(p[0] - o.x, p[1] - o.z);
     const min = o.keep + 0.03;
     if (d < min && d > 1e-6) p = [o.x + ((p[0] - o.x) / d) * min, o.z + ((p[1] - o.z) / d) * min];
   }
@@ -1062,7 +1148,7 @@ export function gatherPlan(route: CitizenRoute, citizenTile: Tile, graph: Distri
     let angle = route.doorAngle;
     let node = graph.houses.get(from);
     // A door stepped off the ring (hemmed in by neighbours) has no clear way round: stay there.
-    let ok = node !== undefined && Math.hypot(route.door[0] - node.centre[0], route.door[1] - node.centre[1]) <= node.ring + 1e-6;
+    let ok = node !== undefined && hyp(route.door[0] - node.centre[0], route.door[1] - node.centre[1]) <= node.ring + 1e-6;
     for (const hop of hops) {
       const around = node && clearArc(node.centre, node.ring, angle, hop.angle, graph.obstacles);
       if (!around) {
@@ -1111,6 +1197,38 @@ export function walkNetwork(view: Pick<VillageViewModel, "citizens" | "districts
   return { routes, graphs, districtTiles, obstacles };
 }
 
+/**
+ * Everything `walkNetwork` reads from a view, as one string: each citizen's path, seed, house model and state,
+ * district and tile, and each district's id, anchor and members. Faces, tints, dark and lantern flags are not in it,
+ * so a test result that only changes expressions does not rebuild the routes.
+ */
+export function walkNetworkKey(view: Pick<VillageViewModel, "citizens" | "districts">): string {
+  let key = "";
+  for (const c of view.citizens) key += `${c.path}|${c.seed}|${c.houseModel}|${c.houseState}|${c.districtId}|${c.tile.q},${c.tile.r};`;
+  key += "#";
+  for (const d of view.districts) key += `${d.id}|${d.seedAnchor.q},${d.seedAnchor.r}|${d.citizenPaths.join(",")};`;
+  return key;
+}
+const NETWORK_CACHE_SIZE = 4;
+const networkCache = new Map<string, WalkNetwork>();
+/**
+ * `walkNetwork` remembered by `walkNetworkKey` (the last few, so the Cozy and Cursed projections of one world and
+ * the warm-up's second pass share one result). The routes of 250 citizens take tens of milliseconds to build, and
+ * the same view arrives again with every message that changes only faces or tints.
+ */
+export function walkNetworkCached(view: Pick<VillageViewModel, "citizens" | "districts">): WalkNetwork {
+  const key = walkNetworkKey(view);
+  const hit = networkCache.get(key);
+  if (hit) {
+    networkCache.delete(key);
+    networkCache.set(key, hit);
+    return hit;
+  }
+  const built = walkNetwork(view);
+  networkCache.set(key, built);
+  if (networkCache.size > NETWORK_CACHE_SIZE) networkCache.delete(networkCache.keys().next().value as string);
+  return built;
+}
 /** Gathering plans for every citizen of a newly Freed district. */
 export function districtGathering(network: WalkNetwork, view: Pick<VillageViewModel, "citizens" | "districts">, districtId: string): Map<string, GatherPlan> {
   const out = new Map<string, GatherPlan>();
@@ -1283,7 +1401,7 @@ const moveToward = (v: number, target: number, step: number): number => (v < tar
 function tryMove(c: Crowd, i: number, tx: number, tz: number, maxStep: number, d: number, walls: WallGrid): boolean {
   let dx = tx - c.x[i]!;
   let dz = tz - c.z[i]!;
-  const len = Math.hypot(dx, dz);
+  const len = hyp(dx, dz);
   if (len > maxStep) {
     dx *= maxStep / len;
     dz *= maxStep / len;

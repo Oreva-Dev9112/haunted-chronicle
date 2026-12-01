@@ -5,11 +5,18 @@ import { EffectComposer, Bloom, SSAO, TiltShiftEffect, Vignette } from "@react-t
 import { BlendFunction, Effect, EffectAttribute, NormalPass, Pass, type EffectComposer as EffectComposerImpl } from "postprocessing";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { FACE_LAYER } from "./Citizen";
+import { RENDER_CLASS_COUNT, renderClassOf } from "./renderClasses";
 import { effectiveFlags, type DegradeLevel, type QualityTier } from "../state/quality";
 import { useReducedMotion } from "../state/reducedMotion";
 import type { Ambience } from "@core/view";
 import { GRAIN_BRIGHT_FLOOR, GRAIN_DAY, GRAIN_LUMA_HIGH, GRAIN_LUMA_LOW, TILT_BLUR_WIDE, TILT_FEATHER, TILT_FOCUS_AREA, grainAmountFor, tiltShiftBlurFor } from "./sceneMath";
 
+/**
+ * SSAO is computed at this share of the canvas size and scaled back up with depth-aware upsampling. At full size it
+ * cost about 7 of 18 ms of GPU time per frame at 1536x1152 (Intel UHD 630); AO is a soft, low-frequency effect, so half
+ * the width and height looks the same at the sizes the village is viewed at.
+ */
+export const SSAO_RESOLUTION_SCALE = 0.5;
 /** Bloom never goes above this intensity or below this threshold, so nothing can flash. */
 export const MAX_BLOOM_INTENSITY = 0.6;
 export const MIN_BLOOM_THRESHOLD = 0.85;
@@ -297,22 +304,31 @@ export function NormalPassTrim({ composer }: { composer: EffectComposerImpl | nu
   const scene = useThree((s) => s.scene);
   const skip = useMemo<THREE.Object3D[]>(() => [], []);
   const hidden = useMemo<THREE.Object3D[]>(() => [], []);
+  // The meshes of each render class (plain, instanced, instanced with colours). The normal pass draws one class at
+  // a time with a material of its own, so three keeps one program per material and never rebuilds it mid-frame.
+  const classes = useMemo<THREE.Object3D[][]>(() => Array.from({ length: RENDER_CLASS_COUNT }, () => []), []);
+  const materials = useMemo(() => Array.from({ length: RENDER_CLASS_COUNT }, () => new THREE.MeshNormalMaterial()), []);
   const sync = useMemo(() => {
     const visit = (o: THREE.Object3D): void => {
       const m = o as THREE.Mesh;
       if ((m.isMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite) && skipsNormalPass(m.material)) skip.push(o);
+      else if (m.isMesh) classes[renderClassOf(m as unknown as THREE.InstancedMesh)]!.push(o);
     };
     return () => {
       skip.length = 0;
+      for (const c of classes) c.length = 0;
       scene.traverse(visit);
     };
-  }, [scene, skip]);
+  }, [scene, skip, classes]);
   useEffect(() => {
     if (!composer) return;
     const pass = composer.passes.find((p): p is NormalPass => p instanceof NormalPass);
     if (!pass) return;
     sync();
+    const inner = (pass as unknown as { renderPass: { clearPass: { enabled: boolean }; overrideMaterialManager: { material: THREE.Material } | null } }).renderPass;
+    const manager = inner.overrideMaterialManager;
     const original = pass.render;
+    const originalMaterial = manager?.material;
     pass.render = function (this: NormalPass, ...args: Parameters<NormalPass["render"]>) {
       let n = 0;
       for (let i = 0; i < skip.length; i++) {
@@ -323,15 +339,46 @@ export function NormalPassTrim({ composer }: { composer: EffectComposerImpl | nu
         }
       }
       try {
-        original.apply(this, args);
+        if (!manager) {
+          original.apply(this, args);
+          return;
+        }
+        // One draw per class: the others are hidden for it, and only the first clears the target.
+        let first = true;
+        for (let c = 0; c < RENDER_CLASS_COUNT; c++) {
+          if (classes[c]!.length === 0) continue;
+          const mark = n;
+          for (let d = 0; d < RENDER_CLASS_COUNT; d++) {
+            if (d === c) continue;
+            const list = classes[d]!;
+            for (let i = 0; i < list.length; i++) {
+              const o = list[i]!;
+              if (o.visible) {
+                o.visible = false;
+                hidden[n++] = o;
+              }
+            }
+          }
+          manager.material = materials[c]!;
+          inner.clearPass.enabled = first;
+          first = false;
+          original.apply(this, args);
+          for (let i = mark; i < n; i++) hidden[i]!.visible = true;
+          n = mark;
+        }
+        if (first) original.apply(this, args);
       } finally {
+        if (manager && originalMaterial) manager.material = originalMaterial;
+        inner.clearPass.enabled = true;
         for (let i = 0; i < n; i++) hidden[i]!.visible = true;
       }
     };
     return () => {
       pass.render = original;
+      if (manager && originalMaterial) manager.material = originalMaterial;
     };
-  }, [composer, sync, skip, hidden]);
+  }, [composer, sync, skip, hidden, classes, materials]);
+  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
   const lastSlot = useRef(-1);
   useFrame(({ clock }) => {
     const slot = Math.floor(clock.elapsedTime * 2);
@@ -342,7 +389,6 @@ export function NormalPassTrim({ composer }: { composer: EffectComposerImpl | nu
   });
   return null;
 }
-
 export interface PostFxProps {
   tier: QualityTier;
   /** Adaptive degrade level (task 23.20): 1 turns SSAO off, 2 also tilt-shift. Default 0. */
@@ -427,7 +473,7 @@ export function PostFx({ tier, degrade = 0, ambience = "day", bloomIntensity = 0
     <FaceLayers composer />
     {flags.ssao && <NormalPassTrim composer={composer} />}
     <EffectComposer ref={setComposer} multisampling={0} enableNormalPass={flags.ssao}>
-      {flags.ssao ? <SSAO samples={16} radius={0.08} intensity={12} luminanceInfluence={0.6} /> : <></>}
+      {flags.ssao ? <SSAO samples={16} radius={0.08} intensity={12} luminanceInfluence={0.6} resolutionScale={SSAO_RESOLUTION_SCALE} /> : <></>}
       {flags.outline === "post" ? <primitive object={ink} /> : <></>}
       <primitive object={facePass} />
       {flags.bloom ? (

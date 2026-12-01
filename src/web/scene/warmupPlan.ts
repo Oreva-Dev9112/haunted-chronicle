@@ -8,8 +8,12 @@
 export const WARMUP_TIMEOUT_MS = 5000;
 /** Frames a step lets its content mount and its effects run before compiling. */
 export const WARMUP_MOUNT_FRAMES = 3;
-/** Frames rendered after the compile (the composer and the face pass compile on their first render). */
-export const WARMUP_AFTER_FRAMES = 2;
+/**
+ * Frames rendered after the compile: the composer and the face pass compile on their first render, the stand-ins
+ * draw once through the composer, and the per-frame code (crowd, poses, faces) runs long enough to be optimised
+ * before the overlay goes.
+ */
+export const WARMUP_AFTER_FRAMES = 8;
 
 /** Which view each step shows: the shown one, the other one, then the shown one again. */
 export type WarmStepView = "shown" | "alternate";
@@ -37,7 +41,46 @@ export interface WarmNode {
   name: string;
   visible: boolean;
   isLight?: boolean;
+  isMesh?: boolean;
+  isPoints?: boolean;
+  isInstancedMesh?: boolean;
+  /** Instanced meshes with per-instance colours use another program variant. */
+  instanceColor?: unknown;
+  /** One material or a list. */
+  material?: unknown;
   children: readonly WarmNode[];
+}
+/** One tiny object that draws with a material once, so the GPU builds its pipeline before the overlay goes. */
+export interface StandIn {
+  kind: "mesh" | "points" | "instanced";
+  material: unknown;
+  /** Instanced with per-instance colours. */
+  colored: boolean;
+}
+/**
+ * One stand-in per distinct (kind, material) among the hidden renderables. Compiling a program is not drawing
+ * with it: the first draw also builds the pipeline state, uploads the textures the material uses and creates the
+ * buffers, which costs tens of milliseconds each. Hidden effects (bolts, rain, splashes, wisps) draw nothing until
+ * a storm or an event shows them, so without a stand-in that first draw lands in the middle of the live village.
+ */
+export function standInsFor(hidden: readonly WarmNode[]): StandIn[] {
+  const out: StandIn[] = [];
+  const seen = new Map<unknown, Set<string>>();
+  for (const node of hidden) {
+    if (!(node.isMesh || node.isPoints || node.isInstancedMesh) || node.material === undefined || node.material === null) continue;
+    const kind: StandIn["kind"] = node.isPoints ? "points" : node.isInstancedMesh ? "instanced" : "mesh";
+    const colored = kind === "instanced" && node.instanceColor !== null && node.instanceColor !== undefined;
+    const variant = colored ? "instanced+color" : kind;
+    const materials = Array.isArray(node.material) ? (node.material as unknown[]) : [node.material];
+    for (const material of materials) {
+      let kinds = seen.get(material);
+      if (!kinds) seen.set(material, (kinds = new Set()));
+      if (kinds.has(variant)) continue;
+      kinds.add(variant);
+      out.push({ kind, material, colored });
+    }
+  }
+  return out;
 }
 
 /**

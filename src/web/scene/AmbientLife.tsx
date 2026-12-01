@@ -1,3 +1,4 @@
+import { hyp } from "./hyp";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -209,7 +210,7 @@ export function FenceCrows({ view, budget }: { view: VillageViewModel; budget: P
       let nearest = Infinity;
       for (let k = 0; k < v.visible.length; k++) {
         if (!v.visible[k]) continue;
-        const d = Math.hypot(v.x[k]! - perch.x, v.z[k]! - perch.z);
+        const d = hyp(v.x[k]! - perch.x, v.z[k]! - perch.z);
         if (d < nearest) nearest = d;
       }
       const next = crowState(states[i]!, nearest, nowMs);

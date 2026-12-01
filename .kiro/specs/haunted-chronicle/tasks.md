@@ -733,13 +733,19 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Cursed view only: rain streaks stay about 2 px wide at most and fade out near the camera; the ground fog tops out near 0.5, fades near the camera and has soft edges so Citizen faces stay readable at default zoom; splash rings are half the size, about 40% as bright and fade faster
     - _Requirements: 7.10, 18.1_
 
-  - [-] 23.20 Performance - draw calls, pixel ratio, adaptive quality
+  - [ ] 23.20 Performance - draw calls, pixel ratio, adaptive quality
     - Cap the pixel ratio at 1.5 on High and 1 on Medium and Low; draw all Citizen faces in one instanced mesh with one expression atlas, and fog, rain, and splashes as one instanced draw each, staying under 200 draw calls for a 250-file village; adaptive quality steps one tier down when fps stays under 45 for 3 s (SSAO first, then tilt-shift, then half the fog and rain), never steps back up in a session, and shows the active tier in Settings; pre-compile materials at load and allocate nothing inside `useFrame`; pause rendering while the tab is hidden; no visual redesign
     - _Requirements: 6.5_
 
   - [x] 23.21 Save Tombstones across restarts
     - Save Tombstones (path, tile, time) in `.haunted/state.json` and restore them on start, so a deleted file's stone survives a restart while its Chronicle entry does
     - _Requirements: 24.5, 24.6_
+
+  - [x] 23.22 Performance pass 2 - garbage-collection freezes, frame cost, adaptive threshold
+    - Measured on the real GPU (1536x1152 canvas at ratio 1.5, cursed, 250 files): 121 draw calls but 30 fps, a 350 ms freeze every 3 s plus a 233 ms one 0.47 s later, a heap sawtooth of about 12 MB, 990 ms and 862 ms freezes in the first 10 s after load, and adaptive quality dropping within 30 s
+    - Find and remove what allocates (no heap sawtooth over 2 MB in 30 s, no frame over 50 ms after the first 5 s); find where the 33 ms per frame goes and reach 60 fps on High at 1280x720; lower the adaptive threshold from 45 to 25 fps; make the warm-up cover whatever freezes after load; no visual redesign
+    - _Requirements: 6.5_
+    - Result: 60 fps on High was not reachable on this Mac's Intel UHD 630 (the GPU is the bottleneck at about 14.5 ms per frame; measured 44 fps at 1536x1152 by the user, 43-45 fps at 1920x1080 and 56 fps at 1536x1152 in the agent's interleaved runs; no freezes over 125 ms after load). Allocation fell from about 120 MB/s to 7-10 MB/s, but a heap sawtooth of about 9-13 MB remains
 
 - [x] 24. Steering files
   - [x] 24.1 Create the product steering file
@@ -868,6 +874,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 6211, "tasks": ["23.18"] },
     { "id": 6212, "tasks": ["23.19"] },
     { "id": 6213, "tasks": ["23.20", "23.21"] },
+    { "id": 6214, "tasks": ["23.22"] },
     { "id": 63, "tasks": ["24.1", "24.2", "24.3"] },
     { "id": 64, "tasks": ["25.1"] },
     { "id": 65, "tasks": ["25.2"] },

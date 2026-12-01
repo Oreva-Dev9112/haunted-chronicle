@@ -62,59 +62,103 @@ export function pixelRatioFor(tier: QualityTier, devicePixelRatio: number): numb
 
 export type DegradeLevel = 0 | 1 | 2 | 3;
 export const MAX_DEGRADE: DegradeLevel = 3;
-/** The controller steps down when fps stays under this ... */
-export const ADAPTIVE_FPS = 45;
-/** ... for this long without a single sample at or above it. */
+/** The controller steps down when the frame rate stays under this (was 45; a steady 30 fps keeps every effect) ... */
+export const ADAPTIVE_FPS = 25;
+/** ... for this long. */
 export const ADAPTIVE_WINDOW_MS = 3000;
-/** Samples are ignored for this long after load, after a step and after a pause (compile spikes, resume). */
+/** Samples are ignored for this long after a step and after a pause (compile spikes, resume). */
 export const ADAPTIVE_GRACE_MS = 2000;
+/** Samples are ignored for this long after the loading overlay is gone (first-use spikes and GC settle by then). */
+export const ADAPTIVE_SETTLE_MS = 5000;
 /** A gap this long between two samples is a pause (hidden tab, stall), not a slow frame. */
 export const ADAPTIVE_PAUSE_GAP_MS = 1500;
+/** Fewest samples a window needs before it can decide. */
+export const ADAPTIVE_MIN_SAMPLES = 4;
 /** Share of the fog puffs, rain streaks and splash rings kept at degrade level 3. */
 export const DEGRADE_PARTICLE_SHARE = 0.5;
-
+const RING = 16;
 export interface AdaptiveState {
   level: DegradeLevel;
-  /** When the current run of low samples began, or null. */
-  lowSinceMs: number | null;
   ignoreUntilMs: number;
   lastSampleMs: number;
+  /** The samples of the current window: time and fps, `count` of them (a ring of RING, oldest overwritten). */
+  sampleMs: Float64Array;
+  sampleFps: Float64Array;
+  count: number;
+  /** When the first sample of the current window arrived, or -1. */
+  windowStartMs: number;
+  scratch: Float64Array;
 }
-
 export function newAdaptiveState(nowMs: number): AdaptiveState {
-  return { level: 0, lowSinceMs: null, ignoreUntilMs: nowMs + ADAPTIVE_GRACE_MS, lastSampleMs: nowMs };
+  return { level: 0, ignoreUntilMs: nowMs + ADAPTIVE_GRACE_MS, lastSampleMs: nowMs, sampleMs: new Float64Array(RING), sampleFps: new Float64Array(RING), count: 0, windowStartMs: -1, scratch: new Float64Array(RING) };
 }
-
+function clearWindow(state: AdaptiveState): void {
+  state.count = 0;
+  state.windowStartMs = -1;
+}
 /** The tab was hidden or the page stalled: drop the running window and ignore the next samples. */
 export function pauseAdaptive(state: AdaptiveState, nowMs: number): void {
-  state.lowSinceMs = null;
+  clearWindow(state);
   state.ignoreUntilMs = nowMs + ADAPTIVE_GRACE_MS;
   state.lastSampleMs = nowMs;
 }
-
+/** Median of the first `n` values of `values` (sorts them in place). 0 for n = 0. No allocation. */
+export function medianOf(values: Float64Array | Float32Array, n: number): number {
+  if (n <= 0) return 0;
+  for (let i = 1; i < n; i++) {
+    const v = values[i]!;
+    let j = i - 1;
+    while (j >= 0 && values[j]! > v) {
+      values[j + 1] = values[j]!;
+      j--;
+    }
+    values[j + 1] = v;
+  }
+  const mid = n >> 1;
+  return n % 2 === 1 ? values[mid]! : (values[mid - 1]! + values[mid]!) / 2;
+}
 /**
- * Feeds one fps sample taken at `nowMs`. Steps the level up by one (and returns true) when every sample
- * of the last 3 s was under 45 fps. Never goes back down. Pure apart from writing into `state`; allocates nothing.
+ * Feeds one fps sample taken at `nowMs`. Steps the level up by one (and returns true) when the last 3 s of
+ * samples are slow as a whole: their mean and their median are both under 25 fps. A few slow samples inside a
+ * window (a freeze, a garbage collection) move the mean but not the median, so they never step on their own.
+ * Samples before `ignoreUntilMs` are dropped. Never goes back down. Allocates nothing.
  */
 export function stepAdaptive(state: AdaptiveState, fps: number, nowMs: number): boolean {
   if (nowMs - state.lastSampleMs > ADAPTIVE_PAUSE_GAP_MS) pauseAdaptive(state, nowMs);
   state.lastSampleMs = nowMs;
-  if (nowMs < state.ignoreUntilMs || !Number.isFinite(fps) || fps >= ADAPTIVE_FPS) {
-    state.lowSinceMs = null;
+  if (nowMs < state.ignoreUntilMs || !Number.isFinite(fps)) {
+    clearWindow(state);
     return false;
   }
-  if (state.lowSinceMs === null) {
-    state.lowSinceMs = nowMs;
-    return false;
+  // Keep only the samples inside the window, then add this one.
+  let n = 0;
+  for (let i = 0; i < state.count; i++) {
+    if (nowMs - state.sampleMs[i]! < ADAPTIVE_WINDOW_MS) {
+      state.sampleMs[n] = state.sampleMs[i]!;
+      state.sampleFps[n] = state.sampleFps[i]!;
+      n++;
+    }
   }
-  if (nowMs - state.lowSinceMs < ADAPTIVE_WINDOW_MS) return false;
-  state.lowSinceMs = null;
+  if (n >= RING) n = RING - 1;
+  state.sampleMs[n] = nowMs;
+  state.sampleFps[n] = fps;
+  state.count = n + 1;
+  if (state.windowStartMs < 0) state.windowStartMs = nowMs;
+  if (nowMs - state.windowStartMs < ADAPTIVE_WINDOW_MS || state.count < ADAPTIVE_MIN_SAMPLES) return false;
+  let sum = 0;
+  for (let i = 0; i < state.count; i++) {
+    sum += state.sampleFps[i]!;
+    state.scratch[i] = state.sampleFps[i]!;
+  }
+  const mean = sum / state.count;
+  const median = medianOf(state.scratch, state.count);
+  if (mean >= ADAPTIVE_FPS || median >= ADAPTIVE_FPS) return false;
+  clearWindow(state);
   state.ignoreUntilMs = nowMs + ADAPTIVE_GRACE_MS;
   if (state.level >= MAX_DEGRADE) return false;
   state.level = (state.level + 1) as DegradeLevel;
   return true;
 }
-
 /** The tier's flags with the degrade level applied: SSAO off from level 1, tilt-shift off from level 2. */
 export function effectiveFlags(tier: QualityTier, level: DegradeLevel = 0): QualityFlags {
   const f = qualityFlags(tier);

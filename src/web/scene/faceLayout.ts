@@ -1,3 +1,4 @@
+import { hyp } from "./hyp";
 // Pure face layout, patch geometry and lighting rule for Citizen faces (task 23.16). No three or
 // React imports, so it runs in node tests. Allocation-free where it runs every frame.
 import { FACE_SURFACE_OUT, bodySurfaceDistance, facePlacement, newFaceSpot, type BodyFrame, type FaceSpot } from "./walking";
@@ -72,6 +73,18 @@ export function facePatchGrid(segments = FACE_PATCH_SEGMENTS, angularSize: numbe
   return { positions, uvs, index };
 }
 
+/** One column of the face matrix (module level, so faceMatrix creates no closure per call). */
+function putAxis(out: number[] | Float32Array, o: number, vx: number, vy: number, vz: number, sx: number, sy: number, cs: number, ss: number, ch: number, sh: number): void {
+  const X = vx * sx;
+  const Y = vy * sy;
+  const Z = vz * sx;
+  const rolledX = X * cs - Y * ss;
+  const rolledY = X * ss + Y * cs;
+  out[o] = rolledX * ch + Z * sh;
+  out[o + 1] = rolledY;
+  out[o + 2] = -rolledX * sh + Z * ch;
+  out[o + 3] = 0;
+}
 /**
  * Column-major 4x4 matrix (three's layout) that carries the unit patch onto the body: the patch
  * centre goes to the surface point toward the camera (facePlacement: tilt at most 35 degrees, glance
@@ -105,14 +118,14 @@ export function faceMatrix(
   let fx = rx / a;
   let fy = ry / b;
   let fz = lz / a;
-  const fl = Math.hypot(fx, fy, fz) || 1;
+  const fl = hyp(fx, fy, fz) || 1;
   fx /= fl;
   fy /= fl;
   fz /= fl;
   // Patch frame on the unit sphere: forward f, right = up x f, up = f x right (never degenerate: tilt <= 35 degrees).
   let qx = fz;
   let qz = -fx;
-  const ql = Math.hypot(qx, qz) || 1;
+  const ql = hyp(qx, qz) || 1;
   qx /= ql;
   qz /= ql;
   const px = fy * qz; // f x right, with right = (qx, 0, qz)
@@ -121,20 +134,9 @@ export function faceMatrix(
   const sx = a * FACE_SURFACE_OUT;
   const sy = b * FACE_SURFACE_OUT;
   // Each patch axis through the ellipsoid scale, then roll about z, then heading about y.
-  const put = (o: number, vx: number, vy: number, vz: number): void => {
-    const X = vx * sx;
-    const Y = vy * sy;
-    const Z = vz * sx;
-    const rolledX = X * cs - Y * ss;
-    const rolledY = X * ss + Y * cs;
-    out[o] = rolledX * ch + Z * sh;
-    out[o + 1] = rolledY;
-    out[o + 2] = -rolledX * sh + Z * ch;
-    out[o + 3] = 0;
-  };
-  put(0, qx, 0, qz);
-  put(4, px, py, pz);
-  put(8, fx, fy, fz);
+  putAxis(out, 0, qx, 0, qz, sx, sy, cs, ss, ch, sh);
+  putAxis(out, 4, px, py, pz, sx, sy, cs, ss, ch, sh);
+  putAxis(out, 8, fx, fy, fz, sx, sy, cs, ss, ch, sh);
   out[12] = body.x;
   out[13] = body.y;
   out[14] = body.z;
@@ -167,7 +169,7 @@ export function surfaceRatio(body: BodyFrame, p: { readonly x: number; readonly 
   const dx = p.x - body.x;
   const dy = p.y - body.y;
   const dz = p.z - body.z;
-  const d = Math.hypot(dx, dy, dz) || 1e-12;
+  const d = hyp(dx, dy, dz) || 1e-12;
   return d / bodySurfaceDistance(body, dx / d, dy / d, dz / d);
 }
 

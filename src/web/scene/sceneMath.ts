@@ -1,3 +1,4 @@
+import { hyp } from "./hyp";
 // Pure placement helpers for the sky, bats, decor and grain. No three or React imports, so they run in node tests.
 import type { Tile } from "@core/types";
 import type { Ambience, CloudStyle } from "@core/view";
@@ -303,7 +304,7 @@ export function keepAwayFrom(p: readonly [number, number, number], cam: readonly
   const dx = p[0] - cam[0];
   const dy = p[1] - cam[1];
   const dz = p[2] - cam[2];
-  const d = Math.hypot(dx, dy, dz);
+  const d = hyp(dx, dy, dz);
   if (d >= minDistance) return [p[0], p[1], p[2]];
   if (d < 1e-6) return [cam[0], cam[1] + minDistance, cam[2]];
   const k = minDistance / d;
@@ -487,7 +488,7 @@ export function ribbonArrays(strips: readonly { left: readonly P2[]; right: read
     const n = s.left.length;
     let along = 0;
     for (let k = 0; k < n; k++) {
-      if (k > 0) along += Math.hypot(s.left[k]![0] - s.left[k - 1]![0], s.left[k]![1] - s.left[k - 1]![1]);
+      if (k > 0) along += hyp(s.left[k]![0] - s.left[k - 1]![0], s.left[k]![1] - s.left[k - 1]![1]);
       for (const [side, p] of [[0, s.left[k]!], [1, s.right[k]!]] as const) {
         positions[v * 3] = p[0];
         positions[v * 3 + 1] = s.y;
@@ -515,7 +516,7 @@ export function stripAround(line: readonly P2[], half: (index: number) => number
   for (let k = 0; k < line.length; k++) {
     const a = line[Math.max(k - 1, 0)]!;
     const b = line[Math.min(k + 1, line.length - 1)]!;
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const len = hyp(b[0] - a[0], b[1] - a[1]) || 1;
     const nx = -(b[1] - a[1]) / len;
     const nz = (b[0] - a[0]) / len;
     const h = half(k);
@@ -677,7 +678,7 @@ export function shorelineArrays(islandRadius: number, y = WATER_TOP_Y + 0.012): 
   const loop = shorelineLoop(islandRadius);
   if (loop.length < 3) return ribbonArrays([]);
   const outer = loop.map(([x, z]): [number, number] => {
-    const d = Math.hypot(x, z) || 1;
+    const d = hyp(x, z) || 1;
     return [x + (x / d) * SHORE_WIDTH, z + (z / d) * SHORE_WIDTH];
   });
   return ribbonArrays([{ left: loop, right: outer, y, closed: true }]);

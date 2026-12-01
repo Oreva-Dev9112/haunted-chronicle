@@ -1833,6 +1833,11 @@
         "executionId": "57cce707-4f1a-4c81-aee6-10bdb42b5cff",
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796134727897
+      },
+      {
+        "executionId": "71805424-4b24-43e8-8c1d-05b0ad05f1bf",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796142198946
       }
     ],
     "23.21 Save Tombstones across restarts": [
@@ -1845,6 +1850,18 @@
         "executionId": "085d89d3-687d-40db-ade0-67c3d47f6306",
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796139490614
+      }
+    ],
+    "23.22 Performance pass 2 - garbage-collection freezes, frame cost, adaptive threshold": [
+      {
+        "executionId": "71805424-4b24-43e8-8c1d-05b0ad05f1bf",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796142199834
+      },
+      {
+        "executionId": "f5e5760f-29c6-4c6f-8a8f-7d7f1364220d",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796165419131
       }
     ]
   }

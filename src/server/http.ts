@@ -78,6 +78,18 @@ export function worldMessage(projectName: string, world: WorldState, canFinish =
   return `event: world\ndata: ${JSON.stringify({ projectName, world, canFinish })}\n\n`;
 }
 
+/**
+ * Wraps a writer so a message identical to the one just sent is dropped. A scan or a tick can publish a new
+ * World_State object that serialises to the same message; the page would parse and rebuild everything for nothing.
+ */
+export function skipRepeats(write: (message: string) => void): (message: string) => void {
+  let last: string | null = null;
+  return (message) => {
+    if (message === last) return;
+    last = message;
+    write(message);
+  };
+}
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
@@ -175,9 +187,10 @@ function createHandler(opts: HttpOptions, getPort: () => number) {
       });
       const message = (world: WorldState): string =>
         worldMessage(hub.projectName, world, finishGate(hub.getSnapshot(), world).ok);
-      res.write(message(hub.getWorld()));
+      const send = skipRepeats((text) => res.write(text));
+      send(message(hub.getWorld()));
       const unsubscribe = hub.subscribe((world) => {
-        res.write(message(world));
+        send(message(world));
       });
       const beat = setInterval(() => res.write(": ping\n\n"), HEARTBEAT_MS);
       beat.unref();

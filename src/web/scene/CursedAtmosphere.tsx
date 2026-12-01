@@ -16,7 +16,7 @@ const PATCH_MATERIALS = {
   mud: new THREE.MeshStandardMaterial({ color: "#2d2924", roughness: 1, polygonOffset: true, polygonOffsetFactor: -5 }),
 };
 const WINDOW_GEOMETRY = new THREE.PlaneGeometry(0.16, 0.22);
-const WINDOW_MATERIAL = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, toneMapped: false, side: THREE.DoubleSide });
+const WINDOW_MATERIAL = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true });
 const EMBER_GEOMETRY = new THREE.CircleGeometry(0.38, 16).rotateX(-Math.PI / 2);
 const EMBER_MATERIAL = new THREE.MeshBasicMaterial({ color: "#a72718", transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 const PROP_FALLBACK: KitPart = { geometry: new THREE.BoxGeometry(0.25, 0.45, 0.15).translate(0, 0.225, 0), material: new THREE.MeshStandardMaterial({ color: "#626665", roughness: 1 }) };

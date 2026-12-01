@@ -1,3 +1,4 @@
+import { hyp } from "./hyp";
 import { CASTLE_MODEL } from "@core/kit";
 import { CASTLE_RADIUS, CASTLE_TILE, hexDistance } from "@core/layout";
 import { islandRadiusFor, tileWorld } from "@core/scenery";
@@ -43,7 +44,7 @@ export function fitCamera(islandRadius: number, fovDeg = REFERENCE_FOV, aspect =
   const aspectK = Math.max(1, REFERENCE_ASPECT / Math.max(aspect, 0.2));
   const k = scale * fovK * aspectK;
   const [x, y, z] = REFERENCE_POSITION;
-  return { position: [x * k, y * k, z * k], distance: Math.hypot(x, y, z) * k, scale };
+  return { position: [x * k, y * k, z * k], distance: hyp(x, y, z) * k, scale };
 }
 
 // ---- Near limits ----------------------------------------------------------------------------
@@ -56,7 +57,7 @@ const CAMERA_PAD = CAMERA_NEAR + 0.35;
  * Closest orbit distance: with the target on the ground at the castle (the tallest model), every
  * camera position this far away is outside the castle's bounding sphere plus the near plane.
  */
-export const MIN_CAMERA_DISTANCE = Math.hypot(heightOf(CASTLE_MODEL), footprintOf(CASTLE_MODEL)) + CAMERA_PAD;
+export const MIN_CAMERA_DISTANCE = hyp(heightOf(CASTLE_MODEL), footprintOf(CASTLE_MODEL)) + CAMERA_PAD;
 /** Steepest orbit angle from straight down: the camera stays well above the grass. */
 export const MAX_POLAR_ANGLE = 1.36;
 /** Lowest camera height above the ground plane. */
@@ -90,7 +91,7 @@ export function cameraObstacles(citizens: readonly Pick<CitizenView, "path" | "s
 export function keepCameraClear(position: Vec3, obstacles: readonly CameraObstacle[]): [number, number, number] {
   let y = Math.max(position[1], MIN_CAMERA_HEIGHT);
   for (const o of obstacles) {
-    if (Math.hypot(position[0] - o.x, position[2] - o.z) < o.r + CAMERA_PAD && y < o.h + CAMERA_PAD) y = o.h + CAMERA_PAD;
+    if (hyp(position[0] - o.x, position[2] - o.z) < o.r + CAMERA_PAD && y < o.h + CAMERA_PAD) y = o.h + CAMERA_PAD;
   }
   return [position[0], y, position[2]];
 }
@@ -128,7 +129,7 @@ export function orbKeepOut(orbHeight = orbHeightFor(CASTLE_HEIGHT_FALLBACK), fov
 
 /** Angular size (radians) of the orb's full extent seen from `position`, for an orb centre at `centre`. */
 export function orbAngularSize(position: Vec3, centre: Vec3): number {
-  const d = Math.hypot(position[0] - centre[0], position[1] - centre[1], position[2] - centre[2]);
+  const d = hyp(position[0] - centre[0], position[1] - centre[1], position[2] - centre[2]);
   return d <= ORB_EXTENT ? Math.PI : 2 * Math.asin(ORB_EXTENT / d);
 }
 
@@ -144,11 +145,11 @@ export function keepCameraOffOrb(position: Vec3, orb: OrbKeepOut): [number, numb
   const r = orb.r * (1 + 1e-9);
   if (dx * dx + dy * dy + dz * dz >= orb.r * orb.r) return [position[0], position[1], position[2]];
   if (dy >= 0) {
-    const d = Math.hypot(dx, dy, dz);
+    const d = hyp(dx, dy, dz);
     if (d < 1e-9) return [orb.x, orb.y + r, orb.z];
     return [orb.x + (dx / d) * r, orb.y + (dy / d) * r, orb.z + (dz / d) * r];
   }
-  const flat = Math.hypot(dx, dz);
+  const flat = hyp(dx, dz);
   const need = Math.sqrt(r * r - dy * dy);
   const [ux, uz] = flat > 1e-9 ? [dx / flat, dz / flat] : [0, 1];
   return [orb.x + ux * need, position[1], orb.z + uz * need];
@@ -231,7 +232,7 @@ const sub = (a: V, b: V): [number, number, number] => [a[0] - b[0], a[1] - b[1],
 const dot = (a: V, b: V): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a: V, b: V): [number, number, number] => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a: V): [number, number, number] => {
-  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  const l = hyp(a[0], a[1], a[2]) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 
@@ -250,10 +251,10 @@ export function focusPose(position: Vec3, target: Vec3, point: Vec3, distance = 
   let dx = position[0] - target[0];
   let dy = position[1] - target[1];
   let dz = position[2] - target[2];
-  let len = Math.hypot(dx, dy, dz);
+  let len = hyp(dx, dy, dz);
   if (len < 1e-6) {
     [dx, dy, dz] = REFERENCE_POSITION;
-    len = Math.hypot(dx, dy, dz);
+    len = hyp(dx, dy, dz);
   }
   const k = Math.max(distance, MIN_CAMERA_DISTANCE) / len;
   return {

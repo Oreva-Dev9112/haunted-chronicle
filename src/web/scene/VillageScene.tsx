@@ -1,3 +1,4 @@
+import { ShadowDepthClasses } from "./ShadowDepthClasses";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
@@ -204,6 +205,7 @@ function Island({
         onHover={setHovered}
         onSelect={(p) => setSelected((cur) => (cur === p ? null : p))}
       />
+      <ShadowDepthClasses />
       <PostFx tier={quality} degrade={degrade} ambience={view.ambience} fitDistance={fit.distance} controls={controls} />
       <OrbitControls ref={controls} enabled={!directing} minDistance={MIN_CAMERA_DISTANCE} maxDistance={fit.distance * 2} maxPolarAngle={MAX_POLAR_ANGLE} />
       <CameraFocus controls={controls} reducedMotion={reducedMotion} />
@@ -304,7 +306,7 @@ export function VillageScene({ view, quality = "high", degrade = 0, onDegrade = 
         style={{ position: "fixed", inset: 0, background: "#061012", opacity: warming ? 0 : loading.sceneOpacity, transition: `opacity ${loading.transitionMs}ms ease` }}>
         <StatsProbe />
         <PageVisibility />
-        <AdaptiveQuality tier={quality} level={degrade} onLevel={onDegrade} />
+        <AdaptiveQuality tier={quality} level={degrade} onLevel={onDegrade} warming={warming || kitStatus !== "ready"} />
         {warming && <WarmupDriver step={warmStep} nextStep={nextWarmStep(warmStep, hasAlternate)} onStep={advanceWarm} />}
         {shownView && kitStatus === "ready" && <Island view={shownView} controls={controls} quality={quality} degrade={degrade} reducedMotion={reducedMotion} directing={directing} onDirectorDone={onDirectorDone} />}
       </Canvas>

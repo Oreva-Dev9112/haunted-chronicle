@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest";
 import {
   ADAPTIVE_FPS,
   ADAPTIVE_GRACE_MS,
+  ADAPTIVE_SETTLE_MS,
   ADAPTIVE_WINDOW_MS,
   QUALITY_TIERS,
   effectiveFlags,
+  medianOf,
   newAdaptiveState,
   pauseAdaptive,
   pixelRatioFor,
@@ -49,38 +51,66 @@ function feed(state: ReturnType<typeof newAdaptiveState>, fps: number, fromMs: n
 }
 
 describe("adaptive controller", () => {
-  it("steps one level after 3 s under 45 fps, and not before", () => {
+  it("the line is 25 fps (was 45), over a 3 s window", () => {
+    expect(ADAPTIVE_FPS).toBe(25);
+    expect(ADAPTIVE_WINDOW_MS).toBe(3000);
+  });
+  it("steps one level after 3 s under 25 fps, and not before", () => {
     const s = newAdaptiveState(0);
-    expect(feed(s, 30, 500, ADAPTIVE_GRACE_MS + ADAPTIVE_WINDOW_MS - 500)).toEqual([]);
+    expect(feed(s, 20, 500, ADAPTIVE_GRACE_MS + ADAPTIVE_WINDOW_MS - 500)).toEqual([]);
     expect(s.level).toBe(0);
-    expect(feed(s, 30, ADAPTIVE_GRACE_MS + ADAPTIVE_WINDOW_MS, ADAPTIVE_GRACE_MS + ADAPTIVE_WINDOW_MS + 1000).length).toBe(1);
+    expect(feed(s, 20, ADAPTIVE_GRACE_MS + ADAPTIVE_WINDOW_MS, ADAPTIVE_GRACE_MS + ADAPTIVE_WINDOW_MS + 1000).length).toBe(1);
     expect(s.level).toBe(1);
+  });
+  it("a steady 30 fps (or 26) never loses an effect, however long it runs", () => {
+    for (const fps of [30, 26, 25.5]) {
+      const s = newAdaptiveState(0);
+      expect(feed(s, fps, 500, 600000)).toEqual([]);
+      expect(s.level).toBe(0);
+    }
   });
   it("ignores the first 2 s after load (the compile spike)", () => {
     const s = newAdaptiveState(0);
     feed(s, 5, 0, 1900);
     expect(s.level).toBe(0);
-    expect(s.lowSinceMs).toBeNull();
+    expect(s.count).toBe(0);
+  });
+  it("ignores everything until the settle time after the loading overlay (post-load spikes)", () => {
+    const s = newAdaptiveState(0);
+    s.ignoreUntilMs = ADAPTIVE_SETTLE_MS;
+    expect(feed(s, 1, 500, ADAPTIVE_SETTLE_MS - 500)).toEqual([]);
+    expect(s.count).toBe(0);
+    // Then a window must still run its full 3 s.
+    expect(feed(s, 20, ADAPTIVE_SETTLE_MS, ADAPTIVE_SETTLE_MS + ADAPTIVE_WINDOW_MS - 500)).toEqual([]);
+    expect(feed(s, 20, ADAPTIVE_SETTLE_MS + ADAPTIVE_WINDOW_MS, ADAPTIVE_SETTLE_MS + ADAPTIVE_WINDOW_MS + 500).length).toBe(1);
   });
   it("walks SSAO, then tilt-shift, then halved fog and rain, one fresh window each, and stops at 3", () => {
     const s = newAdaptiveState(0);
-    const steps = feed(s, 20, 500, 40000);
+    const steps = feed(s, 15, 500, 40000);
     expect(steps.length).toBe(3);
     expect(s.level).toBe(3);
     // A fresh grace period plus a fresh 3 s window between steps.
     expect(steps[1]! - steps[0]!).toBeGreaterThanOrEqual(ADAPTIVE_GRACE_MS + ADAPTIVE_WINDOW_MS);
     expect(steps[2]! - steps[1]!).toBeGreaterThanOrEqual(ADAPTIVE_GRACE_MS + ADAPTIVE_WINDOW_MS);
   });
-  it("one slow sample, or a dip that recovers, does not step", () => {
+  it("isolated freezes inside a window (one or two near-zero samples among good ones) never step", () => {
+    const s = newAdaptiveState(0);
+    // A 990 ms and an 862 ms freeze, 1.5 s apart, then a GC pause every 3 s, all over a 60 fps village.
+    let t = 500;
+    for (; t <= 60000; t += 500) {
+      const freeze = t === 6000 || t === 7500 || (t > 10000 && t % 3000 === 0);
+      expect(stepAdaptive(s, freeze ? 1.5 : 60, t)).toBe(false);
+    }
+    expect(s.level).toBe(0);
+    // The same freezes over a 30 fps village are just as harmless.
+    const s30 = newAdaptiveState(0);
+    for (t = 500; t <= 60000; t += 500) expect(stepAdaptive(s30, t % 3000 === 0 ? 2 : 30, t)).toBe(false);
+  });
+  it("a dip that recovers inside the window does not step", () => {
     const s = newAdaptiveState(0);
     feed(s, 60, 500, 5000);
-    stepAdaptive(s, 8, 5500);
-    feed(s, 60, 6000, 9000);
-    expect(s.level).toBe(0);
-    // Low for 2.5 s, one good sample, low for 2.5 s: the window restarts.
-    feed(s, 30, 9500, 12000);
-    stepAdaptive(s, 60, 12500);
-    feed(s, 30, 13000, 15500);
+    // Low for 1.5 s, then fine again, over and over.
+    for (let t = 5500; t <= 30000; t += 500) stepAdaptive(s, Math.floor(t / 1500) % 2 === 0 ? 10 : 60, t);
     expect(s.level).toBe(0);
   });
   it("never steps back up, however good the fps gets", () => {
@@ -94,13 +124,13 @@ describe("adaptive controller", () => {
   it("a gap between samples (hidden tab, resume) is a pause: the window and the next samples are ignored", () => {
     const s = newAdaptiveState(0);
     feed(s, 20, 500, 4000);
-    expect(s.lowSinceMs).not.toBeNull();
+    expect(s.count).toBeGreaterThan(0);
     // 60 s later: the first samples after the gap count for nothing.
     expect(stepAdaptive(s, 5, 64000)).toBe(false);
     expect(feed(s, 5, 64500, 65500)).toEqual([]);
     expect(s.level).toBe(0);
     pauseAdaptive(s, 70000);
-    expect(s.lowSinceMs).toBeNull();
+    expect(s.count).toBe(0);
   });
   it("any run of samples steps at most once per fresh window (property)", () => {
     fc.assert(
@@ -113,13 +143,33 @@ describe("adaptive controller", () => {
           expect(s.level - last).toBeLessThanOrEqual(1);
           last = s.level;
         });
-        expect(ADAPTIVE_FPS).toBe(45);
+        expect(ADAPTIVE_FPS).toBe(25);
+      }),
+      { numRuns: 100 },
+    );
+  });
+  it("a window whose samples are all at or above 25 fps never steps (property)", () => {
+    fc.assert(
+      fc.property(fc.array(fc.double({ min: 25, max: 144, noNaN: true }), { minLength: 1, maxLength: 200 }), (fpsList) => {
+        const s = newAdaptiveState(0);
+        fpsList.forEach((fps, i) => expect(stepAdaptive(s, fps, 500 * (i + 1))).toBe(false));
       }),
       { numRuns: 100 },
     );
   });
 });
-
+describe("medianOf", () => {
+  it("takes the middle value, or the mean of the two middle ones, and only looks at the first n", () => {
+    expect(medianOf(Float64Array.from([5, 1, 3]), 3)).toBe(3);
+    expect(medianOf(Float64Array.from([4, 1, 3, 2]), 4)).toBe(2.5);
+    expect(medianOf(Float64Array.from([9, 1, 100, 100]), 2)).toBe(5);
+    expect(medianOf(new Float64Array(0), 0)).toBe(0);
+  });
+  it("is not moved by one huge value (the frame time of a freeze)", () => {
+    const frames = Float32Array.from([16.7, 16.7, 990, 16.7, 16.7, 16.7, 16.7]);
+    expect(medianOf(frames, frames.length)).toBeCloseTo(16.7, 3);
+  });
+});
 describe("degrade levels", () => {
   it("keep the four tiers' own flags at level 0", () => {
     for (const t of QUALITY_TIERS) expect(effectiveFlags(t, 0)).toEqual(qualityFlags(t));

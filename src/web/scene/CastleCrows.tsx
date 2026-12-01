@@ -1,3 +1,4 @@
+import { hyp } from "./hyp";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -39,7 +40,7 @@ export function CastleCrows({ view }: { view: VillageViewModel }) {
       let z = cz + Math.sin(angle) * radius;
       if (camera) {
         const dx = x - camera.position.x; const dy = y - camera.position.y; const dz = z - camera.position.z;
-        const distance = Math.hypot(dx, dy, dz);
+        const distance = hyp(dx, dy, dz);
         if (distance < CROW_MIN_CAMERA_DISTANCE) {
           if (distance < 1e-6) y = camera.position.y + CROW_MIN_CAMERA_DISTANCE;
           else { const multiplier = CROW_MIN_CAMERA_DISTANCE / distance; x = camera.position.x + dx * multiplier; y = camera.position.y + dy * multiplier; z = camera.position.z + dz * multiplier; }

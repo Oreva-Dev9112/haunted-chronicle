@@ -1,3 +1,4 @@
+import { hyp } from "./hyp";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -79,7 +80,7 @@ function Flock({ count, params, islandRadius, scale }: { count: number; params: 
       // A bat that would come close to the camera (for example when the user zooms in) is pushed out.
       const p = keepAwayFrom(orbit, work.cam);
       // At the finish the flock leaves: drifts outward and up, and shrinks away.
-      const r = Math.hypot(p[0], p[2]) || 1;
+      const r = hyp(p[0], p[2]) || 1;
       const out = (fly.outward * scale) / r;
       work.p.set(p[0] + p[0] * out, p[1] + fly.up * scale, p[2] + p[2] * out);
       const next = batOrbitPoint(i, count, t + 0.05, params.speed, islandRadius, scale);

@@ -1,3 +1,4 @@
+import { hyp } from "./hyp";
 // Pure storm logic for the cursed night (task 23.17): which strikes happen and when, the flash-rate
 // limiter, thunder timing, and the per-frame look of every strike. No three, React, DOM or clock:
 // the storm clock (`nowMs`, ms since the storm started) is always passed in.
@@ -332,7 +333,7 @@ export class StormDirector {
       if (flash > out.flash) out.flash = flash;
       if (flash > best) {
         best = flash;
-        const d = Math.hypot(s.x, s.z);
+        const d = hyp(s.x, s.z);
         if (d > 1e-6) {
           out.dirX = s.x / d;
           out.dirZ = s.z / d;

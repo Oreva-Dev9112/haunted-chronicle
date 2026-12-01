@@ -1,3 +1,4 @@
+import { hyp } from "./hyp";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -64,7 +65,7 @@ export function Rain({ active, budget, radius, fitDistance }: RainProps) {
     m.customProgramCacheKey = () => "rain-thin-streaks";
     return m;
   }, [pxScale]);
-  const ringMaterial = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide }), []);
+  const ringMaterial = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide, forceSinglePass: true }), []);
   useEffect(() => () => { streakMaterial.dispose(); ringMaterial.dispose(); }, [streakMaterial, ringMaterial]);
 
   // Splash rings use instance colours as brightness; make sure the colour buffer exists.
@@ -127,7 +128,7 @@ export function Rain({ active, budget, radius, fitDistance }: RainProps) {
         arr.fill(0, o, o + 16);
         arr[o] = s; arr[o + 5] = s; arr[o + 10] = s; arr[o + 15] = 1;
         arr[o + 12] = splash.x; arr[o + 13] = GROUND_Y + 0.06; arr[o + 14] = splash.z;
-        const near = nearFade(Math.hypot(splash.x - camera.position.x, GROUND_Y - camera.position.y, splash.z - camera.position.z));
+        const near = nearFade(hyp(splash.x - camera.position.x, GROUND_Y - camera.position.y, splash.z - camera.position.z));
         r.setColorAt(j, c.setScalar(splash.fade * SPLASH_BRIGHTNESS * near));
       }
       r.instanceMatrix.needsUpdate = true;
