@@ -7,7 +7,7 @@ import {
   cloudFrameFor, cloudPlacement, cloudSlots, glowDiscRadius, glowLightFor, linearLuma, moonPosition,
 } from "../../src/web/scene/sceneMath";
 import { fitCamera, islandScale } from "../../src/web/scene/camera";
-import { DAY, NIGHT, NIGHT_RIM, extraLightsFor } from "../../src/web/scene/Sky";
+import { DAY, NIGHT, NIGHT_FILL, NIGHT_RIM, extraLightsFor } from "../../src/web/scene/Sky";
 import { CLOUD_NIGHT_COLOR, CLOUD_NIGHT_OPACITY } from "../../src/web/state/dawn";
 import { FLASH_EXPOSURE_MAX, FLASH_MAX, STRIKE_GAP_MIN_MS, flashBoost } from "../../src/web/scene/weather";
 import { NIGHT_DARK, NIGHT_HOUSE_DARK, NIGHT_HOUSE_LIT, NIGHT_HOUSE_SICK } from "../../src/web/scene/tint";
@@ -66,7 +66,10 @@ describe("readable night", () => {
     expect(NIGHT_RIM.pos[2]).toBeLessThan(0); // the camera sits at +z
     for (const l of night) { const [r, , b] = rgb(l.color); expect(b).toBeGreaterThan(r); }
     expect(DAY).toMatchObject({ sunIntensity: 3.0, hemiIntensity: 1.2, exposure: 1.05 });
-    expect(NIGHT).toMatchObject({ hemiSky: "#31565b", fog: "#0a1717", exposure: 0.92 });
+    expect(NIGHT).toMatchObject({ hemiSky: "#2b4a50", fog: "#050e10", exposure: 0.88 });
+    // Task 23.18 (x0.85 on purpose): fill 0.9 -> 0.765, rim 1.3 -> 1.105.
+    expect(NIGHT_FILL.intensity).toBeCloseTo(0.765, 9);
+    expect(NIGHT_RIM.intensity).toBeCloseTo(1.105, 9);
   });
   it("tints night houses desaturated but light enough to keep roof colours", () => {
     for (const hex of [NIGHT_HOUSE_DARK, NIGHT_HOUSE_LIT, NIGHT_HOUSE_SICK]) {

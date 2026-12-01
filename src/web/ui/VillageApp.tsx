@@ -11,7 +11,9 @@ import { useQuality } from "../state/quality";
 import { focusCamera } from "../state/cameraFocus";
 import { dawnTarget } from "../state/dawn";
 import { useDawnDriver } from "../state/dawnStore";
-import { stormActive, useStormDriver } from "../state/storm";
+import { stormActive } from "../state/storm";
+import { getRainLevel, onThunder } from "../state/stormFx";
+import { windAt } from "../scene/wind";
 import { createStormAudio } from "../audio/storm";
 import { JinxOverlay } from "./JinxOverlay";
 import { IntroOverlay } from "./IntroOverlay";
@@ -47,8 +49,20 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
   const storm = stormActive(view);
   const audio = useMemo(() => createStormAudio(), []);
   const [sound, setSound] = useState(false);
-  useStormDriver(storm, audio);
+  // Thunder comes from the scene's strikes (a delay that grows with the bolt's distance); the sound ignores it while off.
+  useEffect(() => onThunder((e) => audio.thunder(e.seed, e.index, e.delaySec, e.loudness)), [audio]);
   useEffect(() => audio.setWindActive(storm), [audio, storm]);
+  // Rain hiss and wind gusts follow the shown rain level and the shared wind, only while the storm shows.
+  useEffect(() => {
+    if (!storm) {
+      audio.setStormIntensity(0, 0.6);
+      return;
+    }
+    const sync = () => audio.setStormIntensity(getRainLevel(), windAt(performance.now(), 0, 0, "cursed").strength);
+    sync();
+    const id = setInterval(sync, 300);
+    return () => clearInterval(id);
+  }, [audio, storm]);
   useEffect(() => () => audio.dispose(), [audio]);
   const onSound = (on: boolean) => {
     setSound(on);

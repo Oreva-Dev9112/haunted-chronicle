@@ -1,0 +1,81 @@
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import type { VillageViewModel } from "@core/view";
+import { getDawn } from "../state/dawnStore";
+import { readRainOverride } from "../state/rainOverride";
+import { startStormClock, stormActive, stormElapsedMs } from "../state/storm";
+import { emitThunder, getStormFrame, setRainLevel, stormDirector } from "../state/stormFx";
+import { rainTarget, rainWithDawn, stepRain, wetness } from "./rainMath";
+import { MAX_SICK_STRIKES_PER_UPDATE, clearStormFrame, detectNewlySick, thunderDelayMs, thunderLoudness, type Strike } from "./strikes";
+import { setRoofWetness } from "./wet";
+import { tileToWorld } from "./tiles";
+
+/**
+ * Drives the cursed storm once per animation frame (mount it before the components that read the shared
+ * storm frame). It only reads the VillageViewModel:
+ * - the shown rain level eases toward `rainTarget(view)` (the cursed view's sick count) and fades with the dawn;
+ * - a Citizen that went healthy -> sick between two Cursed views asks for a strike at that house;
+ * - random strikes follow the seeded schedule, sooner in heavy rain;
+ * - everything goes through the director's flash-rate cap.
+ * In the Cozy view or once finished the frame stays empty and the rain level is 0.
+ */
+export function StormFx({ view, reducedMotion, radius }: { view: VillageViewModel; reducedMotion: boolean; radius: number }) {
+  const active = stormActive(view);
+  const night = view.ambience === "night";
+  const live = useRef({ view, active, night, reducedMotion, radius });
+  live.current = { view, active, night, reducedMotion, radius };
+  const houses = useMemo(() => new Map(view.citizens.map((c) => [c.path, tileToWorld(c.tile)] as const)), [view.citizens]);
+  const housesRef = useRef(houses);
+  housesRef.current = houses;
+  const prev = useRef<VillageViewModel | null>(null);
+  const pending = useRef<string[]>([]);
+  const shown = useRef(0);
+  // Localhost-only checking flag (`?rain=`): null everywhere else and in the demo build.
+  const override = useMemo(readRainOverride, []);
+
+  useEffect(() => {
+    if (active) startStormClock();
+  }, [active]);
+  useEffect(() => {
+    // Never on the first view, a Preview switch or the JINX swap: detectNewlySick needs two Cursed views.
+    if (active) pending.current.push(...detectNewlySick(prev.current, view).slice(0, MAX_SICK_STRIKES_PER_UPDATE));
+    else pending.current.length = 0;
+    prev.current = view;
+  }, [view, active]);
+
+  const thunder = (s: Strike, now: number) =>
+    emitThunder({ seed: stormDirector.seed, index: s.id, delaySec: Math.max(0, (s.flashAt[0]! - now) / 1000) + thunderDelayMs(s.dist) / 1000, loudness: thunderLoudness(s.dist) });
+
+  useFrame((_, dt) => {
+    const l = live.current;
+    // Rain: eases toward the view's target; the Cozy view is always dry.
+    shown.current = l.night ? stepRain(shown.current, rainTarget(l.view, override), Math.min(dt, 0.1) * 1000) : 0;
+    const level = rainWithDawn(shown.current, getDawn());
+    setRainLevel(level);
+    setRoofWetness(l.night ? wetness(level) : 0);
+
+    const frame = getStormFrame();
+    const now = stormElapsedMs();
+    if (now === null) {
+      clearStormFrame(frame);
+      return;
+    }
+    if (!l.active) {
+      clearStormFrame(frame);
+      stormDirector.idle(now);
+      return;
+    }
+    const queue = pending.current;
+    while (queue.length > 0) {
+      const path = queue.shift()!;
+      const at = housesRef.current.get(path);
+      if (!at) continue;
+      const s = stormDirector.requestSick(now, path, at[0], at[1]);
+      if (s) thunder(s, now);
+    }
+    const s = stormDirector.tick(now, level, 2 * l.radius);
+    if (s) thunder(s, now);
+    stormDirector.sample(now, l.reducedMotion, frame);
+  });
+  return null;
+}

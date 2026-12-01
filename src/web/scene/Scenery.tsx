@@ -9,8 +9,9 @@ import type { VillageViewModel } from "@core/view";
 import { useKit, type KitPart } from "./kit";
 import { HEX_SIZE, tileToWorld } from "./tiles";
 import { NIGHT_DARK } from "./tint";
-import { dawnTint, quantiseDawn } from "../state/dawn";
-import { useDawnSelector } from "../state/dawnStore";
+import { dawnTint, easeDawn, quantiseDawn } from "../state/dawn";
+import { getDawn, useDawnSelector } from "../state/dawnStore";
+import { horizonFadeRange } from "./horizonFade";
 import { useReducedMotion } from "../state/reducedMotion";
 import { SHORE_COLOR, SHORE_OPACITY, WATER_SHIMMER_AMPLITUDE, shorelineArrays } from "./sceneMath";
 import { TREE_SWAY, TREE_SWAY_SPEED, WATER_RIPPLE_AMPLITUDE } from "./lifeMath";
@@ -139,6 +140,33 @@ export function patchWater(material: THREE.Material): THREE.Material {
   return material;
 }
 
+/** 1 at night, eased to 0 by the dawn: how much the cursed open sea melts into the fog (sky) colour. Set once per frame. */
+const HORIZON_NIGHT = { value: 1 };
+
+/**
+ * Cursed open sea only: past the water ring the lit sea fades to the fog colour, which equals the sky,
+ * instead of staying a pale moonlit band (the linear fog only reaches the sky colour at 100 units).
+ * Chains after patchWater (it reuses its world x/z varying `vHcWater`).
+ */
+export function patchHorizonNight(material: THREE.Material, start: number, end: number): THREE.Material {
+  const prev = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    prev.call(material, shader, renderer);
+    shader.uniforms.uHorizonNight = HORIZON_NIGHT;
+    shader.fragmentShader =
+      "uniform float uHorizonNight;\n" +
+      shader.fragmentShader.replace(
+        "#include <fog_fragment>",
+        `#include <fog_fragment>
+  #ifdef USE_FOG
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, uHorizonNight * smoothstep( ${start.toFixed(2)}, ${end.toFixed(2)}, length( vHcWater ) ) );
+  #endif`,
+      );
+  };
+  material.customProgramCacheKey = () => `hc-water-horizon-${start.toFixed(2)}-${end.toFixed(2)}`;
+  return material;
+}
+
 /** One time uniform for every swaying tree material; 0 under reduced motion, so trees stand still. */
 const TREE_TIME = { value: 0 };
 /** Shared wind strength at the island centre (treeSway's `strength`); 1 under reduced motion (still trees as before). */
@@ -259,8 +287,14 @@ export function WaterHorizon({ tint, islandRadius = 9 }: { tint?: THREE.Color; i
     if (!made) return null;
     const m = made.material.clone() as THREE.MeshStandardMaterial;
     if (tint && m.color) m.color.multiply(tint);
-    return patchWater(m);
-  }, [made, tint]);
+    patchWater(m);
+    // Cursed only (a tint exists only at night): the Cozy sea is unchanged and still fades with its fog.
+    if (tint) {
+      const [a, b] = horizonFadeRange(islandRadius);
+      patchHorizonNight(m, a, b);
+    }
+    return m;
+  }, [made, tint, islandRadius]);
 
   useEffect(
     () => () => {
@@ -340,6 +374,7 @@ export function Scenery({ view }: { view: VillageViewModel }) {
 
   useFrame(({ clock }) => {
     WATER_TIME.value = reduced ? 0 : clock.elapsedTime;
+    HORIZON_NIGHT.value = view.ambience === "night" ? 1 - easeDawn(getDawn()) : 0;
     TREE_TIME.value = reduced ? 0 : clock.elapsedTime;
     TREE_WIND.value = reduced ? 1 : windAt(clock.elapsedTime * 1000, 0, 0, windMood(view.ambience), false, TREE_WIND_SAMPLE).strength;
     const g = waterRef.current;

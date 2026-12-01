@@ -1,8 +1,11 @@
-import { stormRandom, thunderParams } from "../scene/weather";
+import { stormRandom } from "../scene/weather";
+import { deepThunder } from "../scene/strikes";
 
 /**
- * Synthesized storm sound (Web Audio only, no audio files): thunder as a lowpassed noise burst with
- * a long decay, and a quiet looping wind with a slow LFO on gain and filter frequency.
+ * Synthesized storm sound (Web Audio only, no audio files): deep rolling thunder (a low, lowpassed noise
+ * roll with a long decay and two delayed sub-rumbles, quieter the farther the strike), a looping wind
+ * whose gain and filter follow the wind gusts and the rain, and a rain hiss (high-passed noise) whose
+ * level and brightness follow the rain strength and that is silent when the rain stops.
  *
  * Off by default. The AudioContext is created or resumed only from `setEnabled(true)`, which the
  * sound toggle calls inside its click handler (a user gesture). Without Web Audio (jsdom, old
@@ -25,6 +28,10 @@ const MASTER_FADE_SEC = 0.4;
 const WIND_FADE_SEC = 1.5;
 const WIND_LEVEL = 0.06;
 const NOISE_SECONDS = 4;
+const RAIN_LEVEL = 0.16;
+const RAIN_FADE_SEC = 1.2;
+/** Smallest change in rain or wind that touches the audio params again. */
+const INTENSITY_EPS = 0.02;
 
 export interface StormAudio {
   readonly enabled: boolean;
@@ -32,8 +39,14 @@ export interface StormAudio {
   setEnabled(on: boolean): void;
   /** Wind plays only while enabled and the cursed, unfinished view is active. */
   setWindActive(active: boolean): void;
-  /** Schedules one thunder roll `delaySec` from now, if enabled. */
-  thunder(seed: number, index: number, delaySec: number): void;
+  /**
+   * Rain strength 0..1 and wind strength (windAt, about 0.6..1) while the storm is shown. The rain hiss
+   * follows the rain and stops at 0; the wind gain and brightness follow the wind times the rain.
+   * Cheap to call often: small changes are ignored.
+   */
+  setStormIntensity(rain: number, wind: number): void;
+  /** Schedules one deep thunder roll `delaySec` from now, if enabled. `loudness` (0..1) falls with distance. */
+  thunder(seed: number, index: number, delaySec: number, loudness?: number): void;
   dispose(): void;
 }
 
@@ -42,6 +55,27 @@ function ramp(param: AudioParam, to: number, now: number, sec: number): void {
   param.cancelScheduledValues(now);
   param.setValueAtTime(param.value, now);
   param.linearRampToValueAtTime(to, now + sec);
+}
+
+/** Bright (white) noise for the rain hiss; deterministic. */
+function whiteBuffer(ctx: AudioContext): AudioBuffer {
+  const length = Math.floor(ctx.sampleRate * 2);
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = (stormRandom(0x7a17, i, 3) * 2 - 1) * 0.6;
+  return buffer;
+}
+
+/** Wind gain and filter centre for a rain strength and wind strength. Rises with both. */
+export function windTargets(rain: number, wind: number): { gain: number; filterHz: number } {
+  const r = Math.min(1, Math.max(0, rain));
+  const w = Math.min(1.2, Math.max(0, wind));
+  return { gain: WIND_LEVEL * (0.5 + 1.5 * w * (0.3 + 0.7 * r)), filterHz: 380 + 460 * w * r };
+}
+/** Rain hiss gain and lowpass for a rain strength: louder and brighter in heavier rain, 0 at 0. */
+export function rainTargets(rain: number): { gain: number; lowpassHz: number } {
+  const r = Math.min(1, Math.max(0, rain));
+  return { gain: r > 0.005 ? RAIN_LEVEL * (0.25 + 0.75 * r) : 0, lowpassHz: 2200 + 4800 * r };
 }
 
 function noiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -62,9 +96,14 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let noise: AudioBuffer | null = null;
+  let white: AudioBuffer | null = null;
   let enabled = false;
   let windWanted = false;
-  let wind: { source: AudioBufferSourceNode; gain: GainNode; nodes: AudioNode[]; lfos: OscillatorNode[] } | null = null;
+  let rainLevel = 0;
+  let windLevel = 0.6;
+  let applied = { rain: -1, wind: -1 };
+  let wind: { source: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode; nodes: AudioNode[]; lfos: OscillatorNode[] } | null = null;
+  let rain: { source: AudioBufferSourceNode; gain: GainNode; filter: BiquadFilterNode; nodes: AudioNode[] } | null = null;
   let stopTimer: ReturnType<typeof setTimeout> | undefined;
   const voices = new Set<AudioNode[]>();
 
@@ -76,6 +115,7 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
       master.gain.value = 0;
       master.connect(ctx.destination);
       noise = noiseBuffer(ctx);
+      white = whiteBuffer(ctx);
     }
     if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
     return true;
@@ -110,8 +150,10 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
     source.start(now);
     gustLfo.start(now);
     sweepLfo.start(now);
-    ramp(gain.gain, WIND_LEVEL, now, WIND_FADE_SEC);
-    wind = { source, gain, nodes: [source, filter, swell, gain, gustLfo, gustDepth, sweepLfo, sweepDepth], lfos: [gustLfo, sweepLfo] };
+    const t = windTargets(rainLevel, windLevel);
+    filter.frequency.value = t.filterHz;
+    ramp(gain.gain, t.gain, now, WIND_FADE_SEC);
+    wind = { source, gain, filter, nodes: [source, filter, swell, gain, gustLfo, gustDepth, sweepLfo, sweepDepth], lfos: [gustLfo, sweepLfo] };
   };
 
   const stopWind = (fadeSec: number) => {
@@ -126,9 +168,59 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
     w.source.onended = () => w.nodes.forEach((n) => n.disconnect());
   };
 
+  const startRain = () => {
+    if (!ctx || !master || !white || rain) return;
+    const now = ctx.currentTime;
+    const source = ctx.createBufferSource();
+    source.buffer = white;
+    source.loop = true;
+    const high = ctx.createBiquadFilter();
+    high.type = "highpass";
+    high.frequency.value = 900;
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = rainTargets(rainLevel).lowpassHz;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    source.connect(high).connect(filter).connect(gain).connect(master);
+    source.start(now);
+    ramp(gain.gain, rainTargets(rainLevel).gain, now, RAIN_FADE_SEC);
+    rain = { source, gain, filter, nodes: [source, high, filter, gain] };
+  };
+
+  const stopRain = (fadeSec: number) => {
+    if (!ctx || !rain) return;
+    const r = rain;
+    rain = null;
+    const now = ctx.currentTime;
+    ramp(r.gain.gain, 0, now, fadeSec);
+    r.source.stop(now + fadeSec + 0.05);
+    r.source.onended = () => r.nodes.forEach((n) => n.disconnect());
+  };
+
+  /** Rain and wind follow the current levels: rain plays only while enabled, cursed and raining. */
+  const syncRain = () => {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (enabled && windWanted && rainLevel > 0.005) {
+      startRain();
+      if (rain) {
+        const t = rainTargets(rainLevel);
+        ramp(rain.gain.gain, t.gain, now, 0.5);
+        ramp(rain.filter.frequency, t.lowpassHz, now, 0.5);
+      }
+    } else stopRain(enabled ? RAIN_FADE_SEC : MASTER_FADE_SEC);
+    if (wind) {
+      const t = windTargets(rainLevel, windLevel);
+      ramp(wind.gain.gain, t.gain, now, 0.6);
+      ramp(wind.filter.frequency, t.filterHz, now, 0.6);
+    }
+  };
+
   const syncWind = () => {
     if (enabled && windWanted) startWind();
     else stopWind(enabled ? WIND_FADE_SEC : MASTER_FADE_SEC);
+    syncRain();
   };
 
   return {
@@ -154,30 +246,48 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
       windWanted = active;
       syncWind();
     },
-    thunder(seed, index, delaySec) {
+    setStormIntensity(rainStrength, windStrength) {
+      const r = Number.isFinite(rainStrength) ? Math.min(1, Math.max(0, rainStrength)) : 0;
+      const w = Number.isFinite(windStrength) ? windStrength : 0.6;
+      if (Math.abs(r - applied.rain) < INTENSITY_EPS && Math.abs(w - applied.wind) < INTENSITY_EPS && !(r === 0 && applied.rain !== 0)) return;
+      applied = { rain: r, wind: w };
+      rainLevel = r;
+      windLevel = w;
+      syncRain();
+    },
+    thunder(seed, index, delaySec, loudness = 1) {
       if (!enabled || !ctx || !master || !noise) return;
-      const p = thunderParams(seed, index);
-      const start = ctx.currentTime + Math.max(0, delaySec);
-      const source = ctx.createBufferSource();
-      source.buffer = noise;
-      source.playbackRate.value = 0.8 + stormRandom(seed, index, 8) * 0.3;
-      const filter = ctx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.value = p.cutoffHz;
-      filter.Q.value = 0.8;
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(p.gain, start + 0.08);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + p.decaySec);
-      source.connect(filter).connect(gain).connect(master);
-      const nodes: AudioNode[] = [source, filter, gain];
-      voices.add(nodes);
-      source.onended = () => {
-        nodes.forEach((n) => n.disconnect());
-        voices.delete(nodes);
+      const c = ctx;
+      const out = master;
+      const buffer = noise;
+      const p = deepThunder(seed, index, loudness);
+      const start = c.currentTime + Math.max(0, delaySec);
+      // The main roll, then two quieter, lower sub-rumbles a little later.
+      const voice = (at: number, cutoffHz: number, decaySec: number, peak: number, rate: number) => {
+        const source = c.createBufferSource();
+        source.buffer = buffer;
+        source.playbackRate.value = rate;
+        const filter = c.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = cutoffHz;
+        filter.Q.value = 0.8;
+        const gain = c.createGain();
+        gain.gain.setValueAtTime(0, at);
+        gain.gain.linearRampToValueAtTime(peak, at + 0.25);
+        gain.gain.exponentialRampToValueAtTime(0.001, at + decaySec);
+        source.connect(filter).connect(gain).connect(out);
+        const nodes: AudioNode[] = [source, filter, gain];
+        voices.add(nodes);
+        source.onended = () => {
+          nodes.forEach((n) => n.disconnect());
+          voices.delete(nodes);
+        };
+        source.start(at);
+        source.stop(at + decaySec + 0.1);
       };
-      source.start(start);
-      source.stop(start + p.decaySec + 0.1);
+      const rate = 0.7 + stormRandom(seed, index, 8) * 0.25;
+      voice(start, p.cutoffHz, p.decaySec, p.gain, rate);
+      for (const r of p.rumbles) voice(start + r.afterSec, p.cutoffHz * r.cutoff, p.decaySec * 0.8, p.gain * r.gain, rate * 0.85);
     },
     dispose() {
       clearTimeout(stopTimer);
@@ -185,6 +295,8 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
       voices.clear();
       if (wind) wind.nodes.forEach((n) => n.disconnect());
       wind = null;
+      if (rain) rain.nodes.forEach((n) => n.disconnect());
+      rain = null;
       enabled = false;
       if (ctx) void ctx.close().catch(() => undefined);
       ctx = null;

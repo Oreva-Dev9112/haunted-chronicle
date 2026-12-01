@@ -1,15 +1,38 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { deriveVillagePaths } from "@core/scenery";
 import type { Ambience, VillageViewModel } from "@core/view";
 import { HEX_SIZE } from "./tiles";
 import { SQUARE_Y, pathRibbonArrays } from "./sceneMath";
+import { DRY_ROUGHNESS, WET_PATH_DARKEN, WET_PATH_ROUGHNESS, lerpTo, wetness } from "./rainMath";
+import { getRainLevel } from "../state/stormFx";
 
 /** Warm light dirt by day, the existing dark brown at night. */
 export const PATH_COLORS = { day: "#c7a372", night: "#251c17" } as const;
 /** Cobblestone square: warm light stone by day, the cold grey of the cursed courtyard at night. */
 export const SQUARE_COLORS = { day: "#e4d3b4", night: "#6c7273" } as const;
 export const SQUARE_RADIUS = HEX_SIZE * 2.3;
+
+/**
+ * Cursed only: while it rains, the surface gets darker and a little glossy (lower roughness). Updates the
+ * material in place when the wetness changes; Cozy always stays dry. `dryRoughness` is the cozy value.
+ */
+function useWetSurface(material: THREE.MeshStandardMaterial, ambience: Ambience, dryColor: (a: Ambience) => string, dryRoughness: number): void {
+  const last = useRef(-1);
+  useEffect(() => {
+    last.current = -1;
+  }, [material, ambience]);
+  useFrame(() => {
+    const w = ambience === "night" ? wetness(getRainLevel()) : 0;
+    if (Math.abs(w - last.current) < 0.004 && !(w === 0 && last.current !== 0)) return;
+    last.current = w;
+    material.roughness = lerpTo(dryRoughness, WET_PATH_ROUGHNESS, w);
+    material.color.set(dryColor(ambience)).multiplyScalar(lerpTo(1, WET_PATH_DARKEN, w));
+  });
+}
+const pathColor = (a: Ambience): string => PATH_COLORS[a];
+const squareColor = (a: Ambience): string => SQUARE_COLORS[a];
 
 /** Across-path alpha (green channel): solid in the middle, feathered to zero at both edges. */
 function featherTexture(): THREE.DataTexture {
@@ -50,6 +73,7 @@ export function VillagePaths({ view }: { view: VillageViewModel }) {
   );
   useEffect(() => () => { material.dispose(); feather.dispose(); }, [material, feather]);
   useEffect(() => { material.color.set(PATH_COLORS[view.ambience]); }, [material, view.ambience]);
+  useWetSurface(material, view.ambience, pathColor, DRY_ROUGHNESS);
 
   const geometry = useMemo(() => {
     const tileByPath = new Map(view.citizens.map((citizen) => [citizen.path, citizen.tile]));
@@ -124,5 +148,6 @@ export function CastleSquare({ ambience }: { ambience: Ambience }) {
   );
   useEffect(() => () => { material.dispose(); texture.dispose(); }, [material, texture]);
   useEffect(() => { material.color.set(SQUARE_COLORS[ambience]); }, [material, ambience]);
+  useWetSurface(material, ambience, squareColor, 0.95);
   return <mesh name="castle-square" geometry={SQUARE_GEOMETRY} material={material} position={[0, SQUARE_Y, 0]} receiveShadow renderOrder={1} />;
 }

@@ -9,15 +9,18 @@ describe("visual pass lighting and composition constants", () => {
   it("keeps the cursed world on the exact cold moon, hemisphere, fog and exposure values", () => {
     expect(NIGHT).toEqual({
       // Clear colour equals the fog colour so the far sea meets the sky without a band (17.6).
-      bg: "#0a1717",
-      fog: "#0a1717",
+      // Task 23.17 (spooky pass A) deepened the night on purpose: bg/fog #0a1717 -> #050e10, sun 2.15 -> 2.0,
+      // hemiSky #31565b -> #2b4a50, hemiGround #07110f -> #050b0a, hemiIntensity 0.72 -> 0.64, exposure 0.92 -> 0.88.
+      // Task 23.18 lowered the scene light 15% on purpose: sun 2.0 -> 1.7, hemiIntensity 0.64 -> 0.544 (exposure unchanged).
+      bg: "#050e10",
+      fog: "#050e10",
       sun: "#b8d8d2",
-      sunIntensity: 2.15,
+      sunIntensity: 1.7,
       sunPos: [-18, 26, -14],
-      hemiSky: "#31565b",
-      hemiGround: "#07110f",
-      hemiIntensity: 0.72,
-      exposure: 0.92,
+      hemiSky: "#2b4a50",
+      hemiGround: "#050b0a",
+      hemiIntensity: 0.544,
+      exposure: 0.88,
     });
     expect(fogRange(REFERENCE_DISTANCE)).toEqual([42, 100]);
   });

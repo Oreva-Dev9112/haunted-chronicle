@@ -16,26 +16,42 @@ export interface ParticleBudget {
   fireflies: number;
   crows: number;
   bats: number;
+  /** Cursed rain: streak count and splash rings. Counted apart from the ambient life (see RAIN_CAP). */
+  rain: number;
+  splashes: number;
 }
-export type ParticleKind = keyof ParticleBudget;
+/** The ambient life kinds (the rain kinds are not ambient effects). */
+export type ParticleKind = Exclude<keyof ParticleBudget, "rain" | "splashes">;
 
 /** Full budget on `high`. The sum stays under PARTICLE_CAP however many files the project has. */
-export const HIGH_BUDGET: Readonly<ParticleBudget> = { wisps: 120, smoke: 150, fireflies: 140, crows: 36, bats: 12 };
+export const HIGH_BUDGET: Readonly<ParticleBudget> = { wisps: 120, smoke: 150, fireflies: 140, crows: 36, bats: 12, rain: 420, splashes: 70 };
 export const PARTICLE_CAP = 600;
 /** Share of the high budget per tier. `off` keeps a minimal amount. */
 export const TIER_SHARE: Readonly<Record<QualityTier, number>> = { high: 1, medium: 0.6, low: 0.3, off: 0.08 };
-const TIER_MIN: Readonly<ParticleBudget> = { wisps: 6, smoke: 8, fireflies: 8, crows: 3, bats: 3 };
+const TIER_MIN: Readonly<Record<ParticleKind, number>> = { wisps: 6, smoke: 8, fireflies: 8, crows: 3, bats: 3 };
+/**
+ * Rain is one instanced draw call of thin streaks, so it has its own cap and is not part of the ambient
+ * PARTICLE_CAP total. Raindrops: high all, medium about 60%, low about a third, off a handful. Splash rings:
+ * none on low and off (they are the costlier overdraw).
+ */
+export const RAIN_CAP = 500;
+export const RAIN_TIER_SHARE: Readonly<Record<QualityTier, number>> = { high: 1, medium: 0.6, low: 1 / 3, off: 0.06 };
+export const SPLASH_TIER_SHARE: Readonly<Record<QualityTier, number>> = { high: 1, medium: 0.6, low: 0, off: 0 };
 
 /** Particle counts per kind for a quality tier. Reduced motion gives zero of every kind. */
 export function particleBudget(tier: QualityTier, reducedMotion: boolean): ParticleBudget {
   const share = TIER_SHARE[tier];
-  const out = { wisps: 0, smoke: 0, fireflies: 0, crows: 0, bats: 0 };
+  const out: ParticleBudget = { wisps: 0, smoke: 0, fireflies: 0, crows: 0, bats: 0, rain: 0, splashes: 0 };
   if (reducedMotion) return out;
-  for (const kind of Object.keys(out) as ParticleKind[]) out[kind] = Math.max(TIER_MIN[kind], Math.round(HIGH_BUDGET[kind] * share));
+  for (const kind of Object.keys(TIER_MIN) as ParticleKind[]) out[kind] = Math.max(TIER_MIN[kind], Math.round(HIGH_BUDGET[kind] * share));
+  out.rain = Math.round(HIGH_BUDGET.rain * RAIN_TIER_SHARE[tier]);
+  out.splashes = Math.round(HIGH_BUDGET.splashes * SPLASH_TIER_SHARE[tier]);
   return out;
 }
 
 export const budgetTotal = (b: ParticleBudget): number => b.wisps + b.smoke + b.fireflies + b.crows + b.bats;
+/** Rain streaks plus splash rings: bounded by RAIN_CAP. */
+export const rainTotal = (b: ParticleBudget): number => b.rain + b.splashes;
 
 /** Which effects a view shows. Wisps, bats, fence crows and fireflies belong to the cursed (night) view. */
 export function ambientEffects(ambience: Ambience): Record<ParticleKind | "flag" | "trees" | "water", boolean> {

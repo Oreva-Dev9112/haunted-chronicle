@@ -8,8 +8,9 @@ import { useReducedMotion } from "../state/reducedMotion";
 import { CASTLE_HEIGHT_FALLBACK, CLOUD_COUNT, CLOUD_LOOK, CLOUD_NIGHT_EMISSIVE, CLOUD_SHADOW_OPACITY, CLOUD_SHADOW_Y, cloudFrameFor, cloudPlacement, cloudShadowSpot, cloudSlots, moonPosition, moonRadius, type CloudPlacement, type CloudShadowSpot } from "./sceneMath";
 import { cloudDawnColor, cloudDawnOpacity, dawnFogRange, dawnLook, dawnSky } from "../state/dawn";
 import { getDawn } from "../state/dawnStore";
-import { STORM_SEED, flashBoost, lightningFrame } from "./weather";
-import { stormElapsedMs } from "../state/storm";
+import { flashBoost } from "./weather";
+import { getStormFrame } from "../state/stormFx";
+import { cloudParting } from "./rainMath";
 import { LightningBolt } from "./LightningBolt";
 
 export const CLOUD_MODELS = [31, 32] as const;
@@ -43,16 +44,18 @@ export const DAY: Look = {
   exposure: 1.05,
 };
 
+/** Task 23.18: the cursed night's scene light is 15% lower (sun, hemisphere, fill and rim each x0.85; exposure is unchanged, so lanterns, windows and castle eyes, which do not depend on these lights, stay as bright). */
+export const NIGHT_LIGHT_SCALE = 0.85;
 export const NIGHT: Look = {
-  bg: "#0a1717",
-  fog: "#0a1717",
+  bg: "#050e10",
+  fog: "#050e10",
   sun: "#b8d8d2",
-  sunIntensity: 2.15,
+  sunIntensity: 1.7,
   sunPos: [-18, 26, -14],
-  hemiSky: "#31565b",
-  hemiGround: "#07110f",
-  hemiIntensity: 0.72,
-  exposure: 0.92,
+  hemiSky: "#2b4a50",
+  hemiGround: "#050b0a",
+  hemiIntensity: 0.544,
+  exposure: 0.88,
 };
 
 export const lookFor = (a: Ambience): Look => (a === "night" ? NIGHT : DAY);
@@ -63,9 +66,9 @@ export interface ExtraLight {
   pos: readonly [number, number, number];
 }
 /** Cold blue moonlight from the camera side and above, so roofs keep their (desaturated) colours. */
-export const NIGHT_FILL: ExtraLight = { color: "#9db8e6", intensity: 0.9, pos: [8, 30, 22] };
+export const NIGHT_FILL: ExtraLight = { color: "#9db8e6", intensity: 0.765, pos: [8, 30, 22] };
 /** Cool rim light from the far side of the island (the camera sits at +z), outlining roofs and walls. */
-export const NIGHT_RIM: ExtraLight = { color: "#8fb2e8", intensity: 1.3, pos: [12, 16, -26] };
+export const NIGHT_RIM: ExtraLight = { color: "#8fb2e8", intensity: 1.105, pos: [12, 16, -26] };
 /** Extra lights per ambience: none by day, so the cozy look is unchanged. */
 export const extraLightsFor = (a: Ambience): ExtraLight[] => (a === "night" ? [NIGHT_FILL, NIGHT_RIM] : []);
 
@@ -83,6 +86,7 @@ export function fogRange(cameraDistance = REFERENCE_DISTANCE): [number, number] 
 }
 
 const CLOUD_SLOTS = cloudSlots(CLOUD_COUNT);
+const NO_PARTING = { spread: 1, shrink: 1 };
 
 /** Top of the kit castle model, measured from its geometry; the fallback when the kit is missing. */
 export function castleHeightOf(kit: Kit): number {
@@ -160,8 +164,10 @@ function Clouds({ style, still, islandRadius, scale, cameraDistance }: { style: 
       const g = refs.current[i];
       if (!g) return;
       const c = cloudPlacement(slot, look, t, islandRadius, scale, frame, scratch);
-      g.position.set(c.x, c.y, c.z);
-      g.scale.setScalar(Math.max(c.scale, 1e-4));
+      // The cursed cloud lanes open up and the clouds shrink as the dawn rises.
+      const part = style === "dark" ? cloudParting(getDawn()) : NO_PARTING;
+      g.position.set(c.x * part.spread, c.y, c.z);
+      g.scale.setScalar(Math.max(c.scale * part.shrink, 1e-4));
       g.visible = c.fade > 0.001;
       const opacity = baseOpacity.current * c.fade;
       for (const p of styled?.[i] ?? []) for (const mat of Array.isArray(p.material) ? p.material : [p.material]) mat.opacity = opacity;
@@ -440,9 +446,14 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   useFrame((_, dt) => {
-    const flash = lightningFrame(STORM_SEED, stormElapsedMs(), storm && ambience === "night", reduced).flash;
+    // The shared storm frame: a flash (or, under reduced motion, a soft glow) from the side of the bolt.
+    const sf = getStormFrame();
+    const flash = storm && ambience === "night" ? sf.flash : 0;
     const boost = flashBoost(flash);
-    if (lightning.current) lightning.current.intensity = boost.light;
+    if (lightning.current) {
+      lightning.current.intensity = boost.light;
+      lightning.current.position.set(sf.dirX * 18 * k, 14 * k, sf.dirZ * 18 * k);
+    }
     step(dt);
     // A strike adds a brief cold boost on top of the eased look. The next frame's `apply` resets it.
     if (flash > 0 || flashed.current) {
@@ -510,7 +521,7 @@ export function Sky({ ambience, clouds, islandRadius, cameraDistance = REFERENCE
       ))}
       {ambience === "night" && <Moon islandRadius={islandRadius} scale={k} />}
       {ambience === "night" && <directionalLight ref={lightning} position={[8 * k, 18 * k, 5 * k]} color="#cfe0ff" intensity={0} />}
-      {ambience === "night" && <LightningBolt active={storm} reduced={reduced} islandRadius={islandRadius} />}
+      {ambience === "night" && <LightningBolt islandRadius={islandRadius} />}
       <Clouds style={clouds} still={reduced} islandRadius={islandRadius} scale={k} cameraDistance={cameraDistance} />
     </>
   );

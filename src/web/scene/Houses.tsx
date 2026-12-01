@@ -13,6 +13,7 @@ import { useDawnSelector } from "../state/dawnStore";
 import { castleNightTints, houseNightTints, tileKey } from "./tint";
 import { SETTLE_TOTAL_MS, detectFreedDistricts, newSettlePose, settleDelay, settleOffset, type SettlePose } from "./transitions";
 import { useReducedMotion } from "../state/reducedMotion";
+import { wetMaterialFor } from "./wet";
 
 export interface HousePlacement {
   path: string;
@@ -131,8 +132,10 @@ export function applySettle(mesh: THREE.InstancedMesh, spec: SettleSpec, nowMs: 
   mesh.instanceMatrix.needsUpdate = true;
 }
 
-function ModelInstances({ part, tiles, tints, settle }: { part: KitPart; tiles: Tile[]; tints?: Map<string, THREE.Color>; settle?: SettleSpec }) {
+function ModelInstances({ part, tiles, tints, settle, wet }: { part: KitPart; tiles: Tile[]; tints?: Map<string, THREE.Color>; settle?: SettleSpec; wet?: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
+  // Cursed only: a clone of the shared kit material (made once) that can turn glossy in the rain. Cozy keeps the original.
+  const material = useMemo(() => (wet ? wetMaterialFor(part.material) : part.material), [wet, part.material]);
   const work = useMemo(newSettleWork, []);
   const bases = useMemo(() => {
     const b = new Float32Array(tiles.length * 3);
@@ -173,7 +176,7 @@ function ModelInstances({ part, tiles, tints, settle }: { part: KitPart; tiles: 
     mesh.computeBoundingSphere();
   }, [tiles, tints]);
   // InstancedMesh capacity is fixed, so recreate when the count changes or colours switch on or off.
-  return <instancedMesh key={`${tiles.length}${tints ? "c" : "n"}`} ref={ref} castShadow receiveShadow args={[part.geometry, part.material as THREE.Material, tiles.length]} />;
+  return <instancedMesh key={`${tiles.length}${tints ? "c" : "n"}`} ref={ref} castShadow receiveShadow args={[part.geometry, part.material as THREE.Material, tiles.length]} material={material as THREE.Material} />;
 }
 
 function partsFor(kit: Kit, index: number, fallback: KitPart): KitPart[] {
@@ -184,12 +187,12 @@ function partsFor(kit: Kit, index: number, fallback: KitPart): KitPart[] {
 }
 
 /** One InstancedMesh per kit part per model index. */
-export function ModelGroup({ kit, model, tiles, fallback = FALLBACK, tints, settle }: { kit: Kit; model: number; tiles: Tile[]; fallback?: KitPart; tints?: Map<string, THREE.Color>; settle?: SettleSpec }) {
+export function ModelGroup({ kit, model, tiles, fallback = FALLBACK, tints, settle, wet }: { kit: Kit; model: number; tiles: Tile[]; fallback?: KitPart; tints?: Map<string, THREE.Color>; settle?: SettleSpec; wet?: boolean }) {
   if (tiles.length === 0) return null;
   return (
     <>
       {partsFor(kit, model, fallback).map((p, i) => (
-        <ModelInstances key={i} part={p} tiles={tiles} tints={tints} settle={settle} />
+        <ModelInstances key={i} part={p} tiles={tiles} tints={tints} settle={settle} wet={wet} />
       ))}
     </>
   );
@@ -213,6 +216,7 @@ export function Houses({ view }: { view: VillageViewModel }) {
     () => [...groups].map(([model, items]) => ({ model, tiles: items.map((p) => p.tile), settle: { starts, owners: settleOwners(view, items.map((p) => p.path)) } })),
     [groups, starts],
   );
+  const wet = view.ambience === "night";
   const dawn = useDawnSelector(quantiseDawn);
   const tints = useMemo(() => houseNightTints(view, dawn), [view.ambience, view.districts, view.citizens, dawn]);
   const tintsOrUndefined = tints.size > 0 ? tints : undefined;
@@ -224,9 +228,9 @@ export function Houses({ view }: { view: VillageViewModel }) {
   }, [view.ambience, view.castle, castle.tile, dawn]);
   return (
     <group>
-      <ModelGroup kit={kit} model={castle.model} tiles={castleTiles} fallback={CASTLE_FALLBACK} tints={castleTints} />
+      <ModelGroup kit={kit} model={castle.model} tiles={castleTiles} fallback={CASTLE_FALLBACK} tints={castleTints} wet={wet} />
       {placed.map(({ model, tiles, settle }) => (
-        <ModelGroup key={model} kit={kit} model={model} tiles={tiles} tints={tintsOrUndefined} settle={settle} />
+        <ModelGroup key={model} kit={kit} model={model} tiles={tiles} tints={tintsOrUndefined} settle={settle} wet={wet} />
       ))}
     </group>
   );

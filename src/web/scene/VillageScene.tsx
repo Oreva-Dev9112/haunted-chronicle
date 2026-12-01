@@ -21,6 +21,9 @@ import { CastleSquare, VillagePaths } from "./VillagePaths";
 import { GROUND_Y, cozyGrassColor, groundArrays } from "./sceneMath";
 import { CursedAtmosphere } from "./CursedAtmosphere";
 import { Sky } from "./Sky";
+import { Rain } from "./Rain";
+import { GroundFog } from "./GroundFog";
+import { StormFx } from "./StormFx";
 import { Bats } from "./Bats";
 import { ChroniclerOrb, orbBaseHeight } from "./ChroniclerOrb";
 import { CastleCrows } from "./CastleCrows";
@@ -160,6 +163,8 @@ function Island({
 
   return (
     <group>
+      {/* First, so the shared storm frame is written before the sky, bolts, windows and eyes read it. */}
+      <StormFx view={view} reducedMotion={reducedMotion} radius={radius} />
       <Ground items={ground} />
       <CastleSquare ambience={view.ambience} />
       <VillagePaths view={view} />
@@ -174,6 +179,8 @@ function Island({
       <ChroniclerOrb view={view} reducedMotion={reducedMotion} />
       <CastleCrows view={view} />
       <AmbientLife view={view} budget={budget} reducedMotion={reducedMotion} />
+      {view.ambience === "night" && <GroundFog view={view} quality={quality} radius={radius} reduced={reducedMotion} />}
+      {view.ambience === "night" && <Rain active budget={budget} radius={radius} fitDistance={fit.distance} />}
       <DistrictGlow view={view} />
       <HealEffect view={view} reducedMotion={reducedMotion} />
       <Sky ambience={view.ambience} clouds={view.clouds} islandRadius={radius} cameraDistance={fit.distance} storm={stormActive(view)} />

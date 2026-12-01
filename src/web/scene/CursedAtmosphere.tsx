@@ -8,6 +8,7 @@ import { useReducedMotion } from "../state/reducedMotion";
 import { islandRadiusOf } from "./camera";
 import { useKit, type Kit, type KitPart } from "./kit";
 import { tileToWorld } from "./tiles";
+import { getStormFrame } from "../state/stormFx";
 
 const PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const PATCH_MATERIALS = {
@@ -19,6 +20,7 @@ const WINDOW_MATERIAL = new THREE.MeshBasicMaterial({ vertexColors: true, transp
 const EMBER_GEOMETRY = new THREE.CircleGeometry(0.38, 16).rotateX(-Math.PI / 2);
 const EMBER_MATERIAL = new THREE.MeshBasicMaterial({ color: "#a72718", transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 const PROP_FALLBACK: KitPart = { geometry: new THREE.BoxGeometry(0.25, 0.45, 0.15).translate(0, 0.225, 0), material: new THREE.MeshStandardMaterial({ color: "#626665", roughness: 1 }) };
+const WINDOW_FLASH = new THREE.Color("#fff1c8");
 const WINDOW_COLORS = {
   freed: new THREE.Color("#ffc85a"), sick: new THREE.Color("#6f1712"), dark: new THREE.Color("#141817"), dim: new THREE.Color("#26332f"),
 } as const;
@@ -117,6 +119,22 @@ function WindowsAndEmbers({ windows, reduced }: { windows: readonly WindowDescri
     const bright = 0.72 + Math.sin(clock.elapsedTime * 0.9) * 0.12;
     rare.forEach((index) => { const state = windows[index]!.state; const base = WINDOW_COLORS[state]; flickerColor.copy(base).multiplyScalar(bright); mesh.setColorAt(index, flickerColor); });
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  });
+  // A strike on a newly sick house flashes that house's window (and only that one), then restores its colour.
+  const byPath = useMemo(() => new Map(windows.map((window, index) => [window.path, index] as const)), [windows]);
+  const lit = useRef<number[]>([]);
+  const flashColor = useMemo(() => new THREE.Color(), []);
+  useFrame(() => {
+    const mesh = windowsRef.current; if (!mesh) return;
+    const frame = getStormFrame();
+    let dirty = false;
+    for (const index of lit.current) { mesh.setColorAt(index, WINDOW_COLORS[windows[index]!.state]); dirty = true; }
+    lit.current.length = 0;
+    for (let i = 0; i < frame.nWindows; i++) {
+      const w = frame.windows[i]!; const index = byPath.get(w.path); if (index === undefined) continue;
+      flashColor.copy(WINDOW_FLASH).multiplyScalar(w.level * 3.2); mesh.setColorAt(index, flashColor); lit.current.push(index); dirty = true;
+    }
+    if (dirty && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   });
   return <group name="cursed-windows">
     {windows.length > 0 && <instancedMesh ref={windowsRef} args={[WINDOW_GEOMETRY, WINDOW_MATERIAL, windows.length]} renderOrder={4} />}

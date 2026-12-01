@@ -720,6 +720,19 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Citizen faces are lit like the body (never brighter than the body at night, still bright in Cozy), sit on the sphere as a small curved patch, are about 30% bigger with eyes further apart and slightly below the middle, a wider and thicker smile just under the eyes and cheeks under the outer eye corners, and never show through houses or other Citizens; round bodies, size, motion and door tests unchanged
     - _Requirements: 6.3, 7.10_
 
+  - [x] 23.17 Spooky pass A - rain, darker night, meaningful lightning, storm sound
+    - Cursed view only (Cozy unchanged and never showing the real state): wind-driven instanced rain with splash rings and wet paths and roofs, heavier with more sick Citizens, stopping when the village is finished; a deeper night sky with drifting low ground fog; lightning that strikes near a newly sick house with a window flash, more frequent random strikes when many are sick, a scene-wide flash from the bolt's side, castle eyes flaring, and thunder delayed by distance; never more than 3 flashes per second
+    - Reduced motion: no rain movement, no camera shake, lightning as a soft glow; low tier: about a third of the raindrops and no splashes; sound stays off by default and is synthesized (rain hiss following rain strength, deeper rolling thunder, wind gusts rising with the rain)
+    - _Requirements: 7.10, 8.5, 18.1, 18.2_
+
+  - [x] 23.18 Spooky pass A fixes - base drizzle, visible fog, darker night
+    - Cursed and not finished: rain strength is at least 0.25 even with no sick files, sick files add up to the maximum, the wet look comes on with the base drizzle; the ground fog is clearly visible from the default camera (low, up to door height, thickest on the outer ring and pooling along the lanes); the pale band behind the island matches the sky and the overall scene light is about 15% lower while lanterns, windows and castle eyes keep their brightness; a localhost-only `?rain=0..1` URL flag overrides rain strength for checking, never in the demo build and never saved to state
+    - _Requirements: 7.10, 8.5, 18.1_
+
+  - [x] 23.19 Spooky pass A polish - thin rain, softer low fog, subtler splashes
+    - Cursed view only: rain streaks stay about 2 px wide at most and fade out near the camera; the ground fog tops out near 0.5, fades near the camera and has soft edges so Citizen faces stay readable at default zoom; splash rings are half the size, about 40% as bright and fade faster
+    - _Requirements: 7.10, 18.1_
+
 - [x] 24. Steering files
   - [x] 24.1 Create the product steering file
     - Create `.kiro/steering/product.md`: what Haunted Chronicle is, who it is for (the intro line of requirement 7.9), the cozy to cursed story, the rule that only the user declares the project finished, and the rule that the world never lies; describe only behaviour that exists in the code at this point
@@ -843,6 +856,9 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 6207, "tasks": ["23.13", "23.14"] },
     { "id": 6208, "tasks": ["23.15"] },
     { "id": 6209, "tasks": ["23.16"] },
+    { "id": 6210, "tasks": ["23.17"] },
+    { "id": 6211, "tasks": ["23.18"] },
+    { "id": 6212, "tasks": ["23.19"] },
     { "id": 63, "tasks": ["24.1", "24.2", "24.3"] },
     { "id": 64, "tasks": ["25.1"] },
     { "id": 65, "tasks": ["25.2"] },

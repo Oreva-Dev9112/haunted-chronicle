@@ -11,6 +11,7 @@ import { tileToWorld } from "./tiles";
 import { castleEyeOpenness } from "../state/dawn";
 import { getDawn, useDawnSelector } from "../state/dawnStore";
 import { useReducedMotion } from "../state/reducedMotion";
+import { getStormFrame } from "../state/stormFx";
 
 /** Gravestone offset from its house tile centre (beside the door, in the yard) and scale. */
 export const GRAVESTONE_OFFSET: readonly [number, number] = [-0.55, 0.5];
@@ -75,8 +76,10 @@ function CastleEyes({ reducedMotion }: { reducedMotion: boolean }) {
     if (g) {
       g.scale.y = castleEyeOpenness(getDawn());
       const pulse = reducedMotion ? 1 : 0.82 + Math.sin(clock.elapsedTime * 0.85) * 0.18;
-      g.scale.x = pulse;
-      EYE_MATERIAL.color.copy(EYE_BASE).multiplyScalar(3.1 + pulse * 0.7);
+      // A strike makes the eyes flare for about 300 ms (a soft swell under reduced motion, via the storm frame).
+      const flare = getStormFrame().eye;
+      g.scale.x = pulse * (1 + 0.2 * flare);
+      EYE_MATERIAL.color.copy(EYE_BASE).multiplyScalar(3.1 + pulse * 0.7 + flare * 4.5);
     }
   });
   return (

@@ -45,7 +45,7 @@ export interface CloudLook {
  */
 export const CLOUD_LOOK: Record<CloudStyle, CloudLook> = {
   white: { color: "#ffffff", opacity: 0.86, clearance: 1.3, heightRange: 0.9, size: 0.72, speed: 0.32 },
-  dark: { color: "#3a4658", opacity: 0.52, clearance: 1.6, heightRange: 0.9, size: 0.9, speed: 0.85 },
+  dark: { color: "#2e3a4c", opacity: 0.58, clearance: 1.6, heightRange: 0.9, size: 0.9, speed: 0.85 },
 };
 /** Share of the cursed cloud colour added as emissive, so night lighting and tone mapping never push them to black. */
 export const CLOUD_NIGHT_EMISSIVE = 0.45;

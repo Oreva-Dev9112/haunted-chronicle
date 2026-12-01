@@ -164,11 +164,12 @@ describe("storm audio", () => {
     expect(thunder!.startAt).toBeCloseTo(ctx.currentTime + 1, 3);
     const filter = ctx.nodes.find((n): n is FakeFilter => n.kind === "filter")!;
     expect(filter.type).toBe("lowpass");
-    expect(filter.frequency.value).toBeGreaterThanOrEqual(150);
-    expect(filter.frequency.value).toBeLessThanOrEqual(400);
+    // Task 23.17 made the thunder deeper: lowpass 80-200 Hz (was 150-400) and a 3.6-5.6 s decay (was 2-4).
+    expect(filter.frequency.value).toBeGreaterThanOrEqual(80);
+    expect(filter.frequency.value).toBeLessThanOrEqual(200);
     const decay = thunder!.stopAt! - thunder!.startAt!;
-    expect(decay).toBeGreaterThanOrEqual(2);
-    expect(decay).toBeLessThanOrEqual(4.2);
+    expect(decay).toBeGreaterThanOrEqual(3.6);
+    expect(decay).toBeLessThanOrEqual(5.8);
     thunder!.onended!();
     expect(thunder!.disconnects).toBe(1);
   });
@@ -178,7 +179,7 @@ describe("storm audio", () => {
     audio.setEnabled(true);
     for (let i = 0; i < 50; i++) audio.thunder(STORM_SEED, i, 1);
     const all = sources(ctx);
-    expect(all).toHaveLength(50);
+    expect(all).toHaveLength(150); // a main roll and two sub-rumbles per strike
     all.forEach((s) => s.onended!());
     const voiceNodes = ctx.nodes.slice(1); // everything but the master gain
     expect(voiceNodes.every((n) => n.disconnects === 1)).toBe(true);
