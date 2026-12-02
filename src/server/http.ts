@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import { basename, extname, join, normalize, resolve, sep } from "node:path";
 import type { StateResponse } from "@core/api";
+import { citizenDetails, encodeDetails, type DetailWire } from "@core/details";
 import { finishGate } from "@core/finished";
 import { deriveProblems } from "@core/problems";
 import type { Snapshot, WorldState } from "@core/types";
@@ -73,9 +74,28 @@ export function stateResponse(snapshot: Snapshot, world: WorldState, serverTimeM
   return { snapshot, world, problems: deriveProblems(snapshot, world), serverTimeMs };
 }
 
-export function worldMessage(projectName: string, world: WorldState, canFinish = false): string {
+export function worldMessage(projectName: string, world: WorldState, canFinish = false, details?: DetailWire[]): string {
   // `canFinish` is the core finish gate evaluated on the same Snapshot, so the page needs no second source.
-  return `event: world\ndata: ${JSON.stringify({ projectName, world, canFinish })}\n\n`;
+  // `details` (hover-card facts, one compact entry per citizen) holds numbers, paths and line numbers, never a secret value.
+  return `event: world\ndata: ${JSON.stringify(details === undefined ? { projectName, world, canFinish } : { projectName, world, canFinish, details })}\n\n`;
+}
+
+/**
+ * Hover-card facts for the SSE message, computed once per derivation: the memo is keyed by the identity of the
+ * Snapshot and of the citizens array, so every client and every tick-only world reuse the same entries.
+ */
+export function detailsMemo(): (snapshot: Snapshot, world: WorldState) => DetailWire[] {
+  let snap: Snapshot | null = null;
+  let citizens: WorldState["citizens"] | null = null;
+  let wire: DetailWire[] = [];
+  return (snapshot, world) => {
+    if (snap !== snapshot || citizens !== world.citizens) {
+      wire = encodeDetails(citizenDetails(snapshot, world), world);
+      snap = snapshot;
+      citizens = world.citizens;
+    }
+    return wire;
+  };
 }
 
 /**
@@ -201,6 +221,7 @@ function createHandler(opts: HttpOptions, getPort: () => number) {
   // Open `/api/events` connections, for the cosmetic `focus` event.
   const focusClients = new Set<(text: string) => void>();
   const focusTimes: number[] = [];
+  const detailsOf = detailsMemo();
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     // Reject foreign Host headers (DNS rebinding) on every route, before routing (req 23.9).
     // Only `127.0.0.1:<port>` and `localhost:<port>` pass; a missing Host fails too.
@@ -237,7 +258,7 @@ function createHandler(opts: HttpOptions, getPort: () => number) {
         connection: "keep-alive",
       });
       const message = (world: WorldState): string =>
-        worldMessage(hub.projectName, world, finishGate(hub.getSnapshot(), world).ok);
+        worldMessage(hub.projectName, world, finishGate(hub.getSnapshot(), world).ok, detailsOf(hub.getSnapshot(), world));
       const send = skipRepeats((text) => res.write(text));
       const sendFocus = (text: string): void => {
         res.write(text);

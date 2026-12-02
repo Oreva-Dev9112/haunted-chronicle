@@ -29,7 +29,7 @@ import {
 import { MAX_FRAME_DELTA_MS } from "../state/visibility";
 import { turnToward } from "./walking";
 import { orbCommands, queuePush, resetOrbCommands } from "../state/orbCommands";
-import { getOrbWatch, resetOrbWatch, setOrbPosition } from "../state/orbWatch";
+import { getOrbWatch, resetOrbWatch, setOrbPosition, setOrbSubject } from "../state/orbWatch";
 import type { QualityTier } from "../state/quality";
 import { readStatsAllowed } from "../state/stats";
 
@@ -217,6 +217,7 @@ export function driveOrb(rig: OrbRig, nowMs: number, dtSec: number, camX: number
   ctx.wallMs = wallMs;
   const out = orbStep(rig.state, orbCommands, nowMs, ctx, rig.out);
   setOrbPosition(out.x, out.y, out.z);
+  setOrbSubject(out.act, out.tx, out.ty, out.tz);
   const bob = reduced ? 0 : Math.sin((nowMs / 1000) * 0.8) * ORB_BOB;
   const g = rig.group;
   if (g) {

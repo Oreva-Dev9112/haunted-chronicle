@@ -49,10 +49,32 @@ export interface StormAudio {
   setStormIntensity(rain: number, wind: number): void;
   /** Schedules one deep thunder roll `delaySec` from now, if enabled. `loudness` (0..1) falls with distance. */
   thunder(seed: number, index: number, delaySec: number, loudness?: number): void;
+  /** Tolls one bell `delaySec` from now, if enabled (a file died, task 23.26). Nothing happens before the toggle turned sound on. */
+  bell(delaySec?: number): void;
   /** The tab is hidden (true): fade to silence and suspend the context; false: resume, only if the user has it on. */
   setPaused(paused: boolean): void;
   dispose(): void;
 }
+
+/**
+ * One bell toll: a few inharmonic sine partials (a hum below the strike note, then the minor-third and the higher
+ * overtones of a cast bell), each with its own long exponential decay, the low ones the longest. [ratio, level].
+ */
+export const BELL_BASE_HZ = 196;
+export const BELL_PARTIALS: readonly (readonly [number, number])[] = [
+  [0.5, 0.45],
+  [1, 1],
+  [1.183, 0.55],
+  [1.506, 0.32],
+  [2, 0.3],
+  [2.514, 0.16],
+  [2.662, 0.14],
+  [3.011, 0.09],
+  [4.166, 0.05],
+];
+const BELL_LEVEL = 0.07;
+/** Decay time (seconds) of the partial with this frequency ratio. */
+export const bellDecaySec = (ratio: number): number => 7 / (1 + ratio * 0.9);
 
 /** Ramp a param from its current value to `to` over `sec` without a click. */
 function ramp(param: AudioParam, to: number, now: number, sec: number): void {
@@ -309,6 +331,31 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
       const rate = 0.7 + stormRandom(seed, index, 8) * 0.25;
       voice(start, p.cutoffHz, p.decaySec, p.gain, rate);
       for (const r of p.rumbles) voice(start + r.afterSec, p.cutoffHz * r.cutoff, p.decaySec * 0.8, p.gain * r.gain, rate * 0.85);
+    },
+    bell(delaySec = 0) {
+      if (!enabled || !ctx || !master) return;
+      const c = ctx;
+      const out = master;
+      const start = c.currentTime + Math.max(0, delaySec);
+      for (const [ratio, level] of BELL_PARTIALS) {
+        const decay = bellDecaySec(ratio);
+        const osc = c.createOscillator();
+        osc.type = "sine";
+        osc.frequency.value = BELL_BASE_HZ * ratio;
+        const gain = c.createGain();
+        gain.gain.setValueAtTime(0, start);
+        gain.gain.linearRampToValueAtTime(BELL_LEVEL * level, start + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0008, start + decay);
+        osc.connect(gain).connect(out);
+        const nodes: AudioNode[] = [osc, gain];
+        voices.add(nodes);
+        osc.onended = () => {
+          nodes.forEach((n) => n.disconnect());
+          voices.delete(nodes);
+        };
+        osc.start(start);
+        osc.stop(start + decay + 0.05);
+      }
     },
     dispose() {
       clearTimeout(stopTimer);

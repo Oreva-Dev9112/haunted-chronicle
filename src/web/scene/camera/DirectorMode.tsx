@@ -6,6 +6,8 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import type { VillageViewModel } from "@core/view";
 import { directorFrame, directorShots, isDirectorStartKey, type Pose } from "../director";
+import { orbKeepOutRadius } from "../camera";
+import { newOrbShotRig, orbShotPose, orbShotStartMs, resetOrbShot } from "./orbShot";
 
 /** Height of each letterbox bar, as a share of the window height. */
 export const LETTERBOX_VH = 11;
@@ -35,12 +37,16 @@ export function DirectorRig({
   const run = useRef<{ startMs: number; from: Pose } | null>(null);
   const doneRef = useRef(onDone);
   doneRef.current = onDone;
+  // The orb shot (task 23.27) follows the live orb; it is in the list only for the Cursed view that is not finished.
+  const orbStart = useMemo(() => orbShotStartMs(shots), [shots]);
+  const orbRig = useMemo(newOrbShotRig, []);
 
   useEffect(() => {
     const c = controls.current;
     if (!active || !c) return;
     const saved = { position: camera.position.clone(), target: c.target.clone(), zoom: camera.zoom };
     run.current = { startMs: pageNow(), from: { position: saved.position.toArray(), target: saved.target.toArray() } };
+    resetOrbShot(orbRig, camera.position.x, camera.position.z);
     return () => {
       run.current = null;
       camera.position.copy(saved.position);
@@ -49,13 +55,15 @@ export function DirectorRig({
       (camera as THREE.PerspectiveCamera).updateProjectionMatrix?.();
       c.update();
     };
-  }, [active, camera, controls]);
+  }, [active, camera, controls, orbRig]);
 
-  useFrame(() => {
+  useFrame(({ clock }, dt) => {
     const r = run.current;
     const c = controls.current;
     if (!r || !c) return;
-    const frame = directorFrame(shots, r.from, pageNow() - r.startMs, reducedMotion);
+    const elapsed = pageNow() - r.startMs;
+    const live = orbShotPose(orbRig, orbStart, elapsed, dt * 1000, reducedMotion, clock.elapsedTime * 1000, orbKeepOutRadius((camera as THREE.PerspectiveCamera).fov));
+    const frame = directorFrame(shots, r.from, elapsed, reducedMotion, live);
     camera.position.set(...frame.pose.position);
     c.target.set(...frame.pose.target);
     c.update();

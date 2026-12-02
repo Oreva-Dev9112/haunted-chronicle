@@ -328,6 +328,8 @@ export type CrowMode = "perched" | "away";
 export interface CrowState {
   mode: CrowMode;
   sinceMs: number;
+  /** How long this flight lasts at least (a crow startled by a strike comes back sooner than CROW_AWAY_MS). */
+  awayMs?: number;
 }
 export const INITIAL_CROW: Readonly<CrowState> = { mode: "perched", sinceMs: -Infinity };
 
@@ -339,8 +341,38 @@ export const INITIAL_CROW: Readonly<CrowState> = { mode: "perched", sinceMs: -In
 export function crowState(prev: Readonly<CrowState>, nearestCitizenDist: number, nowMs: number): Readonly<CrowState> {
   const near = nearestCitizenDist < CROW_SCARE_RADIUS;
   if (prev.mode === "perched" && near) return { mode: "away", sinceMs: nowMs };
-  if (prev.mode === "away" && !near && nowMs - prev.sinceMs >= CROW_AWAY_MS) return { mode: "perched", sinceMs: nowMs };
+  if (prev.mode === "away" && !near && nowMs - prev.sinceMs >= (prev.awayMs ?? CROW_AWAY_MS)) return { mode: "perched", sinceMs: nowMs };
   return prev;
+}
+/** A crow startled by a lightning strike flies off at once and lands again after this long (task 23.27). */
+export const CROW_STRIKE_AWAY_MS = 4500;
+/**
+ * The crow state after a nearby strike at `nowMs`: a perched crow takes off (and comes back after CROW_STRIKE_AWAY_MS); one
+ * already away stays away as it was; one still settling back down takes off again. Reduced motion: the crow stays put.
+ */
+export function crowScare(prev: Readonly<CrowState>, nowMs: number, reduced = false): Readonly<CrowState> {
+  if (reduced || prev.mode === "away") return prev;
+  return { mode: "away", sinceMs: nowMs, awayMs: CROW_STRIKE_AWAY_MS };
+}
+/** Crows in flight keep at least this far from the camera (world units). */
+export const CROW_FLIGHT_CAMERA_MIN = 5;
+/** Pushes the crow `pose` straight away from the camera (cx, cy, cz) until it is at least `min` from it. Only while in flight. In place. */
+export function keepCrowFromCamera(pose: CrowPose, cx: number, cy: number, cz: number, min: number = CROW_FLIGHT_CAMERA_MIN): CrowPose {
+  if (pose.flight <= 0.01) return pose;
+  const dx = pose.x - cx;
+  const dy = pose.y - cy;
+  const dz = pose.z - cz;
+  const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+  if (d >= min) return pose;
+  if (d < 1e-6) {
+    pose.y = cy + min;
+    return pose;
+  }
+  const k = min / d;
+  pose.x = cx + dx * k;
+  pose.y = cy + dy * k;
+  pose.z = cz + dz * k;
+  return pose;
 }
 
 export interface CrowPose {

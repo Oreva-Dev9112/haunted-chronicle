@@ -83,7 +83,11 @@ describe("Property 25: Reveal equals end state, independent of history", () => {
           expect(a.citizens.map(noTile)).toEqual(b.citizens.map(noTile));
           expect(a.districts.map(noAnchor)).toEqual(b.districts.map(noAnchor));
           expect(a.castle).toEqual(b.castle);
-          expect(a.stats).toEqual(b.stats);
+          // Graves count dead files (Tombstones, which are history by design, like `tile`) plus secret graves.
+          const { graveCount: ga, ...statsA } = a.stats;
+          const { graveCount: gb, ...statsB } = b.stats;
+          expect(statsA).toEqual(statsB);
+          expect(ga! - a.tombstones.length).toBe(gb! - b.tombstones.length);
 
           // Chronicle shows only entries from the JINX onward.
           const jinx = withHistory.jinxSeq;

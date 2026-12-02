@@ -1,3 +1,4 @@
+import { parseDetails } from "@core/details";
 import type { Phase, WorldState } from "@core/types";
 import { cozyView, cursedView, type VillageViewModel } from "@core/view";
 // Turns the raw `world` server-sent messages into the page's state, and leaves everything alone when a message
@@ -8,6 +9,8 @@ export interface WorldMessage {
   projectName: string;
   world: WorldState;
   canFinish: boolean;
+  /** Hover-card facts, one entry per citizen (see `encodeDetails`). Optional; a bad shape is ignored. */
+  details?: unknown;
 }
 export interface Views {
   cozy: VillageViewModel;
@@ -62,14 +65,15 @@ export function createWorldFeed(): { accept(raw: string): WorldFeedState | null 
   return {
     accept(raw) {
       if (raw === lastRaw) return null;
-      let data: { projectName: string; world: WorldState; canFinish?: boolean };
+      let data: { projectName: string; world: WorldState; canFinish?: boolean; details?: unknown };
       try {
         data = JSON.parse(raw) as typeof data;
       } catch {
         return null;
       }
       lastRaw = raw;
-      const fresh: Views = { cozy: cozyView(data.world, data.projectName), cursed: cursedView(data.world, data.projectName) };
+      const details = parseDetails(data.details, data.world.citizens) ?? {};
+      const fresh: Views = { cozy: cozyView(data.world, data.projectName, details), cursed: cursedView(data.world, data.projectName, details) };
       const views = current ? shareStructure(current.views, fresh) : fresh;
       const next: WorldFeedState = {
         projectName: data.projectName,

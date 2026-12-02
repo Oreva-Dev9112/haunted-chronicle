@@ -11,6 +11,8 @@ import { BAT_SCALE, batOrbitPoint, keepAwayFrom } from "./sceneMath";
 import { particleBudget } from "./lifeMath";
 import { tileToWorld } from "./tiles";
 import { batFlight } from "../state/dawn";
+import { getStartle } from "../state/startle";
+import { batBurstAmount, batBurstOffset, batsStartled, newOffset } from "./startle";
 import { getDawn, useDawnSelector } from "../state/dawnStore";
 
 export interface BatParams {
@@ -63,13 +65,17 @@ function Flock({ count, params, islandRadius, scale }: { count: number; params: 
   const material = useMemo(() => batMaterial(params.flapHz), [params.flapHz]);
   useEffect(() => () => material.dispose(), [material]);
   const [cx, cz] = tileToWorld(CASTLE_TILE);
-  const work = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), cam: [0, 0, 0] as [number, number, number] }), []);
+  const work = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), cam: [0, 0, 0] as [number, number, number], off: newOffset() }), []);
   useFrame(({ clock, camera }) => {
     const mesh = ref.current;
     if (!mesh) return;
     const t = clock.elapsedTime;
     FLAP.value = t;
     const fly = batFlight(getDawn());
+    // A nearby lightning strike scatters the flock outward fast; it circles back to the tower orbit a few seconds later (task 23.27).
+    const startle = getStartle();
+    let burst = batBurstAmount(t * 1000 - startle.atMs, false);
+    if (burst > 0 && !batsStartled(startle.x, startle.z, cx, cz, startle.worldRadius)) burst = 0;
     work.cam[0] = camera.position.x;
     work.cam[1] = camera.position.y;
     work.cam[2] = camera.position.z;
@@ -77,6 +83,12 @@ function Flock({ count, params, islandRadius, scale }: { count: number; params: 
       const orbit = batOrbitPoint(i, count, t, params.speed, islandRadius, scale);
       orbit[0] += cx;
       orbit[2] += cz;
+      if (burst > 0) {
+        batBurstOffset(i, burst, work.off);
+        orbit[0] += work.off.x;
+        orbit[1] += work.off.y;
+        orbit[2] += work.off.z;
+      }
       // A bat that would come close to the camera (for example when the user zooms in) is pushed out.
       const p = keepAwayFrom(orbit, work.cam);
       // At the finish the flock leaves: drifts outward and up, and shrinks away.

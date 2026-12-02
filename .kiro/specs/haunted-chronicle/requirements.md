@@ -140,9 +140,9 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.hau
 3. THE Village SHALL show each Citizen's face as a sprite beside its house.
 4. THE Village SHALL render with an ink-outline style.
 5. WHEN a Snapshot with 300 File_Nodes is rendered, THE Village SHALL sustain at least 30 frames per second on a laptop with integrated graphics.
-6. WHEN the user hovers or selects a house, THE Village SHALL show the file's project-relative path and Citizen name.
+6. WHEN the user hovers or selects a house, THE Village SHALL show a parchment card with the file name, the project-relative path, the state (Cursed_View: Healthy, Sick with the failing test and line or the file it was caught from, or a buried secret with line numbers only; Cozy_View: always Healthy), and the import counts ("Imports N · Imported by M").
 7. THE Village SHALL provide zoom in and zoom out buttons.
-8. THE Village SHALL show a stats card with the Project name, the File_Node count, the District count, and, in the Cursed_View only, the Freed District count out of the total.
+8. THE Village SHALL show a stats card with the Project name, the File_Node count, the District count, and, in the Cursed_View only, the Freed District count out of the total and the Graves count (dead files plus files with a Gravestone).
 9. THE Village SHALL provide a Cozy and Cursed toggle, labelled "Preview" as the first item of the Settings menu, that sets the View_Mode, and THE toggle SHALL NOT change the Phase or the World_State (see Requirements 7 and 8). The top bar SHALL hold only the Director and Settings buttons.
 
 ### Requirement 7: Cozy welcome
@@ -444,7 +444,7 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.hau
 2. THE World_Engine SHALL emit no "citizen born" Event for paths present in the initial scan.
 3. WHEN a path present in the previous Snapshot is absent from the new Snapshot because the file was deleted, THE World_Engine SHALL emit a "citizen died" Event for that path.
 4. WHEN a "citizen died" Event occurs and the View_Mode is Cursed, THE Village SHALL show a Tombstone at the dead Citizen's former tile.
-5. THE Tool SHALL save each Tombstone (path, tile, time) in `.haunted/state.json` and restore it on start, until the file is re-created.
+5. THE Tool SHALL save each Tombstone (path, tile, time, and when known the time the file was first seen, its last size in bytes, and how many files imported it) in `.haunted/state.json` and restore it on start, until the file is re-created. A secret's value SHALL never be part of a Tombstone or a card.
 6. WHEN the Tool starts with `--fresh` or without a valid saved state, THE Tool SHALL start with no Tombstones.
 7. THE World_Engine SHALL place no house on a tile occupied by a Tombstone.
 8. WHEN a file with a Tombstone is created again at the same path, THE World_Engine SHALL remove the Tombstone and emit a "citizen born" Event for that path.

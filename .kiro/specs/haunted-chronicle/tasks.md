@@ -756,6 +756,18 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - When `whats_haunting` runs, the MCP_Server posts the root-cause path to a same-origin `POST /api/focus`; the server sends it over SSE and the orb spotlights that file for 5 s; cosmetic only, nothing saved; low tier draws no beams; reduced motion has no beam flicker
     - _Requirements: 7.10, 15.5, 16.1, 18.1, 23.9_
 
+  - [x] 23.25 Death records and hover cards
+    - Record at the moment of death and save with each Tombstone: time of death, first seen, size, and how many files imported it; citizen hover cards show name, file, state (Healthy; Sick with the failing test and line or "caught it from X"; Secret buried here with the file and line, never the value), imports and imported-by counts; the Cursed stats card adds "Graves: N"; the Cozy view still conceals the real state
+    - _Requirements: 7.11, 7.13, 11.2, 21.1, 24.5_
+
+  - [x] 23.26 Death and revival scene, readable tombstones, secret graves
+    - Cursed: on deletion the Citizen rises as a pale ghost, the house sinks over about 2 s, the orb flies over, a bell tolls if sound is on, and a headstone with the engraved file name, moss and two flickering candles rises; a faint ghost sometimes sits beside it; hovering or clicking a Tombstone shows "Here lies <name>" with death time, lifetime, size and importers, ending "Dead, but not forgotten."; on re-creation the ghost returns and the stone sinks; secret graves are cracked stones with a faint red glow and a card naming the file and line, never the value; reduced motion shows final states only; everything new is instanced
+    - _Requirements: 11.3, 11.4, 18.1, 24.4, 24.5, 24.8_
+
+  - [x] 23.27 Spooky extras, bold outline, Director orb shot
+    - Cursed: glowing eyes blink in dark windows of sick houses now and then; thin mist over graves and pale ghosts rising from them; bats burst from the castle tower and crows scatter on nearby strikes and return; the JINX rolls fog in from the edges over about 3 s, then the first thunder and the rain; both views: the Citizen outline is about 4-5 px at 1920x1080; Director_Mode gains a shot that follows the orb from close behind for about 6 s while it stares or zaps; reduced motion shows final states only; about 44 fps at 1536x1152 kept
+    - _Requirements: 7.10, 8.5, 17.2, 18.1, 6.5_
+
 - [x] 24. Steering files
   - [x] 24.1 Create the product steering file
     - Create `.kiro/steering/product.md`: what Haunted Chronicle is, who it is for (the intro line of requirement 7.9), the cozy to cursed story, the rule that only the user declares the project finished, and the rule that the world never lies; describe only behaviour that exists in the code at this point
@@ -886,6 +898,9 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 6214, "tasks": ["23.22"] },
     { "id": 6215, "tasks": ["23.23"] },
     { "id": 6216, "tasks": ["23.24"] },
+    { "id": 6217, "tasks": ["23.25"] },
+    { "id": 6218, "tasks": ["23.26"] },
+    { "id": 6219, "tasks": ["23.27"] },
     { "id": 63, "tasks": ["24.1", "24.2", "24.3"] },
     { "id": 64, "tasks": ["25.1"] },
     { "id": 65, "tasks": ["25.2"] },

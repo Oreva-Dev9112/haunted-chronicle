@@ -1,6 +1,6 @@
 import type { VillageViewModel } from "@core/view";
 import { HANDWRITTEN_FONT, parchmentCard } from "./theme";
-/** Stats from the active view model only: cozy shows name, files, districts; cursed adds Freed. */
+/** Stats from the active view model only: cozy shows name, files, districts; cursed adds Freed and Graves. */
 export function StatsCard({ view }: { view: VillageViewModel }) {
   const s = view.stats;
   return (
@@ -19,6 +19,7 @@ export function StatsCard({ view }: { view: VillageViewModel }) {
       <div>Files: {s.fileCount}</div>
       <div>Districts: {s.districtCount}</div>
       {s.freedCount !== undefined && <div>Freed: {s.freedCount}</div>}
+      {s.graveCount !== undefined && <div>Graves: {s.graveCount}</div>}
     </aside>
   );
 }

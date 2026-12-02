@@ -25,6 +25,11 @@ export interface OrbWatch {
   /** Start of the stare and how long it lasts (ms, R3F clock). */
   stareStartMs: number;
   stareDurationMs: number;
+  /** What the orb is doing (orbDirector's ACT_*) and the point its eyes and beam are on (the subject of the act, or ahead along its path). Task 23.27: Director_Mode follows it. */
+  act: number;
+  tx: number;
+  ty: number;
+  tz: number;
   /** Goes up on every write. */
   version: number;
 }
@@ -39,7 +44,7 @@ const perch = (() => {
 /** The orb's perch above the castle (the default position). */
 export const ORB_PERCH: Readonly<{ x: number; y: number; z: number }> = perch;
 
-const watch: OrbWatch = { x: perch.x, y: perch.y, z: perch.z, starePath: "", stareStartMs: 0, stareDurationMs: 0, version: 0 };
+const watch: OrbWatch = { x: perch.x, y: perch.y, z: perch.z, starePath: "", stareStartMs: 0, stareDurationMs: 0, act: 0, tx: perch.x, ty: 0, tz: perch.z, version: 0 };
 
 export const getOrbWatch = (): Readonly<OrbWatch> => watch;
 
@@ -48,6 +53,13 @@ export function setOrbPosition(x: number, y: number, z: number): void {
   watch.y = y;
   watch.z = z;
   watch.version++;
+}
+/** The orb's act and what it is looking at (every frame, with the position). */
+export function setOrbSubject(act: number, tx: number, ty: number, tz: number): void {
+  watch.act = act;
+  watch.tx = tx;
+  watch.ty = ty;
+  watch.tz = tz;
 }
 export function startStare(path: string, startMs: number, durationMs: number = DEFAULT_STARE_MS): void {
   watch.starePath = path;
@@ -67,5 +79,9 @@ export function resetOrbWatch(): void {
   watch.x = perch.x;
   watch.y = perch.y;
   watch.z = perch.z;
+  watch.act = 0;
+  watch.tx = perch.x;
+  watch.ty = 0;
+  watch.tz = perch.z;
   endStare();
 }

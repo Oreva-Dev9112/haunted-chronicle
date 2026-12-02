@@ -5,6 +5,9 @@ import { getDawn } from "../state/dawnStore";
 import { readRainOverride } from "../state/rainOverride";
 import { startStormClock, stormActive, stormElapsedMs } from "../state/storm";
 import { emitThunder, getStormFrame, setRainLevel, stormDirector } from "../state/stormFx";
+import { jinxIntroElapsed } from "../state/jinxIntro";
+import { recordStartle } from "../state/startle";
+import { jinxRainGate } from "./jinxIntro";
 import { orbCommands, queueClear, queuePush, stampCommands } from "../state/orbCommands";
 import { landDueSick } from "./stormSick";
 import { rainTarget, rainWithDawn, stepRain, wetness } from "./rainMath";
@@ -19,7 +22,8 @@ import { tileToWorld } from "./tiles";
  * - a Citizen that went healthy -> sick between two Cursed views is queued for the Chronicler orb (task 23.24), which flies to
  *   the house and zaps it; the strike lands as the zap ends, or at SICK_DEADLINE_MS if the orb has not got there;
  * - random strikes follow the seeded schedule, sooner in heavy rain;
- * - everything goes through the director's flash-rate cap.
+ * - everything goes through the director's flash-rate cap;
+ * - at the real JINX the rain waits for the first thunder and then rises (jinxRainGate); every strike also startles the bats and crows.
  * In the Cozy view or once finished the frame stays empty and the rain level is 0.
  */
 export function StormFx({ view, reducedMotion, radius }: { view: VillageViewModel; reducedMotion: boolean; radius: number }) {
@@ -48,14 +52,19 @@ export function StormFx({ view, reducedMotion, radius }: { view: VillageViewMode
     prev.current = view;
   }, [view, active]);
 
-  const thunder = (s: Strike, now: number) =>
+  const thunder = (s: Strike, now: number, frameMs: number) => {
     emitThunder({ seed: stormDirector.seed, index: s.id, delaySec: Math.max(0, (s.flashAt[0]! - now) / 1000) + thunderDelayMs(s.dist) / 1000, loudness: thunderLoudness(s.dist) });
+    // The bats and the fence crows near the bolt are startled as it flashes (task 23.27).
+    recordStartle(frameMs + Math.max(0, s.flashAt[0]! - now), s.x, s.z, 2 * live.current.radius);
+  };
 
   useFrame((st, dt) => {
     const l = live.current;
     const frameMs = st.clock.elapsedTime * 1000;
     // Rain: eases toward the view's target; the Cozy view is always dry.
-    shown.current = l.night ? stepRain(shown.current, rainTarget(l.view, override), Math.min(dt, 0.1) * 1000) : 0;
+    // At the real JINX the rain starts only after the first thunder and rises from nothing (task 23.27); otherwise the gate is 1.
+    const gate = jinxRainGate(jinxIntroElapsed(l.reducedMotion));
+    shown.current = l.night ? stepRain(shown.current, rainTarget(l.view, override) * gate, Math.min(dt, 0.1) * 1000) : 0;
     const level = rainWithDawn(shown.current, getDawn());
     setRainLevel(level);
     setRoofWetness(l.night ? wetness(level) : 0);
@@ -77,9 +86,9 @@ export function StormFx({ view, reducedMotion, radius }: { view: VillageViewMode
     while (queue.length > 0) queuePush(orbCommands.sick, queue.shift()!, frameMs);
     stampCommands(orbCommands, frameMs);
     const nLanded = landDueSick(orbCommands, frameMs, now, housesRef.current, stormDirector, landed);
-    for (let i = 0; i < nLanded; i++) thunder(landed[i]!, now);
+    for (let i = 0; i < nLanded; i++) thunder(landed[i]!, now, frameMs);
     const s = stormDirector.tick(now, level, 2 * l.radius);
-    if (s) thunder(s, now);
+    if (s) thunder(s, now, frameMs);
     stormDirector.sample(now, l.reducedMotion, frame);
   });
   return null;

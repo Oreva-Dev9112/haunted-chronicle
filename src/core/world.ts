@@ -20,6 +20,27 @@ export interface EngineCtx {
   nowMs: number;
 }
 
+/** What the host knew about a file at the moment it died. Plain numbers; the core reads no file system. */
+export interface DeathFact {
+  firstSeenAtMs?: number;
+  sizeBytes?: number;
+  importedByCount?: number;
+}
+/** Death facts keyed by path; only paths that die in this derivation are read. */
+export type DeathFacts = Readonly<Record<string, DeathFact | undefined>>;
+
+const isCount = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+
+/** The valid facts of a death at `atMs`: finite and non-negative, and first seen no later than the death. */
+function tombstoneFacts(fact: DeathFact | undefined, atMs: number): Pick<Tombstone, "firstSeenAtMs" | "sizeBytes" | "importedByCount"> {
+  const out: Pick<Tombstone, "firstSeenAtMs" | "sizeBytes" | "importedByCount"> = {};
+  if (!fact) return out;
+  if (isCount(fact.firstSeenAtMs)) out.firstSeenAtMs = Math.min(fact.firstSeenAtMs, atMs);
+  if (isCount(fact.sizeBytes)) out.sizeBytes = Math.floor(fact.sizeBytes);
+  if (isCount(fact.importedByCount)) out.importedByCount = Math.floor(fact.importedByCount);
+  return out;
+}
+
 export interface DeriveResult {
   world: WorldState;
   events: Event[];
@@ -105,6 +126,8 @@ export function deriveWorldState(
   ctx: EngineCtx,
   /** Base for the initial scan (`previous = null`), e.g. a restored story (req 8.9). Still emits no events. */
   initial?: WorldState,
+  /** Size, first-seen time and importer count of the files that die in this derivation (recorded with their tombstones). */
+  deathFacts?: DeathFacts,
 ): DeriveResult {
   const prev = previous ?? null;
   const base = prev ?? initial ?? initialWorldState();
@@ -124,7 +147,13 @@ export function deriveWorldState(
   const died = new Set(changes.died);
   const newTombstones: Tombstone[] = base.citizens
     .filter((c) => died.has(c.path))
-    .map((c) => ({ path: c.path, tile: { ...c.tile }, diedAtEventSeq: deathSeq.get(c.path)!, atMs: ctx.nowMs }));
+    .map((c) => ({
+      path: c.path,
+      tile: { ...c.tile },
+      diedAtEventSeq: deathSeq.get(c.path)!,
+      atMs: ctx.nowMs,
+      ...tombstoneFacts(deathFacts && Object.prototype.hasOwnProperty.call(deathFacts, c.path) ? deathFacts[c.path] : undefined, ctx.nowMs),
+    }));
   const tombstones = [
     ...base.tombstones.filter((t) => !present.has(t.path) && !died.has(t.path)),
     ...newTombstones,

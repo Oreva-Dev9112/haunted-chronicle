@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Html } from "@react-three/drei";
+import { CitizenCard } from "../ui/CitizenCard";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { CitizenView, DistrictView, Expression, VillageViewModel } from "@core/view";
@@ -28,6 +29,7 @@ import {
   type Tremble,
 } from "./cartoon";
 import { clampFrameDelta } from "../state/visibility";
+import { houseRises } from "../state/deathStore";
 import { getOrbWatch, stareActive } from "../state/orbWatch";
 import { stormDirector } from "../state/stormFx";
 import { stormElapsedMs } from "../state/storm";
@@ -336,7 +338,7 @@ const HULL_GEOMETRY = hullBodyGeometry();
 export const TOON_SHADE = 0.46;
 export const TOON_LIT = 0.92;
 let toonRamp: THREE.DataTexture | undefined;
-function toonGradient(): THREE.DataTexture {
+export function toonGradient(): THREE.DataTexture {
   if (toonRamp) return toonRamp;
   const w = 64;
   const data = new Uint8Array(w);
@@ -381,7 +383,7 @@ function bodyShader(rim: { value: number }): (shader: THREE.WebGLProgramParamete
   };
 }
 
-/** Outline hull shader: pushes each vertex along its view-space normal by a width that covers `uOutlineK` * depth / projection[1][1] (about 2.5 CSS px at any distance), never more than a share of the body radius. */
+/** Outline hull shader: pushes each vertex along its view-space normal by a width that covers `uOutlineK` * depth / projection[1][1] (about 4.5 CSS px at any distance, see OUTLINE_PX), never more than a share of the body radius. */
 function hullShader(k: { value: number }): (shader: THREE.WebGLProgramParametersWithUniforms) => void {
   return (shader) => {
     shader.uniforms.uOutlineK = k;
@@ -509,7 +511,7 @@ export function citizenBodyColor(c: { seed: number; redTint: boolean }, out: THR
 const FACE_USER_DATA = { noHull: true };
 const NO_HULL = { noHull: true };
 /** Settings of the ink outline material: unlit and unfogged (no lift toward the pale fog at night), not tone mapped, back faces only, no depth write. */
-export const OUTLINE_MATERIAL_PARAMS = { color: INK_COLOR, side: THREE.BackSide, fog: false, toneMapped: false, transparent: true, depthWrite: false } as const;
+export const OUTLINE_MATERIAL_PARAMS = { color: INK_COLOR, side: THREE.BackSide, fog: false, toneMapped: false, transparent: true, opacity: 1, depthWrite: false } as const;
 /** The outline is drawn first among the transparent things, so fog, rain and glow blend over it. */
 export const OUTLINE_RENDER_ORDER = -10;
 const m4 = new THREE.Matrix4();
@@ -799,7 +801,8 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
       if (scared && strikeAge < FLINCH_WINDOW_MS) flinchAt(strikeAge - flinchStaggerMs(i), reducedMotion, flinch);
       else flinchAt(0, true, flinch);
       const heading = reducedMotion ? pose.heading : cr.heading[i]!;
-      const visible = pose.visible && (reducedMotion || cr.visible[i] === 1);
+      // A citizen whose file just came back waits out of sight until its house has risen (task 23.26).
+      const visible = pose.visible && (reducedMotion || cr.visible[i] === 1) && !(houseRises.size > 0 && houseRises.has(c.path));
       gaitShape(pose.stride, reducedMotion ? 0 : pose.gait * cr.rate[i]!, pose.limp, reducedMotion, shape);
       const k = visible ? Math.max(pose.scale * (1 - flinch.shrink), HIDDEN_SCALE) : HIDDEN_SCALE;
       const lift = pose.hop + shape.bob + flinch.hop * FLINCH_HOP * layout.bodyRadius;
@@ -910,20 +913,7 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
       {shown && (
         <group ref={tip}>
           <Html center style={{ pointerEvents: "none" }}>
-            <div
-              role="tooltip"
-              style={{
-                background: "rgba(20,14,10,0.9)",
-                color: "#fff4e0",
-                padding: "4px 8px",
-                borderRadius: 6,
-                font: "12px system-ui, sans-serif",
-                whiteSpace: "nowrap",
-              }}
-            >
-              <strong>{shown.name}</strong>
-              <div>{shown.path}</div>
-            </div>
+            <CitizenCard mode={view.mode} citizen={shown} details={view.details[shown.path]} />
           </Html>
         </group>
       )}

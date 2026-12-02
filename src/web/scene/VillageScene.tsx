@@ -16,6 +16,7 @@ import { Houses } from "./Houses";
 import { HouseStates } from "./HouseStates";
 import { FreedDecor } from "./FreedDecor";
 import { CursedMarkers } from "./CursedMarkers";
+import { DeathScene } from "./DeathScene";
 import { Scenery } from "./Scenery";
 import { WorldDetails } from "./WorldDetails";
 import { CastleSquare, VillagePaths } from "./VillagePaths";
@@ -198,6 +199,8 @@ function Island({
       <DistrictGlow view={view} />
       <HealEffect view={view} reducedMotion={reducedMotion} />
       <Sky ambience={view.ambience} clouds={view.clouds} islandRadius={radius} cameraDistance={fit.distance} storm={stormActive(view)} />
+      {/* Before the Villagers: it reads where the citizens stood while they still have their old positions. */}
+      <DeathScene view={view} reducedMotion={reducedMotion} fitDistance={fit.distance} />
       <Villagers
         view={view}
         fitDistance={fit.distance}

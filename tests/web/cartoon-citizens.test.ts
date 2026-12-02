@@ -110,7 +110,7 @@ describe("expression atlas", () => {
 
 describe("ink outline", () => {
   const fovs = [30, 40, 50, 60];
-  it("stays within 1.5 to 3.5 px across zoom distances, fields of view and viewport heights (it is about 2.5)", () => {
+  it("stays within 3 to 6 px across zoom distances, fields of view and viewport heights (it is about 4.5; task 23.27: was 1.5 to 3.5, about 2.5)", () => {
     fc.assert(
       fc.property(
         fc.double({ min: 2, max: 400, noNaN: true }),

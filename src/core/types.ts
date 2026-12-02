@@ -86,6 +86,12 @@ export interface Tombstone {
   diedAtEventSeq: number;
   /** Clock time of the death (`ctx.nowMs`); saved in `.haunted/state.json`. */
   atMs: number;
+  /** When the file was first seen (ms, at or before `atMs`). Absent in old saves, recordings and the demo. */
+  firstSeenAtMs?: number;
+  /** Its last known size in bytes. */
+  sizeBytes?: number;
+  /** How many files imported it in the last Snapshot before it died. */
+  importedByCount?: number;
 }
 
 // --- Events (derived, not stored in Snapshot) ---

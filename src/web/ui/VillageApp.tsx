@@ -6,6 +6,7 @@ import type { VillageViewModel } from "@core/view";
 import { VillageScene } from "../scene/VillageScene";
 import { useViewMode } from "../state/viewMode";
 import { revealTiming, useJinxReveal } from "../state/jinx";
+import { beginJinxIntro } from "../state/jinxIntro";
 import { setReducedMotion, useReducedMotion } from "../state/reducedMotion";
 import { useQuality } from "../state/quality";
 import { focusCamera } from "../state/cameraFocus";
@@ -13,6 +14,7 @@ import { dawnTarget } from "../state/dawn";
 import { useDawnDriver } from "../state/dawnStore";
 import { stormActive } from "../state/storm";
 import { getRainLevel, onThunder } from "../state/stormFx";
+import { onBell } from "../state/deathStore";
 import { installPageVisibility, onPageHidden, pageClock } from "../state/visibility";
 import { windAt } from "../scene/wind";
 import { createStormAudio } from "../audio/storm";
@@ -43,7 +45,11 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
   const quality = useQuality(views?.cursed.citizens.length ?? 0);
   // The tab being hidden freezes the page clock (storm, dawn, glides) and the scene pauses itself (task 23.20).
   useEffect(() => installPageVisibility(), []);
-  const reveal = useJinxReveal(views !== null, jinxSeq, reduced, () => setMode("cursed"));
+  // The real JINX (never a page loaded on a cursed village, never a Preview switch) starts the fog roll, the first thunder and the rain (task 23.27).
+  const reveal = useJinxReveal(views !== null, jinxSeq, reduced, () => {
+    beginJinxIntro();
+    setMode("cursed");
+  });
   // Until the swap, keep the cozy projection; then show cursedView of the current state.
   const view = views ? (reveal.swapped ? views[mode] : views.cozy) : null;
   // The finish dawn follows the Cursed_View's `finished` flag only; the Cozy_View keeps the cozy look.
@@ -56,6 +62,8 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
   const [sound, setSound] = useState(false);
   // Thunder comes from the scene's strikes (a delay that grows with the bolt's distance); the sound ignores it while off.
   useEffect(() => onThunder((e) => audio.thunder(e.seed, e.index, e.delaySec, e.loudness)), [audio]);
+  // A bell tolls once for each file that dies (task 23.26); the sound ignores it while off.
+  useEffect(() => onBell((e) => audio.bell(e.delaySec)), [audio]);
   useEffect(() => audio.setWindActive(storm), [audio, storm]);
   // Rain hiss and wind gusts follow the shown rain level and the shared wind, only while the storm shows.
   useEffect(() => {

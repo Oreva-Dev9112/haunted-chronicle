@@ -21,12 +21,16 @@ export function citizenExpression(mode: ViewMode, citizen: Pick<CitizenView, "fa
 export const INK_COLOR = "#14101a";
 /** Linear luminance of INK_COLOR (r 0.0070, g 0.0052, b 0.0103). */
 export const INK_OUT_LUMA = 0.2126 * 0.007 + 0.7152 * 0.0052 + 0.0722 * 0.0103;
-/** Screen width of the outline in CSS pixels, and the range it may ever take. */
-export const OUTLINE_PX = 2.5;
-export const OUTLINE_MIN_PX = 1.5;
-export const OUTLINE_MAX_PX = 3.5;
-/** The push never exceeds this share of the body's own radius, so a tiny (hidden or far) body gets no dot. */
-export const OUTLINE_MAX_SHARE = 0.35;
+/**
+ * Screen width of the outline in CSS pixels, and the range it may ever take. Task 23.27: a bold cartoon ink line, about 4.5 px
+ * on a 1080 px tall window at the default camera (it was 2.5 px, range 1.5 to 3.5). The line is as dark as INK_COLOR and fully
+ * opaque (no fog, no tone mapping, no transparency), see OUTLINE_MATERIAL_PARAMS in Citizen.tsx.
+ */
+export const OUTLINE_PX = 4.5;
+export const OUTLINE_MIN_PX = 3;
+export const OUTLINE_MAX_PX = 6;
+/** The push never exceeds this share of the body's own radius, so a tiny (hidden or far) body gets no dot. Was 0.35: the bolder line needs room. */
+export const OUTLINE_MAX_SHARE = 0.8;
 
 export const clampOutlinePx = (px: number): number => (Number.isFinite(px) ? Math.min(OUTLINE_MAX_PX, Math.max(OUTLINE_MIN_PX, px)) : OUTLINE_PX);
 

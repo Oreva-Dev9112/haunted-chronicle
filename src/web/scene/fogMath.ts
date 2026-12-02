@@ -100,6 +100,8 @@ export interface FogPuff {
   height: number;
   y: number;
   phase: number;
+  /** Distance this puff creeps downwind over a cycle; FOG_TRAVEL when absent. Grave mist stays close to its stones. */
+  travel?: number;
 }
 
 /**
@@ -145,10 +147,54 @@ export function fogPose(p: FogPuff, tS: number, wind: Pick<Wind, "dirX" | "dirZ"
   // A fixed creep rate (a rate that follows the wind would jump the phase as the gusts change); the gust
   // only leans the whole puff further downwind, smoothly. Under reduced motion the caller passes tS = 0 and strength 0.
   const f = (p.phase + tS / FOG_CYCLE_S) % 1;
-  const along = (f - 0.5) * FOG_TRAVEL + wind.strength * 0.4;
+  const along = (f - 0.5) * (p.travel ?? FOG_TRAVEL) + wind.strength * 0.4 * ((p.travel ?? FOG_TRAVEL) / FOG_TRAVEL);
   out.x = p.x + wind.dirX * along;
   out.z = p.z + wind.dirZ * along;
   out.scale = 0.35 + 0.65 * Math.sin(Math.PI * f);
+  return out;
+}
+
+// ---- Mist over the graves (task 23.27) -----------------------------------------------------------
+
+/** Most extra puffs the graves add to the fog (one more slice of the same draw call; scaled with the quality share). */
+export const GRAVE_MIST_CAP = 24;
+/** Puffs per grave. */
+export const GRAVE_MIST_PER_GRAVE = 2;
+/** A stone or a secret grave: where the mist lies. */
+export interface MistAnchor {
+  x: number;
+  z: number;
+  seed: number;
+}
+/**
+ * Thin mist hugging the stones: low, small puffs a little around each anchor, at most `max` (GRAVE_MIST_CAP) in all and
+ * GRAVE_MIST_PER_GRAVE per grave, in anchor order. They creep much less than the fog (`travel`). Deterministic.
+ */
+export function graveMistPuffs(anchors: readonly MistAnchor[], landRadius: number, max: number = GRAVE_MIST_CAP): FogPuff[] {
+  const out: FogPuff[] = [];
+  const cap = Math.max(0, Math.min(GRAVE_MIST_CAP, Math.floor(max)));
+  for (let i = 0; i < anchors.length && out.length < cap; i++) {
+    const a = anchors[i]!;
+    for (let j = 0; j < GRAVE_MIST_PER_GRAVE && out.length < cap; j++) {
+      const k = (a.seed | 0) + j * 977;
+      const ang = hash01(k, 61) * Math.PI * 2;
+      const off = 0.15 + 0.4 * hash01(k, 62);
+      const x = a.x + Math.cos(ang) * off;
+      const z = a.z + Math.sin(ang) * off;
+      const height = 0.14 + 0.08 * hash01(k, 63);
+      out.push({
+        x,
+        z,
+        r01: Math.hypot(x, z) / Math.max(landRadius, 1e-6),
+        density: 0.5,
+        width: 1.3 + 0.7 * hash01(k, 64),
+        height,
+        y: 0.02 + height / 2,
+        phase: hash01(k, 65),
+        travel: 0.5,
+      });
+    }
+  }
   return out;
 }
 

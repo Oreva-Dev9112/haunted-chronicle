@@ -6,8 +6,12 @@
  * 15 s apart, so no 1 s window can hold more than 3 flashes (in practice at most 2).
  */
 export const STORM_SEED = 0x57a2e1;
-export const FIRST_STRIKE_MIN_MS = 3000;
-export const FIRST_STRIKE_MAX_MS = 5000;
+/**
+ * The first strike lands 3.2-3.5 s after the storm starts (task 23.27): at the end of the JINX fog roll (jinxIntro.ts,
+ * JINX_FOG_ROLL_MS = 3 s), then the rain starts. It was 3-5 s.
+ */
+export const FIRST_STRIKE_MIN_MS = 3200;
+export const FIRST_STRIKE_MAX_MS = 3500;
 export const STRIKE_GAP_MIN_MS = 15000;
 export const STRIKE_GAP_MAX_MS = 30000;
 /** Two clear cold flashes: on 0-120 ms, off 120-240 ms, on 240-360 ms. */

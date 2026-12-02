@@ -132,7 +132,7 @@ describe("story persistence", () => {
     await stop();
     const saved = await readState();
     expect(saved.tombstones).toEqual(before.tombstones);
-    expect(Object.keys(saved.tombstones[0]).sort()).toEqual(["atMs", "diedAtEventSeq", "path", "tile"]);
+    expect(Object.keys(saved.tombstones[0]).sort()).toEqual(["atMs", "diedAtEventSeq", "firstSeenAtMs", "importedByCount", "path", "sizeBytes", "tile"]);
     expect(JSON.stringify(saved)).not.toContain("do-not-store-this");
     v = await boot();
     const after = await v.world();

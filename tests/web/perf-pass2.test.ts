@@ -210,10 +210,10 @@ describe("render classes", () => {
 });
 
 describe("pointer events", () => {
-  it("only the citizens declare pointer handlers, so the raycaster never tests fog, rain, scenery, clouds or paths", () => {
+  it("only the citizens and the headstones and secret graves (task 23.26) declare pointer handlers, so the raycaster never tests fog, rain, scenery, clouds or paths", () => {
     const root = join(__dirname, "..", "..", "src", "web", "scene");
     const withHandlers = readdirSync(root).filter((f) => /\.tsx$/.test(f) && /\bonPointer\w*=|\bonClick=|\bonDoubleClick=|\bonWheel=/.test(readFileSync(join(root, f), "utf8")) && !/<button/.test(readFileSync(join(root, f), "utf8")));
-    expect(withHandlers).toEqual(["Citizen.tsx"]);
+    expect(withHandlers).toEqual(["Citizen.tsx", "Graveyard.tsx"]);
   });
 });
 

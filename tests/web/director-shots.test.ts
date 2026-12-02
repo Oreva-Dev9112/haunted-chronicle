@@ -29,9 +29,9 @@ const at = (q: number, r: number) => {
 };
 
 describe("director shots", () => {
-  it("plays wide, castle, sick, freed, finale in order with fixed durations", () => {
+  it("plays wide, castle, sick, freed, finale in order with fixed durations (the orb shot of task 23.27 only plays in the Cursed view: tests/web/extras-2327.test.ts)", () => {
     const shots = directorShots(view(), 60);
-    expect(shots.map((s) => s.kind)).toEqual([...SHOT_ORDER]);
+    expect(shots.map((s) => s.kind)).toEqual(SHOT_ORDER.filter((k) => k !== "orb"));
     expect(shots.map((s) => s.durationMs)).toEqual([4500, 4000, 4500, 4000, 5000]);
     expect(directorTotalMs(shots)).toBe(22_000);
     for (const s of shots) expect(s.durationMs).toBeGreaterThan(MOVE_MS);

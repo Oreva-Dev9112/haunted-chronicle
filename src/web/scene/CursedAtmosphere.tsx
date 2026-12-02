@@ -9,6 +9,7 @@ import { islandRadiusOf } from "./camera";
 import { useKit, type Kit, type KitPart } from "./kit";
 import { tileToWorld } from "./tiles";
 import { getStormFrame } from "../state/stormFx";
+import { WindowEyes } from "./WindowEyes";
 
 const PLANE = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 const PATCH_MATERIALS = {
@@ -155,5 +156,6 @@ export function CursedAtmosphere({ view }: { view: VillageViewModel }) {
     <Graveyard kit={kit} props={scene.props} reduced={reduced} />
     <Mist patches={scene.mist} reduced={reduced} />
     <WindowsAndEmbers windows={scene.windows} reduced={reduced} />
+    <WindowEyes windows={scene.windows} reduced={reduced} />
   </group>;
 }

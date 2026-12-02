@@ -7,6 +7,7 @@ import { applyFinishDeclaration } from "@core/finished";
 import { sameStory, seedWorld, storyOf } from "@core/persisted";
 import { applyPromptSignal, applyWorkSignal, deriveWorldState, type DeriveResult } from "@core/world";
 import type { Snapshot, WorldState } from "@core/types";
+import { FileFacts } from "./file-facts";
 import { startHttp, type RunningHttp, type VillageHub } from "./http";
 import { claimServerInfo, villageUrl, type ClaimOptions, type ServerClaim } from "./server-info";
 import { watchProject, type ProjectWatcher } from "./scanner/watch";
@@ -145,11 +146,16 @@ async function bootVillage(
   let snapshot: Snapshot | null = null;
   let projectName = "";
   const listeners = new Set<(w: WorldState) => void>();
-  const saver = storySaver(root, () => storyOf(world!, root, Date.now()), note);
+  // Size and first-seen time of each file, read when a file dies (task 23.25). First-seen times are saved with the story.
+  const facts = new FileFacts(restored?.fileFirstSeen);
+  let factsDirty = false;
+  let firstScan = true;
+  const saver = storySaver(root, () => storyOf(world!, root, Date.now(), facts.firstSeenRecord()), note);
   const publish = (w: WorldState): void => {
     const prev = world ?? seed;
     world = w;
-    if (prev === undefined || !sameStory(prev, w)) saver.schedule();
+    if (prev === undefined || factsDirty || !sameStory(prev, w)) saver.schedule();
+    factsDirty = false;
     for (const l of [...listeners]) l(w);
   };
   /** Runs the Chronicler on a derivation's events with the same clock reading (req 14.1, 15.9). */
@@ -189,7 +195,9 @@ async function bootVillage(
     (next) => {
       projectName = next.projectName;
       const ctx = clock();
-      const derived = withChronicle(deriveWorldState(next, world, ctx, world === null ? seed : undefined), ctx);
+      const deathFacts = facts.deathFacts(snapshot, next);
+      const derived = withChronicle(deriveWorldState(next, world, ctx, world === null ? seed : undefined, deathFacts), ctx);
+      if (facts.prune(next)) factsDirty = true;
       snapshot = next;
       publish(derived);
     },
@@ -200,6 +208,10 @@ async function bootVillage(
       const ctx = clock();
       const result = applyWorkSignal(world, paths[0]!, ctx);
       if (result.events.length > 0) publish(withChronicle(result, ctx));
+    },
+    (scanned, stats) => {
+      if (facts.observe(scanned, stats, Date.now(), firstScan)) factsDirty = true;
+      firstScan = false;
     },
   );
 

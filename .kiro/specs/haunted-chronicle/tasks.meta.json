@@ -1887,6 +1887,47 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796196729890
       }
+    ],
+    "23.25 Death records and hover cards": [
+      {
+        "executionId": "744b35ad-f9ef-415f-9f3f-02ea4137a1d6",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796197323814
+      },
+      {
+        "executionId": "01873659-5422-4fc4-a14e-fcb6f331fc74",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796203034774
+      },
+      {
+        "executionId": "01873659-5422-4fc4-a14e-fcb6f331fc74",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796203196519
+      }
+    ],
+    "23.26 Death and revival scene, readable tombstones, secret graves": [
+      {
+        "executionId": "01873659-5422-4fc4-a14e-fcb6f331fc74",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796203197107
+      },
+      {
+        "executionId": "01873659-5422-4fc4-a14e-fcb6f331fc74",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796213680461
+      }
+    ],
+    "23.27 Spooky extras, bold outline, Director orb shot": [
+      {
+        "executionId": "01873659-5422-4fc4-a14e-fcb6f331fc74",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796213680717
+      },
+      {
+        "executionId": "01873659-5422-4fc4-a14e-fcb6f331fc74",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796216317427
+      }
     ]
   }
 }

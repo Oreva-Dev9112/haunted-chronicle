@@ -2,6 +2,7 @@
 // No server, no fetch, no EventSource: the only network loads are the demo's own assets.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseRecording, type Recording } from "@core/recording";
+import { citizenDetails } from "@core/details";
 import { cozyView, cursedView } from "@core/view";
 import { VillageApp } from "../web/ui/VillageApp";
 import { HANDWRITTEN_FONT, UI_BUTTON_CLASS, parchmentCard } from "../web/ui/theme";
@@ -67,7 +68,9 @@ function DemoPlayer({ recording }: { recording: Recording }) {
   const views = useMemo(() => {
     if (!world) return null;
     const name = snapshot?.projectName ?? null;
-    return { cozy: cozyView(world, name), cursed: cursedView(world, name) };
+    // Hover-card facts come from the recorded Snapshot with the same pure function the server uses.
+    const details = snapshot ? citizenDetails(snapshot, world) : {};
+    return { cozy: cozyView(world, name, details), cursed: cursedView(world, name, details) };
   }, [world, snapshot]);
 
   const restart = () => {

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { basename, relative, resolve, sep } from "node:path";
 import chokidar from "chokidar";
 import { printSnapshot } from "@core/snapshot";
@@ -13,8 +13,20 @@ import { isAlwaysExcluded, walkProject } from "./walk";
 /** Quiet period after the last change before rescanning. Keeps publishing well under 1 s. */
 export const DEBOUNCE_MS = 150;
 
+/** What the scanner learns about a file beyond the Snapshot: its size and when the file system says it was created. */
+export interface FileStat {
+  sizeBytes: number;
+  /** 0 when the file system gives no creation time. */
+  birthtimeMs: number;
+}
+
 /** Builds a full Snapshot of the project at `root`. Output does not depend on listing order. */
 export async function scanProject(root: string): Promise<Snapshot> {
+  return (await scanProjectWithStats(root)).snapshot;
+}
+
+/** `scanProject` plus the size and creation time of every file in the Snapshot (a file that vanished mid-scan has none). */
+export async function scanProjectWithStats(root: string): Promise<{ snapshot: Snapshot; stats: Map<string, FileStat> }> {
   const absRoot = resolve(root);
   const { files, omittedFileCount } = await walkProject(absRoot);
   const paths = files.map((f) => f.path);
@@ -25,13 +37,25 @@ export async function scanProject(root: string): Promise<Snapshot> {
       return undefined;
     }
   };
+  const stats = new Map<string, FileStat>();
+  const statAll = Promise.all(
+    paths.map(async (p) => {
+      try {
+        const st = await stat(resolve(absRoot, p));
+        stats.set(p, { sizeBytes: st.size, birthtimeMs: Number.isFinite(st.birthtimeMs) && st.birthtimeMs > 0 ? st.birthtimeMs : 0 });
+      } catch {
+        // gone or unreadable: no stat
+      }
+    }),
+  );
   const [importEdges, tasks, secretFindings, testFailures] = await Promise.all([
     loadAliasConfig(readText).then((aliases) => buildImportEdges(paths, readText, aliases)),
     extractTasks(absRoot),
     scanSecrets(absRoot, paths),
     readTestResults(absRoot, paths),
+    statAll,
   ]);
-  return {
+  const snapshot: Snapshot = {
     projectName: basename(absRoot),
     files,
     omittedFileCount,
@@ -40,6 +64,7 @@ export async function scanProject(root: string): Promise<Snapshot> {
     testFailures,
     secretFindings,
   };
+  return { snapshot, stats };
 }
 
 export interface ProjectWatcher {
@@ -68,6 +93,8 @@ export async function watchProject(
    * Never called for the initial scan, the Tool's own outputs, or ignored paths.
    */
   onTrackedChange?: (paths: string[]) => void,
+  /** Called on every scan, before `onSnapshot`, with the size and creation time of each file in the new Snapshot. */
+  onScan?: (snapshot: Snapshot, stats: ReadonlyMap<string, FileStat>) => void,
 ): Promise<ProjectWatcher> {
   const absRoot = resolve(root);
   let closed = false;
@@ -90,8 +117,9 @@ export async function watchProject(
         const changed = pending;
         pending = [];
         let snapshot: Snapshot;
+        let stats: Map<string, FileStat>;
         try {
-          snapshot = await scanProject(absRoot);
+          ({ snapshot, stats } = await scanProjectWithStats(absRoot));
         } catch {
           pending = [...changed, ...pending];
           continue;
@@ -99,6 +127,7 @@ export async function watchProject(
         if (closed) return;
         const before = lastSnapshot;
         lastSnapshot = snapshot;
+        onScan?.(snapshot, stats);
         const key = printSnapshot(snapshot);
         if (key !== last) {
           last = key;

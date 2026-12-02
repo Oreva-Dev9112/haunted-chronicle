@@ -26,7 +26,9 @@ import {
   chimneyEmitters,
   crowPerches,
   crowPose,
+  crowScare,
   crowState,
+  keepCrowFromCamera,
   fireflyAnchors,
   fireflyState,
   flagYaw,
@@ -43,6 +45,8 @@ import {
   type ParticleSlot,
 } from "./lifeMath";
 import { FULL_WIND, newWind, windAt, windMood, type Wind, type WindMood } from "./wind";
+import { getStartle } from "../state/startle";
+import { crowStartled } from "./startle";
 
 // ---- Soft point sprites -------------------------------------------------------------------
 
@@ -200,13 +204,19 @@ export function FenceCrows({ view, budget }: { view: VillageViewModel; budget: P
   }, [view.citizens, view.districts, budget.crows]);
   const states = useMemo<Readonly<CrowState>[]>(() => perches.map(() => INITIAL_CROW), [perches]);
   const work = useMemo(() => ({ m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), pose: newCrowPose() }), []);
-  useFrame(({ clock }) => {
+  const seen = useRef(getStartle().seq);
+  useFrame(({ clock, camera }) => {
     const mesh = ref.current;
     if (!mesh) return;
     const nowMs = clock.elapsedTime * 1000;
     const v = getVillagerPositions();
+    // A lightning strike scatters the crows on the fences near the bolt; they land again a few seconds later (task 23.27).
+    const startle = getStartle();
+    const struck = startle.seq !== seen.current;
+    seen.current = startle.seq;
     for (let i = 0; i < perches.length; i++) {
       const perch = perches[i]!;
+      if (struck && crowStartled(perch.x, perch.z, startle.x, startle.z, startle.worldRadius)) states[i] = crowScare(states[i]!, Math.max(nowMs, startle.atMs));
       let nearest = Infinity;
       for (let k = 0; k < v.visible.length; k++) {
         if (!v.visible[k]) continue;
@@ -215,7 +225,7 @@ export function FenceCrows({ view, budget }: { view: VillageViewModel; budget: P
       }
       const next = crowState(states[i]!, nearest, nowMs);
       states[i] = next;
-      const pose = crowPose(perch, next, nowMs, i, work.pose);
+      const pose = keepCrowFromCamera(crowPose(perch, next, nowMs, i, work.pose), camera.position.x, camera.position.y, camera.position.z);
       const flap = pose.flight > 0.01 ? Math.sin(clock.elapsedTime * 13 + i) * 1.3 : 1;
       work.p.set(pose.x, pose.y, pose.z);
       work.q.setFromAxisAngle(work.up, pose.heading);

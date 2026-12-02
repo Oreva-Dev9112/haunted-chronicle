@@ -58,9 +58,11 @@ export interface OrbCommands {
   focusAtMs: number;
   /** Wall time (performance.now ms) the focus request arrived, for dropping a stale one. */
   focusWallMs: number;
+  /** Director_Mode's orb shot asks the orb to start a stare now (on a visible Citizen) instead of waiting for its next one (task 23.27). */
+  stareNow: boolean;
 }
 
-export const orbCommands: OrbCommands = { sick: newQueue(), heal: newQueue(), tomb: newQueue(), focusPath: "", focusAtMs: -1, focusWallMs: 0 };
+export const orbCommands: OrbCommands = { sick: newQueue(), heal: newQueue(), tomb: newQueue(), focusPath: "", focusAtMs: -1, focusWallMs: 0, stareNow: false };
 
 /** A `focus` request from the village server (task 23.24). Only the latest one is kept. */
 export function pushFocus(path: string, wallMs: number = typeof performance === "undefined" ? 0 : performance.now()): void {
@@ -91,6 +93,7 @@ export function resetOrbCommands(c: OrbCommands = orbCommands): void {
   queueClear(c.sick);
   queueClear(c.heal);
   queueClear(c.tomb);
+  c.stareNow = false;
   clearFocus();
 }
 

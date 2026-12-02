@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { CASTLE_MODEL, modelFor } from "@core/kit";
@@ -13,6 +13,8 @@ import { useDawnSelector } from "../state/dawnStore";
 import { castleNightTints, houseNightTints, tileKey } from "./tint";
 import { SETTLE_TOTAL_MS, detectFreedDistricts, newSettlePose, settleDelay, settleOffset, type SettlePose } from "./transitions";
 import { useReducedMotion } from "../state/reducedMotion";
+import { getDyingHouses, houseRises, houseSinks, subscribeDyingHouses } from "../state/deathStore";
+import { HOUSE_RISE_DEPTH, houseRiseAmount, houseSinkAmount } from "./death";
 import { wetMaterialFor } from "./wet";
 
 export interface HousePlacement {
@@ -61,6 +63,8 @@ const CASTLE_FALLBACK: KitPart = {
 export interface SettleOwner {
   districtId: string;
   seed: number;
+  /** The file's path, for a house that rises back out of the ground when the file comes back (task 23.26). */
+  path?: string;
 }
 /** District id -> settle start (ms on the scene clock). Empty almost always. */
 export type SettleStarts = Map<string, number>;
@@ -68,6 +72,10 @@ export interface SettleSpec {
   starts: SettleStarts;
   /** Parallel to the instances. */
   owners: readonly SettleOwner[];
+  /** Path -> scene-clock ms at which that house started to rise from below the ground (a revived file). Empty almost always. */
+  rises?: ReadonlyMap<string, number>;
+  /** Path -> scene-clock ms at which that house started to sink into the ground (a file that died). Empty almost always. */
+  sinks?: ReadonlyMap<string, number>;
 }
 const SETTLE_GRACE_MS = 250;
 
@@ -111,18 +119,30 @@ export const newSettleWork = (): SettleWork => ({ m: new THREE.Matrix4(), p: new
  * instance back to rest when the last settle ends). `place(i, pose, work)` composes work.m.
  */
 export function applySettle(mesh: THREE.InstancedMesh, spec: SettleSpec, nowMs: number, work: SettleWork, place: (i: number, pose: SettlePose, work: SettleWork) => void): void {
-  if (spec.starts.size === 0 && !work.displaced) return;
+  const rises = spec.rises;
+  const sinks = spec.sinks;
+  const rising = rises !== undefined && rises.size > 0;
+  const sinking = sinks !== undefined && sinks.size > 0;
+  if (spec.starts.size === 0 && !work.displaced && !rising && !sinking) return;
   let displaced = false;
   const rest = work.displaced;
   for (let i = 0; i < spec.owners.length; i++) {
     const owner = spec.owners[i]!;
     const start = spec.starts.get(owner.districtId);
-    if (start === undefined) {
+    const riseStart = rising && owner.path !== undefined ? rises.get(owner.path) : undefined;
+    const sinkStart = sinking && owner.path !== undefined ? sinks.get(owner.path) : undefined;
+    if (start === undefined && riseStart === undefined && sinkStart === undefined) {
       if (!rest) continue;
       work.pose.dy = 0;
       work.pose.scale = 1;
     } else {
-      settleOffset(nowMs - start, settleDelay(owner.seed), work.pose);
+      if (start !== undefined) settleOffset(nowMs - start, settleDelay(owner.seed), work.pose);
+      else {
+        work.pose.dy = 0;
+        work.pose.scale = 1;
+      }
+      if (riseStart !== undefined) work.pose.dy -= HOUSE_RISE_DEPTH * (1 - houseRiseAmount(nowMs - riseStart));
+      if (sinkStart !== undefined) work.pose.dy -= HOUSE_RISE_DEPTH * houseSinkAmount(nowMs - sinkStart);
       if (work.pose.dy !== 0 || work.pose.scale !== 1) displaced = true;
     }
     place(i, work.pose, work);
@@ -207,22 +227,36 @@ export function settleOwners(view: Pick<VillageViewModel, "citizens">, paths: re
   const byPath = new Map(view.citizens.map((c) => [c.path, c]));
   return paths.map((p) => {
     const c = byPath.get(p);
-    return { districtId: c?.districtId ?? "", seed: c?.seed ?? 0 };
+    return { districtId: c?.districtId ?? "", seed: c?.seed ?? 0, path: p };
   });
 }
 
 /** Houses, landmarks and the Castle. Reads only the VillageViewModel. */
 export function Houses({ view }: { view: VillageViewModel }) {
   const kit = useKit();
-  const groups = useMemo(() => buildHouseGroups(view), [view.citizens]);
+  const base = useMemo(() => buildHouseGroups(view), [view.citizens]);
+  // Houses of files that just died stay in their model's mesh at the old tile while they sink (task 23.26): no extra draw.
+  const dying = useSyncExternalStore(subscribeDyingHouses, getDyingHouses, getDyingHouses);
+  const groups = useMemo(() => {
+    if (dying.length === 0) return base;
+    const out = new Map(base);
+    for (const d of dying) out.set(d.model, [...(out.get(d.model) ?? []), { path: d.path, tile: d.tile }]);
+    return out;
+  }, [base, dying]);
   const starts = useFreedSettle(view);
   const placed = useMemo(
-    () => [...groups].map(([model, items]) => ({ model, tiles: items.map((p) => p.tile), settle: { starts, owners: settleOwners(view, items.map((p) => p.path)) } })),
+    () => [...groups].map(([model, items]) => ({ model, tiles: items.map((p) => p.tile), settle: { starts, rises: houseRises, sinks: houseSinks, owners: settleOwners(view, items.map((p) => p.path)) } })),
     [groups, starts],
   );
   const wet = view.ambience === "night";
   const dawn = useDawnSelector(quantiseDawn);
-  const tints = useMemo(() => houseNightTints(view, dawn), [view.ambience, view.districts, view.citizens, dawn]);
+  const tints = useMemo(() => {
+    const t = houseNightTints(view, dawn);
+    if (t.size === 0 || dying.length === 0) return t;
+    const out = new Map(t);
+    for (const d of dying) out.set(tileKey(d.tile), new THREE.Color(d.color[0], d.color[1], d.color[2]));
+    return out;
+  }, [view.ambience, view.districts, view.citizens, dawn, dying]);
   const tintsOrUndefined = tints.size > 0 ? tints : undefined;
   const castle = castlePlacement();
   const castleTiles = useMemo(() => [castle.tile], [castle.tile]);

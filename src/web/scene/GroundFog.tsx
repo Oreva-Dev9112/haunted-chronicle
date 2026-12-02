@@ -6,7 +6,10 @@ import type { VillageViewModel } from "@core/view";
 import { easeDawn } from "../state/dawn";
 import { getDawn } from "../state/dawnStore";
 import type { QualityTier } from "../state/quality";
-import { FOG_NEAR_END, FOG_NEAR_START, FOG_PUFF_PEAK_ALPHA, FOG_PUFFS, fogLanesFrom, fogPose, fogPuffs, puffProfile, puffVertical, type FogPose } from "./fogMath";
+import { jinxIntroElapsed } from "../state/jinxIntro";
+import { FOG_NEAR_END, FOG_NEAR_START, FOG_PUFF_PEAK_ALPHA, FOG_PUFFS, GRAVE_MIST_CAP, fogLanesFrom, fogPose, fogPuffs, graveMistPuffs, puffProfile, puffVertical, type FogPose } from "./fogMath";
+import { graveSpots, tombSpots } from "./death";
+import { jinxFogRoll, puffRollScale } from "./jinxIntro";
 import { newWind, windAt } from "./wind";
 
 /** One upright unit quad facing +z; each instance turns it toward the camera. */
@@ -80,7 +83,12 @@ export function GroundFog({ view, quality, radius, reduced, share = 1 }: { view:
     );
     return fogLanesFrom(paths.map((p) => pathPolyline(p)));
   }, [view.citizens, view.districts]);
-  const puffs = useMemo(() => fogPuffs(Math.round(FOG_PUFFS[quality] * share), land, lanes), [quality, share, land, lanes]);
+  // Thin mist over the stones: a few extra low puffs at every headstone and secret grave, in the same draw call.
+  const anchors = useMemo(() => [...tombSpots(view.tombstones), ...graveSpots(view)], [view.tombstones, view.citizens]);
+  const puffs = useMemo(
+    () => [...fogPuffs(Math.round(FOG_PUFFS[quality] * share), land, lanes), ...graveMistPuffs(anchors, land, Math.floor(GRAVE_MIST_CAP * share))],
+    [quality, share, land, lanes, anchors],
+  );
   const texture = useMemo(fogTexture, []);
   const material = useMemo(() => {
     // depthTest on, depthWrite off, drawn in the transparent pass after every opaque Citizen: a puff behind
@@ -104,12 +112,15 @@ export function GroundFog({ view, quality, radius, reduced, share = 1 }: { view:
     windAt(tS * 1000, 0, 0, "cursed", reduced, work.wind);
     const cx = camera.position.x;
     const cz = camera.position.z;
+    // At the real JINX the fog rolls in from the edges over about 3 s (1 everywhere else, and under reduced motion).
+    const roll = jinxFogRoll(jinxIntroElapsed(reduced));
     const arr = m.instanceMatrix.array as Float32Array;
     for (let i = 0; i < puffs.length; i++) {
       const p = puffs[i]!;
       fogPose(p, tS, work.wind, work.pose);
-      const w = p.width * work.pose.scale;
-      const h = p.height * (0.6 + 0.4 * work.pose.scale);
+      const grow = roll >= 1 ? 1 : puffRollScale(p.r01, roll);
+      const w = p.width * work.pose.scale * grow;
+      const h = p.height * (0.6 + 0.4 * work.pose.scale) * grow;
       // Turn the quad about the vertical axis so it faces the camera.
       const yaw = Math.atan2(cx - work.pose.x, cz - work.pose.z);
       const c = Math.cos(yaw);

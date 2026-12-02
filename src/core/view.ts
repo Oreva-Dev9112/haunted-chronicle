@@ -1,3 +1,4 @@
+import { concealDetails, type CitizenDetails } from "./details";
 import { citizenSeed } from "./hash";
 import type { ChronicleEntry, Tile, Tombstone, WorldState } from "./types";
 
@@ -49,6 +50,8 @@ export interface StatsCard {
   districtCount: number;
   /** Present only in the Cursed_View. */
   freedCount?: number;
+  /** Present only in the Cursed_View: dead files (tombstones) plus files holding a secret (gravestones). */
+  graveCount?: number;
 }
 
 export interface VillageViewModel {
@@ -57,6 +60,11 @@ export interface VillageViewModel {
   districts: DistrictView[];
   castle: CastleView;
   tombstones: Tombstone[];
+  /**
+   * Hover-card facts by file path. The Cozy_View holds import counts only; sickness causes and secret lines
+   * live in the Cursed_View alone.
+   */
+  details: CitizenDetails;
   /** Entries shown in the Chronicle panel; null when the panel is not shown. */
   chronicle: ChronicleEntry[] | null;
   stats: StatsCard;
@@ -78,7 +86,7 @@ export interface VillageViewModel {
  * caller-supplied name (defaults to null). This keeps views pure functions
  * of WorldState plus presentation-only input.
  */
-export function cozyView(ws: WorldState, projectName: string | null = null): VillageViewModel {
+export function cozyView(ws: WorldState, projectName: string | null = null, details: CitizenDetails = {}): VillageViewModel {
   return {
     mode: "cozy",
     citizens: ws.citizens.map((c) => ({
@@ -107,6 +115,7 @@ export function cozyView(ws: WorldState, projectName: string | null = null): Vil
     })),
     castle: { dark: false, whiteEyes: false },
     tombstones: [],
+    details: concealDetails(details),
     chronicle: null,
     stats: {
       projectName,
@@ -122,7 +131,7 @@ export function cozyView(ws: WorldState, projectName: string | null = null): Vil
   };
 }
 
-export function cursedView(ws: WorldState, projectName: string | null = null): VillageViewModel {
+export function cursedView(ws: WorldState, projectName: string | null = null, details: CitizenDetails = {}): VillageViewModel {
   const jinx = ws.jinxSeq;
   // When finished, no Dark or Sick styling is shown (req 13.7).
   const styled = !ws.finished;
@@ -167,12 +176,14 @@ export function cursedView(ws: WorldState, projectName: string | null = null): V
     })),
     castle: { dark: styled && ws.castle.dark, whiteEyes: styled && ws.castle.dark },
     tombstones: ws.tombstones,
+    details,
     chronicle: jinx === null ? [] : ws.chronicle.filter((e) => e.seq >= jinx),
     stats: {
       projectName,
       fileCount: ws.citizens.length,
       districtCount: ws.districts.length,
       freedCount: ws.districts.filter((d) => d.freed).length,
+      graveCount: ws.tombstones.length + ws.citizens.filter((c) => c.hasGravestone).length,
     },
     ambience: "night",
     clouds: "dark",

@@ -528,7 +528,8 @@ function beginAct(s: OrbState, act: OrbAct, cmds: OrbCommands, nowMs: number, ct
   setAct(s, act, nowMs, ctx);
 }
 
-function tryStare(s: OrbState, nowMs: number, ctx: OrbCtx): void {
+function tryStare(s: OrbState, nowMs: number, ctx: OrbCtx, cmds: OrbCommands): void {
+  cmds.stareNow = false;
   const i = pickStareTarget(ctx, s.stareCount);
   if (i < 0) {
     s.nextStareAt = nowMs + 1000;
@@ -684,7 +685,7 @@ export function orbStep(s: OrbState, cmds: OrbCommands, nowMs: number, ctx: OrbC
     if (s.act === ACT_STARE && s.phase === PHASE_HOLD && s.index >= 0 && ctx.villVisible[s.index] !== 1) endAct(s, nowMs, ctx);
     const want = wantedAct(s, cmds, nowMs, ctx);
     if (want > s.act) beginAct(s, want, cmds, nowMs, ctx);
-    else if (s.act === ACT_ROAM && nowMs >= s.nextStareAt) tryStare(s, nowMs, ctx);
+    else if (s.act === ACT_ROAM && (nowMs >= s.nextStareAt || cmds.stareNow)) tryStare(s, nowMs, ctx, cmds);
   }
   moveOrb(s, cmds, nowMs, ctx);
   out.x = s.x;

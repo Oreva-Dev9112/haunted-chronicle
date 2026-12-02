@@ -99,6 +99,39 @@ describe("draw-call budget (task 23.20)", () => {
   });
 });
 
+describe("draw-call budget with the graveyard (task 23.26)", () => {
+  // The standard 250-file village plus five files that then die (five headstones), and three secret graves in one district.
+  const base = village(250);
+  const extra = village(255).files.slice(250);
+  const secrets = [...base.secretFindings, ...["src/api/f0.ts", "src/api/f1.ts"].map((path) => ({ path, line: 4, pattern: "api-key" }))];
+  const before = applyPromptSignal(deriveWorldState({ ...base, files: [...base.files, ...extra], secretFindings: secrets }, null, { nowMs: 0 }).world, { nowMs: 1 }).world;
+  const after = deriveWorldState({ ...base, secretFindings: secrets }, before, { nowMs: 9000 }).world;
+  const view = cursedView(after, "p");
+
+  it("has the tombstones and the secret graves it should", () => {
+    expect(view.citizens.length).toBe(250);
+    expect(view.tombstones).toHaveLength(5);
+    expect(view.citizens.filter((c) => c.gravestone)).toHaveLength(3);
+  });
+
+  it("stays at 200 draw calls or fewer on High, and each new mesh is one draw (the stones, the candles, the glow under the graves and the ghosts)", () => {
+    const b = drawCallBudget(view, "high", partsOf);
+    const calls = (name: string) => b.groups.filter((x) => x.name === name).reduce((n, x) => n + x.calls, 0);
+    for (const name of ["gravestones", "candles", "grave-glow", "ghosts"]) expect(calls(name), name).toBe(1);
+    // Headstones and secret graves share one mesh, and a sinking or rising house stays in its model's mesh: no extra draws for them.
+    for (const name of ["cursed-markers", "tombstones", "secret-graves", "candle-wax", "candle-flames", "dying-houses"]) expect(calls(name), name).toBe(0);
+    expect(b.total).toBeLessThanOrEqual(200);
+    // Next to the standard village (one secret grave, no headstone) the five headstones and two more graves add two draws (candles, ghosts).
+    expect(b.total - drawCallBudget(cursed, "high", partsOf).total).toBeLessThanOrEqual(2);
+    for (const tier of ["medium", "low", "off"] as const) expect(drawCallBudget(view, tier, partsOf).total).toBeLessThan(b.total);
+  });
+
+  it("the Cozy view draws none of it", () => {
+    const names = drawGroups(cozyView(after, "p"), partsOf).map((x) => x.name);
+    for (const name of ["gravestones", "candles", "grave-glow", "ghosts"]) expect(names).not.toContain(name);
+  });
+});
+
 describe("countDraws", () => {
   const mesh = (name: string, extra: Partial<CountNode> = {}): CountNode => ({ name, isMesh: true, material: {}, visible: true, children: [], ...extra });
   it("counts visible renderables per named ancestor, multi-material groups and the shadow casters", () => {

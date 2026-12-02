@@ -380,7 +380,8 @@ interface District {
 }
 
 interface Castle { taskIds: string[]; dark: boolean; }
-interface Tombstone { path: string; tile: { q: number; r: number }; diedAtEventSeq: number; atMs: number; }
+interface Tombstone { path: string; tile: { q: number; r: number }; diedAtEventSeq: number; atMs: number; firstSeenAtMs?: number; sizeBytes?: number; importedByCount?: number; }
+// Optional death facts, supplied by the server at the moment of death through `deriveWorldState(..., deathFacts)` (a side table of size and first-seen per file; only first-seen is saved, as `fileFirstSeen` in state.json). Hover cards read `citizenDetails(snapshot, world)`: per citizen import counts, sick cause (source / test / caught) and secret line numbers, sent compactly as `details` in the SSE `world` message (one tuple per citizen, in citizen order).
 
 // --- Events (derived, not stored in Snapshot) ---
 // Every Event carries seq (ordering) and atMs (milliseconds from the injected clock).

@@ -19,6 +19,11 @@ export interface PersistedStory {
   chronicleOpen?: OpenGroup[];
   /** Tombstones of deleted files (older files lack this: empty). */
   tombstones?: Tombstone[];
+  /**
+   * When the tool first saw each existing file (path to ms), so a file's age survives a restart.
+   * Numbers only, kept for files that still exist (older files lack this).
+   */
+  fileFirstSeen?: Record<string, number>;
   finished: boolean;
   savedAtMs: number;
 }
@@ -26,8 +31,14 @@ export interface PersistedStory {
 export type StoryParseResult = { story: PersistedStory } | { error: string };
 
 /** The persisted fields of a world. */
-export function storyOf(world: WorldState, projectRoot: string, savedAtMs: number): PersistedStory {
+export function storyOf(
+  world: WorldState,
+  projectRoot: string,
+  savedAtMs: number,
+  fileFirstSeen?: Record<string, number>,
+): PersistedStory {
   return {
+    ...(fileFirstSeen === undefined ? {} : { fileFirstSeen }),
     version: STORY_VERSION,
     projectRoot,
     phase: world.phase,
@@ -64,7 +75,10 @@ function sameTombstones(a: readonly Tombstone[], b: readonly Tombstone[]): boole
         t.tile.q === u.tile.q &&
         t.tile.r === u.tile.r &&
         t.atMs === u.atMs &&
-        t.diedAtEventSeq === u.diedAtEventSeq
+        t.diedAtEventSeq === u.diedAtEventSeq &&
+        t.firstSeenAtMs === u.firstSeenAtMs &&
+        t.sizeBytes === u.sizeBytes &&
+        t.importedByCount === u.importedByCount
       );
     })
   );
@@ -97,7 +111,18 @@ export function printStory(story: PersistedStory): string {
     })),
     tombstones: [...(story.tombstones ?? [])]
       .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-      .map((t) => ({ path: t.path, tile: { q: t.tile.q, r: t.tile.r }, diedAtEventSeq: t.diedAtEventSeq, atMs: t.atMs })),
+      .map((t) => ({
+        path: t.path,
+        tile: { q: t.tile.q, r: t.tile.r },
+        diedAtEventSeq: t.diedAtEventSeq,
+        atMs: t.atMs,
+        ...(t.firstSeenAtMs === undefined ? {} : { firstSeenAtMs: t.firstSeenAtMs }),
+        ...(t.sizeBytes === undefined ? {} : { sizeBytes: t.sizeBytes }),
+        ...(t.importedByCount === undefined ? {} : { importedByCount: t.importedByCount }),
+      })),
+    ...(story.fileFirstSeen === undefined
+      ? {}
+      : { fileFirstSeen: Object.fromEntries(Object.entries(story.fileFirstSeen).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) }),
     finished: story.finished,
     savedAtMs: story.savedAtMs,
   };
@@ -153,6 +178,19 @@ function build(raw: unknown): PersistedStory {
       return t;
     });
   }
+  let fileFirstSeen: Record<string, number> | undefined;
+  if (o.fileFirstSeen !== undefined) {
+    if (o.fileFirstSeen === null || typeof o.fileFirstSeen !== "object" || Array.isArray(o.fileFirstSeen)) {
+      throw new FieldError("fileFirstSeen", "expected object");
+    }
+    fileFirstSeen = {};
+    for (const [k, v] of Object.entries(o.fileFirstSeen as Obj)) {
+      if (k === "" || typeof v !== "number" || !Number.isFinite(v) || v < 0) {
+        throw new FieldError(`fileFirstSeen[${JSON.stringify(k)}]`, "expected non-negative number");
+      }
+      fileFirstSeen[k] = v;
+    }
+  }
   if (typeof o.finished !== "boolean") throw new FieldError("finished", "expected boolean");
   if (o.finished && o.phase !== "cursed") throw new FieldError("finished", "expected false while cozy");
   if (typeof o.savedAtMs !== "number" || !Number.isFinite(o.savedAtMs)) throw new FieldError("savedAtMs", "expected number");
@@ -165,6 +203,7 @@ function build(raw: unknown): PersistedStory {
     chronicle,
     chronicleOpen,
     tombstones,
+    ...(fileFirstSeen === undefined ? {} : { fileFirstSeen }),
     finished: o.finished,
     savedAtMs: o.savedAtMs,
   };

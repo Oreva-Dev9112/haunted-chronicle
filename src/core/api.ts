@@ -152,12 +152,21 @@ function castle(v: unknown, at: string): Castle {
 export function tombstone(v: unknown, at: string): Tombstone {
   const o = obj(v, at);
   const p = at + ".";
-  return {
+  const t: Tombstone = {
     path: str(o, "path", p),
     tile: tile(o.tile, p + "tile"),
     diedAtEventSeq: int(o, "diedAtEventSeq", p),
     atMs: num(o, "atMs", p),
   };
+  // Death facts are optional (old saves, recordings and the demo have none).
+  if (o.firstSeenAtMs !== undefined) {
+    const v = num(o, "firstSeenAtMs", p);
+    if (v < 0 || v > t.atMs) throw new FieldError(p + "firstSeenAtMs", "expected a time between 0 and atMs");
+    t.firstSeenAtMs = v;
+  }
+  if (o.sizeBytes !== undefined) t.sizeBytes = int(o, "sizeBytes", p);
+  if (o.importedByCount !== undefined) t.importedByCount = int(o, "importedByCount", p);
+  return t;
 }
 
 export function chronicleEntry(v: unknown, at: string): ChronicleEntry {

@@ -5,14 +5,13 @@
 import { SCENERY_MODELS } from "@core/scenery";
 import { buildCursedSceneDescriptors } from "@core/cursed-scene";
 import type { VillageViewModel } from "@core/view";
-import { KIT } from "@core/kit";
 import { buildHouseGroups, castlePlacement } from "./Houses";
 import { buildHouseStateGroups } from "./HouseStates";
 import { buildDecorGroups, DECOR_MODELS } from "./FreedDecor";
 import { buildGlows } from "./DistrictGlow";
 import { deriveViewScenery, sceneryByModel } from "./Scenery";
 import { deriveViewDetails, detailGroups } from "./WorldDetails";
-import { gravestoneTiles, tombstoneTiles } from "./CursedMarkers";
+import { graveSpots } from "./death";
 import { CLOUD_MODELS, CLOUD_SLOTS } from "./Sky";
 import { MAX_BOLTS } from "./strikes";
 import { ambientEffects, particleBudget } from "./lifeMath";
@@ -56,8 +55,16 @@ export function drawGroups(view: VillageViewModel, partsOf: (model: number) => n
   let decor = 0;
   for (const decorKind of buildDecorGroups(view).keys()) decor += parts(DECOR_MODELS[decorKind]);
   out.push(g("freed-decor", decor, true, true));
-  const markers = (gravestoneTiles(view).length > 0 ? parts(KIT.GRAVESTONE) : 0) + (tombstoneTiles(view).length > 0 ? parts(KIT.GRAVE) : 0);
-  out.push(g("cursed-markers", markers, true, true));
+  // The graveyard (task 23.26): all stones (headstones and secret graves) are one instanced mesh, the candles (wax and flame) another, the
+  // red glow under the graves a third; the ghosts (the faint seated ones and those of a death or a revival) are one mesh. A house that
+  // is sinking or rising stays in the instanced mesh of its model, so it costs no draw. The candles and the glow are transparent with no
+  // depth write: no shadow, and the SSAO normal pass skips them.
+  const tombs = view.tombstones.length;
+  const secret = graveSpots(view).length;
+  out.push(g("gravestones", tombs + secret > 0 ? 1 : 0, true, true), g("candles", tombs > 0 ? 1 : 0, false, false), g("grave-glow", secret > 0 ? 1 : 0, false, false));
+  // Task 23.27: the pale ghosts that rise from a grave use the same pool, so any stone (headstone or secret grave) makes the draw. The thin mist over the
+  // graves is a few more puffs of the ground fog (no draw of its own).
+  out.push(g("ghosts", tombs + secret > 0 ? 1 : 0, false, false));
   // Scenery, water, shoreline, horizon.
   let scenery = 0;
   for (const model of sceneryByModel(deriveViewScenery(view), view).keys()) scenery += parts(model);
@@ -94,6 +101,8 @@ export function drawGroups(view: VillageViewModel, partsOf: (model: number) => n
     out.push(g("ground-mist", scene.mist.length > 0 ? 1 : 0, false, false));
     out.push(g("cursed-windows", scene.windows.length > 0 ? 1 : 0, false, false));
     out.push(g("window-embers", scene.windows.some((w) => w.state === "sick") ? 1 : 0, false, false));
+    // Task 23.27: the glowing eyes in the dark windows of sick houses are one instanced quad mesh (additive, no depth write: no shadow, not in the normal pass).
+    out.push(g("window-eyes", scene.windows.some((w) => w.state === "sick") ? 1 : 0, false, false));
     out.push(g("ground-fog", 1, false, false));
     if (budget.rain > 0) out.push(g("rain-streaks", 1, false, false));
     if (budget.splashes > 0) out.push(g("rain-splashes", 1, false, false));
