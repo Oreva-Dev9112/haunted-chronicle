@@ -127,6 +127,18 @@ export function orbKeepOut(orbHeight = orbHeightFor(CASTLE_HEIGHT_FALLBACK), fov
   return { x, y: orbHeight, z, r: orbKeepOutRadius(fovDeg) };
 }
 
+/**
+ * The keep-out sphere around the orb wherever it is now (task 23.24: the orb roams, so the sphere moves with it).
+ * Writes into `out` (the camera guard reuses one object every frame) and returns it.
+ */
+export function orbKeepOutAt(x: number, y: number, z: number, r: number, out: OrbKeepOut = { x: 0, y: 0, z: 0, r: 0 }): OrbKeepOut {
+  out.x = x;
+  out.y = y;
+  out.z = z;
+  out.r = r;
+  return out;
+}
+
 /** Angular size (radians) of the orb's full extent seen from `position`, for an orb centre at `centre`. */
 export function orbAngularSize(position: Vec3, centre: Vec3): number {
   const d = hyp(position[0] - centre[0], position[1] - centre[1], position[2] - centre[2]);

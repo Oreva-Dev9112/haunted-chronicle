@@ -1,4 +1,5 @@
 import { hyp } from "./hyp";
+import { INK_OUT_LUMA } from "./cartoon";
 // Pure face layout, patch geometry and lighting rule for Citizen faces (task 23.16). No three or
 // React imports, so it runs in node tests. Allocation-free where it runs every frame.
 import { FACE_SURFACE_OUT, bodySurfaceDistance, facePlacement, newFaceSpot, type BodyFrame, type FaceSpot } from "./walking";
@@ -9,20 +10,24 @@ import { FACE_SURFACE_OUT, bodySurfaceDistance, facePlacement, newFaceSpot, type
  * `angularSize` is the arc the patch spans, in radians, both ways (a share of the ball's surface).
  */
 export const FACE_LAYOUT = {
-  /** Arc the patch spans (radians). The previous card spanned 0.84 rad (0.42 height over 0.5 height radius); 1.3 times that. */
-  angularSize: 1.092,
-  /** Eyes: centre x (+- this), centre y (a little below the middle), radius of the open eye. */
-  eyeX: 0.3,
+  /**
+   * Arc the patch spans (radians). The card before 23.16 spanned 0.84 rad (0.42 height over 0.5 height radius), 23.16
+   * made it 1.092 rad (1.3 times), and the cartoon faces of 23.23 cover the middle of the ball at 1.4 rad (about 1.67 times).
+   */
+  angularSize: 1.4,
+  /** Eyes: centre x (+- this), centre y (a little below the middle), half width and half height of the oval (taller than wide). */
+  eyeX: 0.23,
   eyeY: -0.02,
-  eyeRadius: 0.09,
-  /** Smile: centre y, full width and stroke thickness. */
-  mouthY: -0.2,
-  mouthWidth: 0.3,
-  mouthThickness: 0.075,
+  eyeRadius: 0.1,
+  eyeHalfHeight: 0.14,
+  /** Mouth: centre y, full width and stroke thickness. */
+  mouthY: -0.21,
+  mouthWidth: 0.24,
+  mouthThickness: 0.06,
   /** Cheeks: centre x (+- this, under the outer eye corner), centre y, radius. */
-  cheekX: 0.38,
-  cheekY: -0.12,
-  cheekRadius: 0.055,
+  cheekX: 0.36,
+  cheekY: -0.13,
+  cheekRadius: 0.06,
 } as const;
 
 /** Grid segments of the patch, each way. */
@@ -181,8 +186,8 @@ export const luma = (r: number, g: number, b: number): number => 0.2126 * r + 0.
 /** Face marks may be this many times the body's albedo luminance in Cozy (bright and clear) and never more than the body's at night. */
 export const FACE_COZY_CAP = 1.4;
 export const FACE_NIGHT_CAP = 1;
-/** Linear luminance of the dark ink (#3a2218) used for eyes and mouth. */
-export const INK_LUMA = luma(0.0423, 0.016, 0.0091);
+/** Linear luminance of the dark ink (#14101a) used for eyes, mouth and the outline. The face shader paints it unlit, so lights, fog and the caps above never lift it. */
+export const INK_LUMA = INK_OUT_LUMA;
 
 export const faceCap = (night: boolean): number => (night ? FACE_NIGHT_CAP : FACE_COZY_CAP);
 

@@ -5,6 +5,8 @@ import { getDawn } from "../state/dawnStore";
 import { readRainOverride } from "../state/rainOverride";
 import { startStormClock, stormActive, stormElapsedMs } from "../state/storm";
 import { emitThunder, getStormFrame, setRainLevel, stormDirector } from "../state/stormFx";
+import { orbCommands, queueClear, queuePush, stampCommands } from "../state/orbCommands";
+import { landDueSick } from "./stormSick";
 import { rainTarget, rainWithDawn, stepRain, wetness } from "./rainMath";
 import { MAX_SICK_STRIKES_PER_UPDATE, clearStormFrame, detectNewlySick, thunderDelayMs, thunderLoudness, type Strike } from "./strikes";
 import { setRoofWetness } from "./wet";
@@ -14,7 +16,8 @@ import { tileToWorld } from "./tiles";
  * Drives the cursed storm once per animation frame (mount it before the components that read the shared
  * storm frame). It only reads the VillageViewModel:
  * - the shown rain level eases toward `rainTarget(view)` (the cursed view's sick count) and fades with the dawn;
- * - a Citizen that went healthy -> sick between two Cursed views asks for a strike at that house;
+ * - a Citizen that went healthy -> sick between two Cursed views is queued for the Chronicler orb (task 23.24), which flies to
+ *   the house and zaps it; the strike lands as the zap ends, or at SICK_DEADLINE_MS if the orb has not got there;
  * - random strikes follow the seeded schedule, sooner in heavy rain;
  * - everything goes through the director's flash-rate cap.
  * In the Cozy view or once finished the frame stays empty and the rain level is 0.
@@ -29,6 +32,8 @@ export function StormFx({ view, reducedMotion, radius }: { view: VillageViewMode
   housesRef.current = houses;
   const prev = useRef<VillageViewModel | null>(null);
   const pending = useRef<string[]>([]);
+  /** Strikes landed this frame (reused). */
+  const landed = useMemo<Strike[]>(() => new Array<Strike>(MAX_SICK_STRIKES_PER_UPDATE * 4), []);
   const shown = useRef(0);
   // Localhost-only checking flag (`?rain=`): null everywhere else and in the demo build.
   const override = useMemo(readRainOverride, []);
@@ -46,8 +51,9 @@ export function StormFx({ view, reducedMotion, radius }: { view: VillageViewMode
   const thunder = (s: Strike, now: number) =>
     emitThunder({ seed: stormDirector.seed, index: s.id, delaySec: Math.max(0, (s.flashAt[0]! - now) / 1000) + thunderDelayMs(s.dist) / 1000, loudness: thunderLoudness(s.dist) });
 
-  useFrame((_, dt) => {
+  useFrame((st, dt) => {
     const l = live.current;
+    const frameMs = st.clock.elapsedTime * 1000;
     // Rain: eases toward the view's target; the Cozy view is always dry.
     shown.current = l.night ? stepRain(shown.current, rainTarget(l.view, override), Math.min(dt, 0.1) * 1000) : 0;
     const level = rainWithDawn(shown.current, getDawn());
@@ -63,16 +69,15 @@ export function StormFx({ view, reducedMotion, radius }: { view: VillageViewMode
     if (!l.active) {
       clearStormFrame(frame);
       stormDirector.idle(now);
+      queueClear(orbCommands.sick);
       return;
     }
+    // Newly sick houses wait for the orb's zap; the lightning is requested when it lands (or after the deadline).
     const queue = pending.current;
-    while (queue.length > 0) {
-      const path = queue.shift()!;
-      const at = housesRef.current.get(path);
-      if (!at) continue;
-      const s = stormDirector.requestSick(now, path, at[0], at[1]);
-      if (s) thunder(s, now);
-    }
+    while (queue.length > 0) queuePush(orbCommands.sick, queue.shift()!, frameMs);
+    stampCommands(orbCommands, frameMs);
+    const nLanded = landDueSick(orbCommands, frameMs, now, housesRef.current, stormDirector, landed);
+    for (let i = 0; i < nLanded; i++) thunder(landed[i]!, now);
     const s = stormDirector.tick(now, level, 2 * l.radius);
     if (s) thunder(s, now);
     stormDirector.sample(now, l.reducedMotion, frame);

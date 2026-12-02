@@ -2,6 +2,17 @@ import { useEffect, useState } from "react";
 import type { Phase } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { createWorldFeed, type WorldFeedState } from "./worldFeed";
+import { pushFocus } from "./orbCommands";
+
+/** Pure: the file path of a `focus` server-sent event (`{ path, atMs }`), or null when the data is not that. */
+export function parseFocusEvent(data: string): string | null {
+  try {
+    const body = JSON.parse(data) as { path?: unknown };
+    return typeof body.path === "string" && body.path.length > 0 && body.path.length <= 512 ? body.path : null;
+  } catch {
+    return null;
+  }
+}
 export interface WorldStream {
   connected: boolean;
   projectName: string | null;
@@ -30,6 +41,11 @@ export function useWorldStream(url = "/api/events"): WorldStream {
     source.addEventListener("world", (ev) => {
       const next = feed.accept((ev as MessageEvent<string>).data);
       if (next) setState(next);
+    });
+    // Cosmetic: the MCP server asks the Chronicler orb to spotlight a file. Nothing is kept or sent back; the orb drops it in Cozy.
+    source.addEventListener("focus", (ev) => {
+      const path = parseFocusEvent((ev as MessageEvent<string>).data);
+      if (path !== null) pushFocus(path);
     });
     return () => source.close();
   }, [url]);

@@ -95,6 +95,54 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
+// ---- POST /api/focus (cosmetic, task 23.24) -------------------------------------------------------
+
+/** Largest `/api/focus` body, longest path and the rate limit (requests accepted per second). */
+export const FOCUS_MAX_BODY_BYTES = 2048;
+export const FOCUS_MAX_PATH = 512;
+export const FOCUS_MAX_PER_SECOND = 5;
+
+/** SSE message of a focus request. A separate event type from `world`: never part of World_State or `/api/state`. */
+export function focusMessage(path: string, atMs: number): string {
+  return `event: focus\ndata: ${JSON.stringify({ path, atMs })}\n\n`;
+}
+
+/**
+ * Pure: the project-relative path of a `/api/focus` body, or null when the body is not JSON of the form
+ * `{ "path": "<non-empty string, 512 chars or fewer, relative, no .. segments>" }`.
+ */
+export function parseFocusBody(text: string): string | null {
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
+  const path = (body as { path?: unknown }).path;
+  if (typeof path !== "string" || path.length === 0 || path.length > FOCUS_MAX_PATH) return null;
+  if (path.startsWith("/") || path.includes("\\") || path.includes("\0")) return null;
+  if (path.split("/").some((seg) => seg === ".." || seg === "")) return null;
+  return path;
+}
+
+/** Reads a request body up to `max` bytes; null when it is larger (the rest is discarded). */
+function readBody(req: IncomingMessage, max: number): Promise<string | null> {
+  return new Promise((done) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let over = false;
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > max) over = true;
+      else chunks.push(c);
+    });
+    req.on("end", () => done(over ? null : Buffer.concat(chunks).toString("utf8")));
+    req.on("error", () => done(null));
+    req.resume();
+  });
+}
+
 function drain(req: IncomingMessage): Promise<void> {
   return new Promise((done) => {
     req.on("data", () => {});
@@ -150,6 +198,9 @@ function createHandler(opts: HttpOptions, getPort: () => number) {
   const { hub, webRoot } = opts;
   const now = opts.now ?? Date.now;
   const token = opts.token ?? createToken();
+  // Open `/api/events` connections, for the cosmetic `focus` event.
+  const focusClients = new Set<(text: string) => void>();
+  const focusTimes: number[] = [];
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     // Reject foreign Host headers (DNS rebinding) on every route, before routing (req 23.9).
     // Only `127.0.0.1:<port>` and `localhost:<port>` pass; a missing Host fails too.
@@ -188,6 +239,10 @@ function createHandler(opts: HttpOptions, getPort: () => number) {
       const message = (world: WorldState): string =>
         worldMessage(hub.projectName, world, finishGate(hub.getSnapshot(), world).ok);
       const send = skipRepeats((text) => res.write(text));
+      const sendFocus = (text: string): void => {
+        res.write(text);
+      };
+      focusClients.add(sendFocus);
       send(message(hub.getWorld()));
       const unsubscribe = hub.subscribe((world) => {
         send(message(world));
@@ -196,6 +251,7 @@ function createHandler(opts: HttpOptions, getPort: () => number) {
       beat.unref();
       const cleanup = (): void => {
         clearInterval(beat);
+        focusClients.delete(sendFocus);
         unsubscribe();
       };
       req.on("close", cleanup);
@@ -223,6 +279,47 @@ function createHandler(opts: HttpOptions, getPort: () => number) {
       }
       const gate = finishGate(hub.getSnapshot(), hub.getWorld());
       sendJson(res, 200, { finished: hub.getWorld().finished, canFinish: gate.ok });
+      return;
+    }
+
+    // Cosmetic only: the orb spotlights a file for a few seconds. Needs a same-origin request (a valid Host, checked above,
+    // and an Origin equal to this server), no token. Sets nothing, saves nothing, and is not part of `/api/state`.
+    if (url.pathname === "/api/focus") {
+      if (method !== "POST") {
+        res.writeHead(405, { allow: "POST" });
+        res.end();
+        return;
+      }
+      const origin = req.headers.origin;
+      if (origin !== `http://127.0.0.1:${port}` && origin !== `http://localhost:${port}`) {
+        await drain(req);
+        sendJson(res, 403, { error: "forbidden" });
+        return;
+      }
+      const text = await readBody(req, FOCUS_MAX_BODY_BYTES);
+      if (text === null) {
+        res.writeHead(413, { "content-type": "application/json; charset=utf-8", connection: "close" });
+        res.end(JSON.stringify({ error: "too_large" }));
+        return;
+      }
+      const path = parseFocusBody(text);
+      const known = path !== null && (hub.getSnapshot().files.some((f) => f.path === path) || hub.getWorld().tombstones.some((t) => t.path === path));
+      if (path === null || !known) {
+        sendJson(res, 400, { error: "bad_request" });
+        return;
+      }
+      const at = now();
+      while (focusTimes.length > 0 && at - focusTimes[0]! >= 1000) focusTimes.shift();
+      if (focusTimes.length >= FOCUS_MAX_PER_SECOND) {
+        res.writeHead(429, { "content-type": "application/json; charset=utf-8", "retry-after": "1" });
+        res.end(JSON.stringify({ error: "rate_limited" }));
+        return;
+      }
+      focusTimes.push(at);
+      const message = focusMessage(path, at);
+      for (const send of focusClients) send(message);
+      res.writeHead(204, { "cache-control": "no-store" });
+      res.end();
       return;
     }
 

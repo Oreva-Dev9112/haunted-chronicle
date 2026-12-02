@@ -61,6 +61,11 @@ export function hauntingItems(state: Pick<StateResponse, "snapshot" | "world">):
   }));
 }
 
+/** The file the orb spotlights for `whats_haunting`: the first Sickness_Source with a path, else the first problem with a path. Null when none. */
+export function rootCausePath(problems: readonly Pick<Problem, "kind" | "path">[]): string | null {
+  const source = problems.find((p) => p.kind === "sickness_source" && p.path !== null);
+  return source?.path ?? problems.find((p) => p.path !== null)?.path ?? null;
+}
 function location(item: HauntingItem): string {
   const path = item.path ?? "(project)";
   return item.line === null ? path : `${path}:${item.line}`;
@@ -133,6 +138,9 @@ export function registerTools(server: McpServer, client: VillageClient): void {
       try {
         const state = await client.getState();
         const items = hauntingItems(state);
+        // Cosmetic only (the orb flies to the root cause): its failure never changes the answer.
+        const focus = rootCausePath(deriveProblems(state.snapshot, state.world));
+        if (focus !== null) await client.postFocus(focus);
         const optionalUntickedTasks = optionalUntickedCount(state.snapshot);
         return {
           content: [{ type: "text", text: formatHaunting(items, optionalUntickedTasks) }],

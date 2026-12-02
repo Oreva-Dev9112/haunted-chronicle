@@ -1863,6 +1863,30 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796165419131
       }
+    ],
+    "23.23 Cartoon citizens and expressions": [
+      {
+        "executionId": "96c80c25-ca06-4b85-96a0-de52b48b1f29",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796165790777
+      },
+      {
+        "executionId": "96c80c25-ca06-4b85-96a0-de52b48b1f29",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796168310210
+      }
+    ],
+    "23.24 The Chronicler orb watches the village": [
+      {
+        "executionId": "96c80c25-ca06-4b85-96a0-de52b48b1f29",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796168310560
+      },
+      {
+        "executionId": "96c80c25-ca06-4b85-96a0-de52b48b1f29",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796196729890
+      }
     ]
   }
 }

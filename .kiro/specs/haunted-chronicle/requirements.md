@@ -326,6 +326,7 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.hau
 10. IF the Snapshot has no problems, THEN THE MCP_Server SHALL return an empty list from `whats_haunting`.
 11. WHEN the MCP_Server starts, THE MCP_Server SHALL ensure that exactly one village server is running for the Project, as specified in Requirement 23.
 12. WHILE the Phase is `cozy`, THE MCP_Server SHALL answer `whats_haunting` and `world_status` from the real World_State, including real Sickness_Sources, secret findings, and unticked Tasks, regardless of the View_Mode.
+13. WHEN `whats_haunting` finds problems, THE MCP_Server SHALL post the path of the first Sickness_Source (else of the first problem with a path) to `POST /api/focus` on the village server, and THE village server SHALL accept it only with a valid Host and an `Origin` equal to `http://127.0.0.1:<port>` or `http://localhost:<port>` (403 otherwise), validate the body (400 for an unknown path, a `..` segment or bad JSON; 413 above 2 KB; 405 for other methods; at most 5 per second), answer 204 and send an SSE event `focus` that the Chronicler orb uses to spotlight that file for 5 seconds; the request is cosmetic only: it is never saved, never part of `world` or `/api/state`, needs no token, never changes the World_State, and a failed post never changes the `whats_haunting` result.
 
 ### Requirement 17: Director mode
 

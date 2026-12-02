@@ -28,6 +28,8 @@ export const PING_TIMEOUT_MS = 500;
 export const POLL_MS = 200;
 export const START_WAIT_MS = 10_000;
 export const STATE_TIMEOUT_MS = 3_000;
+/** Bound on the cosmetic `POST /api/focus` (task 23.24). */
+export const FOCUS_TIMEOUT_MS = 500;
 /** Upper bound on an `/api/state` body; a larger reply is treated as malformed. */
 export const MAX_STATE_BYTES = 64 * 1024 * 1024;
 
@@ -271,6 +273,30 @@ export class VillageClient {
       this.deps.log(err.message);
       const retryPort = await this.ensureServer();
       return this.fetchStateFrom(retryPort);
+    }
+  }
+  /**
+   * Cosmetic: asks the village server to spotlight `path` with the Chronicler orb (`POST /api/focus`). The client is not a
+   * browser, so it sets the same-origin `Origin` header itself. Never sends the finish token. Bounded by FOCUS_TIMEOUT_MS;
+   * a failure is logged to stderr and never thrown. Returns whether the server accepted it (204).
+   */
+  async postFocus(path: string): Promise<boolean> {
+    try {
+      const port = await this.ensureServer();
+      const res = await this.deps.fetch(`http://127.0.0.1:${port}/api/focus`, {
+        method: "POST",
+        signal: AbortSignal.timeout(FOCUS_TIMEOUT_MS),
+        headers: { origin: `http://127.0.0.1:${port}`, "content-type": "application/json" },
+        body: JSON.stringify({ path }),
+      });
+      if (res.status !== 204) {
+        this.deps.log(`focus request was not accepted (HTTP ${res.status})`);
+        return false;
+      }
+      return true;
+    } catch (err) {
+      this.deps.log(`focus request failed: ${err instanceof Error ? err.message : String(err)}`);
+      return false;
     }
   }
 }

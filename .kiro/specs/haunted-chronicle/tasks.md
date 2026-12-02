@@ -747,6 +747,15 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - _Requirements: 6.5_
     - Result: 60 fps on High was not reachable on this Mac's Intel UHD 630 (the GPU is the bottleneck at about 14.5 ms per frame; measured 44 fps at 1536x1152 by the user, 43-45 fps at 1920x1080 and 56 fps at 1536x1152 in the agent's interleaved runs; no freezes over 125 ms after load). Allocation fell from about 120 MB/s to 7-10 MB/s, but a heap sawtooth of about 9-13 MB remains
 
+  - [x] 23.23 Cartoon citizens and expressions
+    - Citizens get two-tone toon shading with one small soft highlight, a bold dark ink outline (about 2-3 px at default zoom, one instanced draw, fully dark at night), bigger simple faces (solid dark oval eyes with a tiny catch-light, a small clear mouth) and a soft round contact shadow; Cozy: gentle smile with pink cheeks; Cursed healthy: scared (wide eyes, small pupils, wobbly "o" mouth, sweat drop), glancing up when the orb passes and flinching at every lightning strike; Sick: green-grey tint with a faint red pulsing rim, droopy half-closed eyes, a frown, a slow limp; reduced motion: no trembling, flinching or flicker; anything new is instanced
+    - _Requirements: 6.3, 7.10, 10.12, 18.1_
+
+  - [x] 23.24 The Chronicler orb watches the village
+    - Cursed only: the orb roams at about twice house height on a slow wandering path outside the camera keep-out; every 8-15 s it stares at a random Citizen with a narrow pale beam for 2-3 s while that Citizen freezes and trembles; it zaps a newly sick house with a short red beam within about 2 s before the lightning lands, touches a healed Citizen with a soft gold beam, hovers over a new Tombstone, and returns to the castle and dims on "It is finished"
+    - When `whats_haunting` runs, the MCP_Server posts the root-cause path to a same-origin `POST /api/focus`; the server sends it over SSE and the orb spotlights that file for 5 s; cosmetic only, nothing saved; low tier draws no beams; reduced motion has no beam flicker
+    - _Requirements: 7.10, 15.5, 16.1, 18.1, 23.9_
+
 - [x] 24. Steering files
   - [x] 24.1 Create the product steering file
     - Create `.kiro/steering/product.md`: what Haunted Chronicle is, who it is for (the intro line of requirement 7.9), the cozy to cursed story, the rule that only the user declares the project finished, and the rule that the world never lies; describe only behaviour that exists in the code at this point
@@ -875,6 +884,8 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 6212, "tasks": ["23.19"] },
     { "id": 6213, "tasks": ["23.20", "23.21"] },
     { "id": 6214, "tasks": ["23.22"] },
+    { "id": 6215, "tasks": ["23.23"] },
+    { "id": 6216, "tasks": ["23.24"] },
     { "id": 63, "tasks": ["24.1", "24.2", "24.3"] },
     { "id": 64, "tasks": ["25.1"] },
     { "id": 65, "tasks": ["25.2"] },

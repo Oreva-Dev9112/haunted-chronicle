@@ -46,6 +46,7 @@ import {
   guardCamera,
   islandRadiusOf,
   orbKeepOut,
+  orbKeepOutAt,
   type CameraObstacle,
   type OrbKeepOut,
 } from "./camera";
@@ -57,6 +58,7 @@ import { AdaptiveQuality } from "./AdaptiveQuality";
 import { PageVisibility } from "./PageVisibility";
 import { WarmupDriver } from "./Warmup";
 import { WARM_DONE, nextWarmStep, warmViewFor } from "./warmupPlan";
+import { getOrbWatch } from "../state/orbWatch";
 import { resetStormClock } from "../state/storm";
 import { resetStormFx } from "../state/stormFx";
 import { loadingPresentation } from "../state/loading";
@@ -188,7 +190,7 @@ function Island({
       <CursedMarkers view={view} />
       <Scenery view={view} />
       <Bats view={view} reducedMotion={reducedMotion} quality={quality} />
-      <ChroniclerOrb view={view} reducedMotion={reducedMotion} />
+      <ChroniclerOrb view={view} reducedMotion={reducedMotion} quality={quality} />
       <CastleCrows view={view} />
       <AmbientLife view={view} budget={budget} reducedMotion={reducedMotion} />
       {view.ambience === "night" && <GroundFog view={view} quality={quality} radius={radius} reduced={reducedMotion} share={share} />}
@@ -217,18 +219,23 @@ function Island({
 
 /**
  * Runs after the orbit controls, focus glide and Director_Mode each frame: keeps the orbit target on
- * the ground plane (panning cannot sink it) and lifts the camera out of any model and above the grass.
+ * the ground plane (panning cannot sink it), lifts the camera out of any model and above the grass, and keeps it outside
+ * the keep-out sphere of the orb wherever the orb is now.
  */
 function CameraGuard({ controls, obstacles, orb }: { controls: React.RefObject<OrbitControlsImpl | null>; obstacles: CameraObstacle[]; orb: OrbKeepOut }) {
   const camera = useThree((st) => st.camera);
+  // The keep-out sphere follows the orb (task 23.24): one object, rewritten from the shared orb position every frame.
+  const live = useMemo<OrbKeepOut>(() => ({ x: orb.x, y: orb.y, z: orb.z, r: orb.r }), [orb]);
   useFrame(() => {
+    const at = getOrbWatch();
+    orbKeepOutAt(at.x, at.y, at.z, orb.r, live);
     const c = controls.current;
     if (c && c.target.y < 0) {
       camera.position.y -= c.target.y;
       c.target.y = 0;
     }
     const p = camera.position;
-    const [x, y, z] = guardCamera([p.x, p.y, p.z], obstacles, orb);
+    const [x, y, z] = guardCamera([p.x, p.y, p.z], obstacles, live);
     if (x !== p.x || y !== p.y || z !== p.z) {
       p.set(x, y, z);
       // Orbit, focus glide and Director_Mode aimed the camera before this ran: aim it again.

@@ -65,6 +65,9 @@ export function drawGroups(view: VillageViewModel, partsOf: (model: number) => n
   out.push(g("water", 1 + parts(SCENERY_MODELS.water), false, true), g("shoreline", 1, false, true));
   // Citizens: bodies, shadow blobs and all faces are one draw each (the faces are drawn by the face pass).
   out.push(g("citizen-bodies", view.citizens.length > 0 ? 1 : 0, true, true), g("citizen-shadow-blobs", view.citizens.length > 0 ? 1 : 0, false, false));
+  // The ink outline (task 23.23): one more instanced draw on every tier, on the bodies' matrices. It writes no depth and
+  // casts no shadow, so the shadow and normal passes never draw it; the low tier's generic hulls skip bodies and it.
+  out.push(g("citizen-outline", view.citizens.length > 0 ? 1 : 0, false, false));
   const faces = view.citizens.length > 0 ? 1 : 0;
   out.push(g("citizen-faces", faces, false, false));
   // Sky: clouds (one group per cloud per part), cozy cloud shadows (one draw), the moon at night, the bolt pool.
@@ -98,6 +101,8 @@ export function drawGroups(view: VillageViewModel, partsOf: (model: number) => n
     out.push(g("castle-crows", 1, false, false));
     if (view.castle.whiteEyes) out.push(g("castle-eyes", 2, false, true));
     if (view.chronicler) out.push(g("chronicler-orb", 4, false, true));
+    // The one beam mesh (task 23.24): additive, transparent, no depth write, no shadow, so neither the shadow nor the normal pass draws it.
+    if (view.chronicler && tier !== "low" && tier !== "off") out.push(g("chronicler-beam", 1, false, false));
     if (buildGlows(view).some((x) => x.kind === "freed")) out.push(g("district-glow-discs", 1, false, false));
   } else if (buildGlows(view).some((x) => x.kind === "freed")) out.push(g("district-glow-discs", 1, false, false));
   return out.filter((x) => x.calls > 0);
@@ -109,7 +114,7 @@ export interface DrawBudget {
   shadow: number;
   /** SSAO normal pass: the opaque groups again. */
   normal: number;
-  /** Outline hulls of the low tier: a back-face copy of every instanced group. */
+  /** Outline hulls of the low tier: a back-face copy of every instanced group (the citizens have their own outline). */
   hulls: number;
   post: number;
   total: number;
@@ -125,7 +130,7 @@ export function drawCallBudget(view: VillageViewModel, tier: QualityTier, partsO
   const main = sum((x) => !(composer && x.name === "citizen-faces"));
   const shadow = sum((x) => x.shadow);
   const normal = flags.ssao ? sum((x) => x.normal) : 0;
-  const hulls = flags.outline === "hull" ? sum((x) => x.normal && x.name !== "citizen-faces") : 0;
+  const hulls = flags.outline === "hull" ? sum((x) => x.normal && x.name !== "citizen-faces" && x.name !== "citizen-bodies") : 0;
   const post = composer
     ? POST_CALLS.faces + POST_CALLS.effects + (flags.ssao ? POST_CALLS.ssao : 0) + (flags.bloom ? POST_CALLS.bloom : 0) + (flags.tiltShift ? POST_CALLS.tiltShift : 0)
     : 0;

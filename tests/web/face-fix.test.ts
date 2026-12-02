@@ -42,9 +42,10 @@ const L = FACE_LAYOUT;
 const arc = (share: number): number => share * L.angularSize;
 
 describe("face patch size and shape", () => {
-  it("is about 1.3 times the previous face angular size", () => {
-    expect(L.angularSize / OLD_CARD_ANGLE).toBeGreaterThan(1.27);
-    expect(L.angularSize / OLD_CARD_ANGLE).toBeLessThan(1.33);
+  it("is about 1.67 times the card of 23.15 (1.4 rad; was 1.3 times, 1.092 rad, until the cartoon faces of 23.23)", () => {
+    expect(L.angularSize).toBe(1.4);
+    expect(L.angularSize / OLD_CARD_ANGLE).toBeGreaterThan(1.62);
+    expect(L.angularSize / OLD_CARD_ANGLE).toBeLessThan(1.7);
     const grid = facePatchGrid();
     let widest = 0;
     for (let k = 0; k < grid.positions.length; k += 3) {
