@@ -29,3 +29,4 @@ File paths and code words may appear in the Evidence_Line only, never in the sto
 - "You left a key under the mat of {subject}. I saw you. Something always finds it."
 - "{subject} forgot its secret. Stones remember longer than you do."
 - "A task of {subject} is done. One small corner grew lighter. I am very good at waiting."
+- "You touched {subject}, and the sky went black. The bells of Nevermerge rang once. I opened my book." (the curse on the first tracked-file change)

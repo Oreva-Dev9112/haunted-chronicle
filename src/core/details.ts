@@ -159,17 +159,19 @@ export function lineList(lines: readonly number[]): string {
 
 export interface CardCitizen {
   path: string;
+  /** The citizen's generated name, the card heading. */
+  name: string;
   /** The Cursed_View's sick and gravestone flags; always false in the Cozy_View. */
   redTint?: boolean;
   gravestone?: boolean;
 }
 
 /**
- * Lines of a citizen's hover card: the file name (the heading), its path, the state, then the import counts.
+ * Lines of a citizen's hover card: the citizen's name (the heading), the file path, the state, then the import counts.
  * The Cozy_View always says "Healthy": it never shows sickness or a secret, whatever `details` holds.
  */
 export function citizenCardLines(mode: ViewMode, citizen: CardCitizen, details: CitizenDetail | undefined): string[] {
-  const out = [baseName(citizen.path), citizen.path];
+  const out = [citizen.name, citizen.path];
   const state: string[] = [];
   if (mode === "cursed") {
     if (citizen.redTint) {

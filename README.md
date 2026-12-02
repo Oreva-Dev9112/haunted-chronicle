@@ -75,7 +75,7 @@ The project was built from a spec in [`.kiro/specs/haunted-chronicle/`](.kiro/sp
 
 - `requirements.md`: 24 requirements.
 - `design.md`: the architecture and the numbered correctness properties.
-- `tasks.md`: 26 top-level tasks (25 ticked; the final checkpoint is still open) and 160 sub-tasks. Of the sub-tasks, 130 are ticked, 29 are optional test tasks marked with `*` and left unticked, and 1 is still open (23.20, performance).
+- `tasks.md`: 26 top-level tasks (all ticked) and 161 sub-tasks. Of the sub-tasks, 131 are ticked, 29 are optional test tasks marked with `*` and left unticked, and 1 is still open (23.20, performance).
 
 Other Kiro files, all under [`.kiro/`](.kiro/):
 

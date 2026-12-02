@@ -5,7 +5,7 @@ import { HANDWRITTEN_FONT, parchmentCard } from "./theme";
 const SICK_INK = "#8b1a1a";
 
 /**
- * Hover card of a citizen: a parchment card with the file name as its heading, then the path, the state and
+ * Hover card of a citizen: a parchment card with the citizen's name as its heading, then the file path, the state and
  * the import counts. The text comes from `citizenCardLines`; the Cozy_View always reads "Healthy". Mounted by the
  * scene only while a citizen is hovered or selected, so it adds no per-frame work.
  */

@@ -798,7 +798,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Create `tests/readme.test.ts`: every repository path in backticks in `README.md` exists, every subcommand listed is registered in `src/cli/index.ts`, and the section names the steering, hook, and MCP files only if they exist
     - _Requirements: 1.1_
 
-- [ ] 26. Final checkpoint - Ensure all tests pass
+- [x] 26. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes

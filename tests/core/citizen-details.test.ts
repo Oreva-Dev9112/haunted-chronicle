@@ -112,11 +112,11 @@ describe("wire form", () => {
 });
 
 describe("citizenCardLines", () => {
-  const cit = (path: string, extra: object = {}) => ({ path, redTint: false, gravestone: false, ...extra });
+  const cit = (path: string, extra: object = {}) => ({ path, name: "Cedric Juniper", redTint: false, gravestone: false, ...extra });
   const det = (extra: object = {}) => ({ imports: 3, importedBy: 2, ...extra });
 
   it("Cursed: healthy", () => {
-    expect(citizenCardLines("cursed", cit("src/rain.ts"), det())).toEqual(["rain.ts", "src/rain.ts", "Healthy", "Imports 3 · Imported by 2"]);
+    expect(citizenCardLines("cursed", cit("src/rain.ts"), det())).toEqual(["Cedric Juniper", "src/rain.ts", "Healthy", "Imports 3 · Imported by 2"]);
   });
 
   it("Cursed: sick source with a line, without a line, and the test itself", () => {
@@ -140,7 +140,7 @@ describe("citizenCardLines", () => {
   it("Cursed: sick and secret both show, and missing details fall back to the flags", () => {
     const both = citizenCardLines("cursed", cit("a.ts", { redTint: true, gravestone: true }), det({ sick: { kind: "caught", from: "b.ts" }, secretLines: [4] }));
     expect(both.slice(2, 4)).toEqual(["Sick: caught it from b.ts", "Secret buried here, line 4"]);
-    expect(citizenCardLines("cursed", cit("a.ts", { redTint: true, gravestone: true }), undefined)).toEqual(["a.ts", "a.ts", "Sick", "Secret buried here"]);
+    expect(citizenCardLines("cursed", cit("a.ts", { redTint: true, gravestone: true }), undefined)).toEqual(["Cedric Juniper", "a.ts", "Sick", "Secret buried here"]);
   });
 
   it("Cursed: details of a citizen the view does not show as sick or buried are not shown", () => {
@@ -149,7 +149,7 @@ describe("citizenCardLines", () => {
 
   it("Cozy: always Healthy, with the counts, whatever the details say", () => {
     const lines = citizenCardLines("cozy", cit("src/a.ts", { redTint: true, gravestone: true }), det({ sick: { kind: "source", testFile: "t.test.ts", line: 2 }, secretLines: [3] }));
-    expect(lines).toEqual(["a.ts", "src/a.ts", "Healthy", "Imports 3 · Imported by 2"]);
+    expect(lines).toEqual(["Cedric Juniper", "src/a.ts", "Healthy", "Imports 3 · Imported by 2"]);
     expect(lines.join(" ")).not.toMatch(/sick|secret|failing|caught|buried/i);
   });
 });

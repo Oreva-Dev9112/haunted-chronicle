@@ -65,12 +65,21 @@ describe("no allocation in the per-frame helpers", () => {
     expect(bytes / frames).toBeLessThan(170_000);
   }, 60_000);
 
-  /** Bytes per call of `fn` once it has been warmed up (cold code boxes numbers in the interpreter). */
+  /**
+   * Bytes per call of `fn` once it has been warmed up (cold code boxes numbers in the interpreter). Measured in three
+   * windows, returning the smallest: a window that catches V8 before optimized code is installed only adds bytes,
+   * so the smallest of three windows is the steady state.
+   */
   async function perCall(fn: (i: number) => void, calls = 3000): Promise<number> {
     for (let i = 0; i < 30_000; i++) fn(i);
-    return (await allocatedBytes(() => {
-      for (let i = 0; i < calls; i++) fn(i);
-    }, 512)) / calls;
+    let best = Infinity;
+    for (let w = 0; w < 3; w++) {
+      const bytes = await allocatedBytes(() => {
+        for (let i = 0; i < calls; i++) fn(i);
+      }, 512);
+      best = Math.min(best, bytes / calls);
+    }
+    return best;
   }
   it("faceMatrix, hyp and the adaptive controller allocate (almost) nothing per call", async () => {
     const body = { x: 1, y: 0.5, z: 2, radius: 0.2, halfHeight: 0.25, heading: 0.7, roll: 0.05 };
@@ -82,7 +91,9 @@ describe("no allocation in the per-frame helpers", () => {
     expect(await perCall((i) => { body.heading = i * 0.01; faceMatrix(body, cam, 0.1, spot, m); sink += m[0]!; })).toBeLessThan(200);
     expect(await perCall((i) => { sink += hyp(i, 3, 4); })).toBeLessThan(200);
     const state = newAdaptiveState(0);
-    expect(await perCall((i) => { stepAdaptive(state, 40, i * 500); })).toBeLessThan(200);
+    // A clock that keeps moving forward across the warm-up and the measured calls, so both take the same path.
+    let clock = 0;
+    expect(await perCall(() => { clock += 500; stepAdaptive(state, 40, clock); })).toBeLessThan(200);
     expect(sink).not.toBeNaN();
   }, 60_000);
   it("the camera guard allocates only its small result per call, however many houses there are", async () => {

@@ -59,11 +59,11 @@ describe("StatsCard", () => {
 });
 
 describe("CitizenCard", () => {
-  it("is a parchment tooltip with the file name as its heading", () => {
+  it("is a parchment tooltip with the citizen's name as its heading", () => {
     const view = cursedView(world, "p", details);
     const a = view.citizens.find((c) => c.path === "a.ts")!;
     const el = render(createElement(CitizenCard, { mode: "cursed", citizen: a, details: view.details["a.ts"] }));
-    expect(el.querySelector('[role="tooltip"] h3')?.textContent).toBe("a.ts");
+    expect(el.querySelector('[role="tooltip"] h3')?.textContent).toBe(a.name);
     expect(el.textContent).toContain("Sick: failing test a.test.ts, line 8");
     expect(el.textContent).toContain("Imports 0 · Imported by 1");
   });
