@@ -51,6 +51,7 @@ import {
   type CameraObstacle,
   type OrbKeepOut,
 } from "./camera";
+import { installArrowPan } from "./arrowPan";
 import { CameraFocus } from "./CameraFocus";
 import { DirectorRig } from "./camera/DirectorMode";
 import { useReducedMotion } from "../state/reducedMotion";
@@ -214,12 +215,40 @@ function Island({
       />
       <ShadowDepthClasses />
       <PostFx tier={quality} degrade={degrade} ambience={view.ambience} fitDistance={fit.distance} controls={controls} />
-      <OrbitControls ref={controls} enabled={!directing} minDistance={MIN_CAMERA_DISTANCE} maxDistance={fit.distance * 2} maxPolarAngle={MAX_POLAR_ANGLE} />
+      <OrbitControls ref={controls} {...orbitControlsProps(directing, fit.distance)} />
+      <ArrowPan controls={controls} directing={directing} />
       <CameraFocus controls={controls} reducedMotion={reducedMotion} />
       <DirectorRig active={directing} view={view} fitDistance={fit.distance} controls={controls} reducedMotion={reducedMotion} onDone={onDirectorDone} />
       <CameraGuard controls={controls} obstacles={obstacles} orb={orb} />
     </group>
   );
+}
+
+/**
+ * The props given to OrbitControls; everything else is the library default (zoom speed 1, wheel and pinch zoom,
+ * left-drag rotates, Shift-drag pans, screen-space panning, no damping). Pinned by tests/web/camera-controls.test.tsx.
+ */
+export function orbitControlsProps(directing: boolean, fitDistance: number) {
+  return { enabled: !directing, minDistance: MIN_CAMERA_DISTANCE, maxDistance: fitDistance * 2, maxPolarAngle: MAX_POLAR_ANGLE };
+}
+
+/** Arrow keys pan the camera (task 29.1); off while typing and during Director_Mode. */
+function ArrowPan({ controls, directing }: { controls: React.RefObject<OrbitControlsImpl | null>; directing: boolean }) {
+  const camera = useThree((st) => st.camera);
+  const height = useThree((st) => st.size.height);
+  const latest = useRef({ directing, height });
+  latest.current = { directing, height };
+  useEffect(
+    () =>
+      installArrowPan(window, () => ({
+        controls: controls.current,
+        camera: camera as THREE.PerspectiveCamera,
+        directing: latest.current.directing,
+        viewportHeight: latest.current.height,
+      })),
+    [camera, controls],
+  );
+  return null;
 }
 
 /**

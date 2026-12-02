@@ -21,6 +21,7 @@ import { createStormAudio } from "../audio/storm";
 import { JinxOverlay } from "./JinxOverlay";
 import { IntroOverlay } from "./IntroOverlay";
 import { useIntro } from "../state/intro";
+import { ControlsHint } from "./ControlsHint";
 import { Toggles } from "./Toggles";
 import { ChroniclePanel } from "./ChroniclePanel";
 import { FinishedBanner } from "./FinishedBanner";
@@ -103,6 +104,7 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
         {children}
         <Toggles mode={mode} onMode={setMode} quality={quality.tier} qualityLabel={quality.label} onQuality={quality.setCap} sound={sound} onSound={onSound} reducedMotion={reduced} onReducedMotion={setReducedMotion} onDirector={startDirector} />
       </div>
+      {view && <ControlsHint directing={directing} reducedMotion={reduced} lifted={phase === "cozy"} />}
       {directing && <Letterbox />}
     </>
   );

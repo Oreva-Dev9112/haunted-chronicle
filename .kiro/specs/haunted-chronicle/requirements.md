@@ -144,6 +144,10 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.hau
 7. THE Village SHALL provide zoom in and zoom out buttons.
 8. THE Village SHALL show a stats card with the Project name, the File_Node count, the District count, and, in the Cursed_View only, the Freed District count out of the total and the Graves count (dead files plus files with a Gravestone).
 9. THE Village SHALL provide a Cozy and Cursed toggle, labelled "Preview" as the first item of the Settings menu, that sets the View_Mode, and THE toggle SHALL NOT change the Phase or the World_State (see Requirements 7 and 8). The top bar SHALL hold only the Director and Settings buttons.
+10. WHEN the user presses an arrow key, THE Village SHALL pan the camera, except WHILE keyboard focus is in a text field, select or other editable element, and except WHILE Director_Mode is active.
+11. WHEN the Village page loads, THE Village SHALL show a controls hint in the bottom-left corner, in the app's handwritten font, reading "Drag to turn · Shift-drag to move · Scroll or pinch to zoom · Arrows to move", and SHALL fade it out after 8 seconds.
+12. WHEN the user hovers or focuses the small "?" button in the bottom-left corner, THE Village SHALL show the controls hint again.
+13. THE Village SHALL keep the mouse wheel and trackpad pinch as zoom, and THE camera SHALL stay within the existing camera guard limits (minimum and maximum distance, ground clearance, and the orb keep-out) for every control.
 
 ### Requirement 7: Cozy welcome
 

@@ -2084,6 +2084,39 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796250448897
       }
+    ],
+    "29.1 Arrow keys pan the camera": [
+      {
+        "executionId": "d3fa0c92-c3cd-45ed-9955-a90314e83bcd",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796251428849
+      },
+      {
+        "executionId": "d3fa0c92-c3cd-45ed-9955-a90314e83bcd",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796251750727
+      }
+    ],
+    "29.2 Controls hint": [
+      {
+        "executionId": "d3fa0c92-c3cd-45ed-9955-a90314e83bcd",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796251751592
+      }
+    ],
+    "29.3 Write tests for the camera controls": [
+      {
+        "executionId": "d3fa0c92-c3cd-45ed-9955-a90314e83bcd",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796251753226
+      }
+    ],
+    "29. Camera controls for trackpads": [
+      {
+        "executionId": "d3fa0c92-c3cd-45ed-9955-a90314e83bcd",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796251753572
+      }
     ]
   }
 }

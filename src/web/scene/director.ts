@@ -233,12 +233,16 @@ export function directorFrame(shots: readonly Shot[], start: Pose, elapsedMs: nu
   return { index: shots.length, pose: prev, done: true };
 }
 
+/** True when a key event's target is a text field, select or editable element (single keys must not act there). */
+export function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as { tagName?: string; isContentEditable?: boolean } | null;
+  const tag = el?.tagName?.toUpperCase();
+  return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || el?.isContentEditable === true;
+}
+
 /** True when a keydown should start Director_Mode: plain D, not typed into a form field (req 17.1). */
 export function isDirectorStartKey(e: Pick<KeyboardEvent, "key" | "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "repeat" | "target">): boolean {
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return false;
   if (e.key !== "d" && e.key !== "D") return false;
-  const el = e.target as { tagName?: string; isContentEditable?: boolean } | null;
-  const tag = el?.tagName?.toUpperCase();
-  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || el?.isContentEditable) return false;
-  return true;
+  return !isTypingTarget(e.target);
 }

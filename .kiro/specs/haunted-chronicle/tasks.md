@@ -847,6 +847,19 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Update the face-atlas pins on purpose (`ATLAS_GRID`, `FACE_TEXTURE_LIMIT`, cell offsets); test the pure blink timing for the per-mood ranges and determinism from the seed; cover no blink under Reduced_Motion or under the stare; confirm the draw budget is unchanged; add an allocation test if any per-frame code changes
     - _Requirements: 26.1, 26.2, 26.3, 26.4, 26.5, 26.6_
 
+- [x] 29. Camera controls for trackpads
+  - [x] 29.1 Arrow keys pan the camera
+    - Use OrbitControls key events on the window so arrow keys pan; ignore them while focus is in a text field, select or editable element, and while Director_Mode is active; the camera guard limits still apply
+    - _Requirements: 6.10, 6.13_
+
+  - [x] 29.2 Controls hint
+    - A small hint in the bottom-left corner in the handwritten font: "Drag to turn · Shift-drag to move · Scroll or pinch to zoom · Arrows to move"; it fades after 8 s and returns while the small "?" button is hovered or focused; hidden during Director_Mode; respects Reduced_Motion (no fade animation)
+    - _Requirements: 6.11, 6.12_
+
+  - [x] 29.3 Write tests for the camera controls
+    - The exact hint text, the fade after 8 s and the "?" button bringing it back; arrow-key gating (no pan in a text field or during Director_Mode); the mouse wheel still zooms and nothing else in the controls changed (same OrbitControls settings and guard limits)
+    - _Requirements: 6.10, 6.11, 6.12, 6.13_
+
 ## Notes
 
 - Tasks marked with `*` are optional tests and can be skipped for a faster MVP; implementation tasks are required
@@ -961,7 +974,9 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 72, "tasks": ["28.1", "28.2"] },
     { "id": 73, "tasks": ["28.3"] },
     { "id": 74, "tasks": ["28.4", "28.5"] },
-    { "id": 75, "tasks": ["28.6"] }
+    { "id": 75, "tasks": ["28.6"] },
+    { "id": 76, "tasks": ["29.1", "29.2"] },
+    { "id": 77, "tasks": ["29.3"] }
   ]
 }
 ```
