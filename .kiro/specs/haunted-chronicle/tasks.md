@@ -781,14 +781,14 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Create `.kiro/steering/structure.md`: the real directory layout (`src/core`, `src/server`, `src/mcp`, `src/cli`, `src/web`, `src/demo`, `tests`), which modules may import which, the core purity rule, and the test file naming for property tests
     - _Requirements: 1.1_
 
-- [ ] 25. README
-  - [ ] 25.1 Write the README usage sections
+- [x] 25. README
+  - [x] 25.1 Write the README usage sections
     - Read the existing `README.md`, keep its licence and credits links (`LICENSE`, `CREDITS.md`), and rewrite it with: what Haunted Chronicle is; the line "For people building with AI agents who lose track of what the agent broke, what's unfinished and what's risky."; how to run it (`npx github:Oreva-Dev9112/haunted-chronicle`, `npm link`, `init`, `start`, `mcp`, `hook`, `record`); how to see the demo
     - State the demo status truthfully: link the GitHub Pages address `https://oreva-dev9112.github.io/haunted-chronicle/` and say it plays a placeholder recording unless `src/demo/recording.json` is a real recording; include a short "Recording the demo" section with `haunted-chronicle record --out src/demo/recording.json`
     - Mention only commands, files, and features that exist in the repository
     - _Requirements: 1.1, 1.5, 16.8, 19.9_
 
-  - [ ] 25.2 Write the "How I used Kiro" section
+  - [x] 25.2 Write the "How I used Kiro" section
     - Add to `README.md`: the spec in `.kiro/specs/haunted-chronicle` (requirements, design, tasks), the steering files in `.kiro/steering`, the prompt hook in `.kiro/hooks/haunted-chronicle.json` created by `init`, and the MCP server in `.kiro/settings/mcp.json` with its `whats_haunting`, `world_status`, and `declare_finished` tools; each claim names the file that backs it
     - _Requirements: 8.1, 16.1_
 
