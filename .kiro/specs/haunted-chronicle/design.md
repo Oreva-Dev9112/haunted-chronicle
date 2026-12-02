@@ -491,6 +491,17 @@ States: `idle`, `pendingRun(dueAtMs)`, `running(startedAtMs)`, `runningWithFollo
 
 `snapshot.ts` exports `printSnapshot(s) -> string` (`JSON.stringify` of a canonicalized, key-sorted structure) and `parseSnapshot(json) -> Snapshot | { error: string }`, validating required fields and reporting the first invalid field by name (req 20.1–20.4). `recording.ts` follows the same pattern and additionally rejects a frame list whose `atMs` values decrease (req 19.8). `api.ts` exports `parseStateResponse`, which the MCP client uses to reject malformed server replies without throwing.
 
+### Creatures of the fever (req 25)
+
+Spiders and bats over Sick houses are presentation only, driven by the Cursed_View. The Village keeps a page-memory map from Citizen path to the time it was first seen Sick in this page; a reload restarts the count at 1, which is acceptable because the creatures are cosmetic and never stored.
+
+- Spider count: a pure `spiderCount(sickForMs, tier)` gives 1, plus 1 per 20 s, at most 6, halved on Low (at least 1). Placement is a pure, seeded function of the house model's walls and roof (measured from the kit footprint and height tables), so spiders keep their spots between frames.
+- Scatter: when a Citizen heals in the Cursed_View, its spiders run outward and down off the house and fade within 1.5 s, then their slots free up.
+- Bats: the existing bat instanced mesh gets extra slots that circle above each Sick house, 2 or 3 per house by seed, at most 24 in total, halved on Low.
+- Draws: all spiders are one `InstancedMesh` in a render class; the bats over houses reuse the existing bat mesh. At most 2 extra draw calls in total, inside the draw-call budget.
+- Per frame: instance matrices are written in place with preallocated scratch objects, so nothing is allocated inside `useFrame`.
+- Gates: nothing in Cozy, nothing while Finished. Reduced_Motion: spiders sit still, bats over houses hover without circling, healed spiders vanish at once.
+
 ## Concealment: Cozy_View vs. Cursed_View, and the Reveal
 
 `view.ts` exports two pure projections from `WorldState` to a `VillageViewModel` (the only shape the `scene/` components read):

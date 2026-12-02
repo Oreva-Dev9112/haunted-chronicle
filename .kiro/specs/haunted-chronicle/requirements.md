@@ -451,6 +451,21 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.hau
 9. WHEN a file is renamed, THE World_Engine SHALL emit a "citizen died" Event for the old path and a "citizen born" Event for the new path.
 10. THE World_Engine SHALL emit no "citizen born" or "citizen died" Event for a File_Node that enters or leaves the 300-file window of Requirement 2.5 without being created or deleted.
 
+### Requirement 25: Creatures of the fever
+
+**User Story:** As a developer, I want creatures to gather on sick houses, so that I can see at a glance which code has been sick for a long time.
+
+#### Acceptance Criteria
+
+1. WHILE the View_Mode is Cursed and a Citizen is Sick, THE Village SHALL show spiders crawling on the walls and roof of that Citizen's house: 1 spider when the Citizen turns Sick, 1 more for every 20 seconds it stays Sick as observed by the Village, and at most 6.
+2. WHEN a Sick Citizen heals and the View_Mode is Cursed, THE Village SHALL make that house's spiders scatter and vanish within about 1.5 seconds.
+3. WHILE the View_Mode is Cursed and a Citizen is Sick, THE Village SHALL show 2 to 3 bats circling above that Citizen's house, with at most 24 such bats in the whole Village.
+4. WHILE the View_Mode is Cozy, THE Village SHALL show no spiders and no bats over houses.
+5. WHILE the Finished flag is set, THE Village SHALL show no spiders and no bats over houses.
+6. WHILE the render quality tier is Low, THE Village SHALL show half the spiders and half the bats over houses, rounded down and with at least 1 spider on each Sick house.
+7. WHILE Reduced_Motion is enabled, THE Village SHALL show the spiders sitting still and the bats over houses not circling, and SHALL make healed houses' spiders disappear without scattering.
+8. THE Village SHALL derive spiders and bats over houses only from the Cursed_View, and THE creatures SHALL never change the World_State.
+
 ## Correctness Property Candidates
 
 These are candidates for property-based tests using Vitest with fast-check. Each applies to pure logic over generated Snapshots.

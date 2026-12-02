@@ -14,6 +14,7 @@ import { batFlight } from "../state/dawn";
 import { getStartle } from "../state/startle";
 import { batBurstAmount, batBurstOffset, batsStartled, newOffset } from "./startle";
 import { getDawn, useDawnSelector } from "../state/dawnStore";
+import { fillHouseBats, houseBatPlan, type HouseBat } from "./creatures";
 
 export interface BatParams {
   /** Angular speed in radians per second. */
@@ -60,7 +61,7 @@ function batMaterial(flapHz: number): THREE.MeshBasicMaterial {
   return m;
 }
 
-function Flock({ count, params, islandRadius, scale }: { count: number; params: BatParams; islandRadius: number; scale: number }) {
+function Flock({ count, houseBats, reduced, params, islandRadius, scale }: { count: number; houseBats: readonly HouseBat[]; reduced: boolean; params: BatParams; islandRadius: number; scale: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   const material = useMemo(() => batMaterial(params.flapHz), [params.flapHz]);
   useEffect(() => () => material.dispose(), [material]);
@@ -101,9 +102,12 @@ function Flock({ count, params, islandRadius, scale }: { count: number; params: 
       work.m.compose(work.p, work.q, work.s);
       mesh.setMatrixAt(i, work.m);
     }
+    // The bats circling low over Sick houses (task 27.3) share this mesh: instances after the castle flock.
+    fillHouseBats(houseBats, t, reduced, work.cam[0], work.cam[1], work.cam[2], mesh.instanceMatrix.array as Float32Array, count);
     mesh.instanceMatrix.needsUpdate = true;
   });
-  return <instancedMesh key={count} ref={ref} name="bats" args={[GEOMETRY, material, count]} frustumCulled={false} />;
+  const total = count + houseBats.length;
+  return <instancedMesh key={total} ref={ref} name="bats" args={[GEOMETRY, material, total]} frustumCulled={false} />;
 }
 
 /**
@@ -118,6 +122,8 @@ export function Bats({ view, reducedMotion, quality = "high" }: { view: VillageV
   const scale = islandScale(islandRadius);
   const here = useDawnSelector((d) => batFlight(d).present);
   const count = batCount(quality, reduced);
-  if (!view.bats || !here || count === 0) return null;
-  return <Flock count={count} params={NORMAL_BATS} islandRadius={islandRadius} scale={scale} />;
+  // Over Sick houses (Cursed_View only, none once finished): 2 or 3 per house, at most 24, half on Low. They stay with reduced motion (hovering).
+  const houseBats = useMemo(() => houseBatPlan(view, quality), [view, quality]);
+  if (!view.bats || !here || (count === 0 && houseBats.length === 0)) return null;
+  return <Flock count={count} houseBats={houseBats} reduced={reduced} params={NORMAL_BATS} islandRadius={islandRadius} scale={scale} />;
 }

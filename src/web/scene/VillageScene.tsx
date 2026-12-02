@@ -58,6 +58,7 @@ import { degradeParticleShare, pixelRatioFor, type DegradeLevel, type QualityTie
 import { AdaptiveQuality } from "./AdaptiveQuality";
 import { PageVisibility } from "./PageVisibility";
 import { WarmupDriver } from "./Warmup";
+import { Spiders } from "./Spiders";
 import { WARM_DONE, nextWarmStep, warmViewFor } from "./warmupPlan";
 import { getOrbWatch } from "../state/orbWatch";
 import { resetStormClock } from "../state/storm";
@@ -191,6 +192,7 @@ function Island({
       <CursedMarkers view={view} />
       <Scenery view={view} />
       <Bats view={view} reducedMotion={reducedMotion} quality={quality} />
+      <Spiders view={view} quality={quality} reducedMotion={reducedMotion} />
       <ChroniclerOrb view={view} reducedMotion={reducedMotion} quality={quality} />
       <CastleCrows view={view} />
       <AmbientLife view={view} budget={budget} reducedMotion={reducedMotion} />

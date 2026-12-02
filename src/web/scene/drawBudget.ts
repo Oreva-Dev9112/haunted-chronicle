@@ -16,6 +16,7 @@ import { CLOUD_MODELS, CLOUD_SLOTS } from "./Sky";
 import { MAX_BOLTS } from "./strikes";
 import { ambientEffects, particleBudget } from "./lifeMath";
 import { islandRadiusOf } from "./camera";
+import { creaturesShown } from "./creatures";
 import { effectiveFlags, type DegradeLevel, type QualityTier } from "../state/quality";
 
 export interface DrawGroup {
@@ -82,7 +83,8 @@ export function drawGroups(view: VillageViewModel, partsOf: (model: number) => n
   for (const slot of CLOUD_SLOTS) clouds += parts(CLOUD_MODELS[slot.model]!);
   out.push(g("clouds", clouds, false, false));
   if (!night) out.push(g("cloud-shadow", 1, false, false));
-  if (night) out.push(g("moon", 2, false, true), g("lightning-bolt", MAX_BOLTS, false, false));
+  // The moon is an opaque sphere (in the normal pass) and a transparent halo sprite (skipped there).
+  if (night) out.push(g("moon", 1, false, true), g("moon-halo", 1, false, false), g("lightning-bolt", MAX_BOLTS, false, false));
   // Life: smoke and the flag in both views; the cursed-only kinds in the cursed view.
   const budget = particleBudget(tier, false, degrade >= 3 ? 0.5 : 1);
   const on = ambientEffects(view.ambience);
@@ -107,6 +109,9 @@ export function drawGroups(view: VillageViewModel, partsOf: (model: number) => n
     if (budget.rain > 0) out.push(g("rain-streaks", 1, false, false));
     if (budget.splashes > 0) out.push(g("rain-splashes", 1, false, false));
     if (view.bats && budget.bats > 0) out.push(g("bats", 1, false, false));
+    // Task 27: the spiders on Sick houses are one instanced mesh with a transparent, no-depth-write material: no shadow, and the SSAO normal pass
+    // and the low tier's hull skip it (PostFx.skipsNormalPass), so it is one draw. The bats over Sick houses share the bats mesh above: no draw of their own.
+    if (creaturesShown(view) && view.citizens.some((c) => c.face === "sick")) out.push(g("house-spiders", 1, false, false));
     out.push(g("castle-crows", 1, false, false));
     if (view.castle.whiteEyes) out.push(g("castle-eyes", 2, false, true));
     if (view.chronicler) out.push(g("chronicler-orb", 4, false, true));
@@ -139,7 +144,7 @@ export function drawCallBudget(view: VillageViewModel, tier: QualityTier, partsO
   const main = sum((x) => !(composer && x.name === "citizen-faces"));
   const shadow = sum((x) => x.shadow);
   const normal = flags.ssao ? sum((x) => x.normal) : 0;
-  const hulls = flags.outline === "hull" ? sum((x) => x.normal && x.name !== "citizen-faces" && x.name !== "citizen-bodies") : 0;
+  const hulls = flags.outline === "hull" ? sum((x) => x.normal && x.name !== "citizen-faces" && x.name !== "citizen-bodies" && x.name !== "house-spiders") : 0;
   const post = composer
     ? POST_CALLS.faces + POST_CALLS.effects + (flags.ssao ? POST_CALLS.ssao : 0) + (flags.bloom ? POST_CALLS.bloom : 0) + (flags.tiltShift ? POST_CALLS.tiltShift : 0)
     : 0;

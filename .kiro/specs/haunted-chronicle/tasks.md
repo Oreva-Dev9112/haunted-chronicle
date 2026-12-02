@@ -801,6 +801,27 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
 - [x] 26. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
+- [x] 27. Creatures of the fever
+  - [x] 27.1 Spider model and placement
+    - Build one spider mesh (body, legs) as a single `InstancedMesh` in a render class; place spiders on the walls and roof of a house with a pure, seeded placement function using the measured house footprint and height tables
+    - _Requirements: 25.1, 25.8_
+
+  - [x] 27.2 Spider count and scatter logic
+    - Track in page memory when each Citizen was first seen Sick; pure `spiderCount(sickForMs, tier)`: 1, plus 1 per 20 s, at most 6; on heal in the Cursed_View, spiders scatter and vanish within about 1.5 s
+    - _Requirements: 25.1, 25.2_
+
+  - [x] 27.3 Bats over sick houses
+    - Reuse the existing bat instanced mesh: 2 or 3 bats by seed circle above each Sick house, at most 24 in total
+    - _Requirements: 25.3_
+
+  - [x] 27.4 Gates, quality and reduced motion
+    - No creatures in Cozy or while Finished; Low quality halves spiders (at least 1 per Sick house) and bats; Reduced_Motion: spiders sit still, bats do not circle, healed spiders vanish at once
+    - _Requirements: 25.4, 25.5, 25.6, 25.7_
+
+  - [x] 27.5 Write tests for the creatures
+    - Spider count by time sick, scatter on heal, none in Cozy, none after finish, the 24-bat cap, Low and Reduced_Motion behaviour, at most 2 extra draw calls in the draw-call budget, and an allocation test in the `tests/web/perf-pass2.test.ts` style
+    - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7_
+
 ## Notes
 
 - Tasks marked with `*` are optional tests and can be skipped for a faster MVP; implementation tasks are required
@@ -907,7 +928,11 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 64, "tasks": ["25.1"] },
     { "id": 65, "tasks": ["25.2"] },
     { "id": 66, "tasks": ["25.3"] },
-    { "id": 67, "tasks": ["26"] }
+    { "id": 67, "tasks": ["26"] },
+    { "id": 68, "tasks": ["27.1"] },
+    { "id": 69, "tasks": ["27.2", "27.3"] },
+    { "id": 70, "tasks": ["27.4"] },
+    { "id": 71, "tasks": ["27.5"] }
   ]
 }
 ```
