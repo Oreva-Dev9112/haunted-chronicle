@@ -502,6 +502,14 @@ Spiders and bats over Sick houses are presentation only, driven by the Cursed_Vi
 - Per frame: instance matrices are written in place with preallocated scratch objects, so nothing is allocated inside `useFrame`.
 - Gates: nothing in Cozy, nothing while Finished. Reduced_Motion: spiders sit still, bats over houses hover without circling, healed spiders vanish at once.
 
+### Living eyes (req 26)
+
+- Catchlights: the face atlas cells are redrawn with scared pupils at about 0.55 of the eye radius and a bigger white highlight, and a small highlight on sick eyes; the happy cell keeps its highlight.
+- Closed-eye cells: the atlas gains happy closed (curved lines), scared squeezed shut and sick fully closed cells. The unused praying cell is reused, and `ATLAS_GRID` (square) grows to 3 if more cells are needed.
+- Blink timing lives in the face shader: one time uniform, plus a per-instance blink phase and a per-instance closed-cell UV offset. A pure `blinkState(mood, seed, tMs)` defines the timing (happy slow every 3-6 s, scared double every 1-3 s, sick heavy every 4-7 s) and the shader mirrors it.
+- The per-instance attributes are written only when a Citizen's expression cell changes (the existing `cellOf` branch), never every frame. A per-instance "awake" flag covers the orb's stare and Reduced_Motion, which keep the eyes open. During a strike flinch (`FLINCH_WINDOW_MS`, `flinchStaggerMs`) scared faces show the squeezed cell.
+- Still one face `InstancedMesh`: no extra draw calls and no new per-frame allocations. The glance up toward the orb (`faceLook`) moves the face patch, so it works with closed eyes too.
+
 ## Concealment: Cozy_View vs. Cursed_View, and the Reveal
 
 `view.ts` exports two pure projections from `WorldState` to a `VillageViewModel` (the only shape the `scene/` components read):

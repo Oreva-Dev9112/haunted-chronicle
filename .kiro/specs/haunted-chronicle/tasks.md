@@ -822,6 +822,31 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Spider count by time sick, scatter on heal, none in Cozy, none after finish, the 24-bat cap, Low and Reduced_Motion behaviour, at most 2 extra draw calls in the draw-call budget, and an allocation test in the `tests/web/perf-pass2.test.ts` style
     - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7_
 
+- [x] 28. Living eyes
+  - [x] 28.1 Bigger catchlights
+    - Redraw the scared cell with pupils at about 0.55 of the eye radius and a bigger white highlight, add a small highlight to the sick eyes, keep the happy highlight
+    - _Requirements: 26.1_
+
+  - [x] 28.2 Closed-eye atlas cells
+    - Add happy closed (curved lines), scared squeezed shut and sick fully closed cells; reuse the unused praying cell and grow the square `ATLAS_GRID` to 3 if needed; keep the one face `InstancedMesh`
+    - _Requirements: 26.2, 26.3_
+
+  - [x] 28.3 Shader blink timing by mood
+    - A time uniform plus a per-instance blink phase and closed-cell offset in the face shader, written only when a Citizen's expression cell changes; a pure `blinkState(mood, seed, tMs)` defines the per-mood timing
+    - _Requirements: 26.2_
+
+  - [x] 28.4 Flinch squeeze
+    - During the existing strike flinch (`FLINCH_WINDOW_MS`, `flinchStaggerMs`), scared faces squeeze their eyes shut, then open them again
+    - _Requirements: 26.3_
+
+  - [x] 28.5 No blink under the orb's stare, and reduced motion
+    - The Citizen the orb stares at does not blink; under Reduced_Motion every Citizen's eyes stay open; the glance up toward the orb still works with closed eyes
+    - _Requirements: 26.4, 26.5, 26.6_
+
+  - [x] 28.6 Write tests for living eyes
+    - Update the face-atlas pins on purpose (`ATLAS_GRID`, `FACE_TEXTURE_LIMIT`, cell offsets); test the pure blink timing for the per-mood ranges and determinism from the seed; cover no blink under Reduced_Motion or under the stare; confirm the draw budget is unchanged; add an allocation test if any per-frame code changes
+    - _Requirements: 26.1, 26.2, 26.3, 26.4, 26.5, 26.6_
+
 ## Notes
 
 - Tasks marked with `*` are optional tests and can be skipped for a faster MVP; implementation tasks are required
@@ -932,7 +957,11 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 68, "tasks": ["27.1"] },
     { "id": 69, "tasks": ["27.2", "27.3"] },
     { "id": 70, "tasks": ["27.4"] },
-    { "id": 71, "tasks": ["27.5"] }
+    { "id": 71, "tasks": ["27.5"] },
+    { "id": 72, "tasks": ["28.1", "28.2"] },
+    { "id": 73, "tasks": ["28.3"] },
+    { "id": 74, "tasks": ["28.4", "28.5"] },
+    { "id": 75, "tasks": ["28.6"] }
   ]
 }
 ```

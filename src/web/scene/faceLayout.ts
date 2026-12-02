@@ -30,6 +30,17 @@ export const FACE_LAYOUT = {
   cheekRadius: 0.06,
 } as const;
 
+/**
+ * Eye marks as shares of the eye radius (FACE_LAYOUT.eyeRadius), so the catchlights read at the default camera
+ * distance (task 28.1). Scared pupils were 0.4 of the radius and the highlight 0.112.
+ */
+export const EYE_MARKS = {
+  scaredPupil: 0.55,
+  scaredHighlight: 0.2,
+  sickHighlight: 0.16,
+  happyHighlight: 0.27,
+} as const;
+
 /** Grid segments of the patch, each way. */
 export const FACE_PATCH_SEGMENTS = 14;
 

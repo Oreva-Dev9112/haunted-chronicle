@@ -12,7 +12,7 @@ describe("bodyColor", () => {
       expect(b.lightness / p.lightness).toBeLessThanOrEqual(0.9);
     }
     // Face textures are shared by expression only.
-    expect(FACE_TEXTURE_LIMIT).toBe(4);
+    expect(FACE_TEXTURE_LIMIT).toBe(6);
   });
 });
 

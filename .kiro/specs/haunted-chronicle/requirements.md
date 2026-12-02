@@ -466,6 +466,19 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.hau
 7. WHILE Reduced_Motion is enabled, THE Village SHALL show the spiders sitting still and the bats over houses not circling, and SHALL make healed houses' spiders disappear without scattering.
 8. THE Village SHALL derive spiders and bats over houses only from the Cursed_View, and THE creatures SHALL never change the World_State.
 
+### Requirement 26: Living eyes
+
+**User Story:** As a developer, I want the citizens' eyes to read clearly and blink, so that the village feels alive and their mood shows at the default camera distance.
+
+#### Acceptance Criteria
+
+1. THE Village SHALL draw readable catchlights at the default camera distance: scared faces SHALL have pupils of about 0.55 of the eye radius (instead of 0.4) and a bigger white highlight, sick eyes SHALL have a small highlight, and happy eyes SHALL keep their current highlight.
+2. THE Village SHALL make each Citizen blink on its own rhythm derived from its Citizen_Seed: a happy face SHALL blink slowly every 3 to 6 seconds, a scared face SHALL blink quickly twice every 1 to 3 seconds, and a sick face SHALL blink slowly and heavily every 4 to 7 seconds, closing its half-open eyes fully.
+3. WHEN lightning strikes and the View_Mode is Cursed, THE Village SHALL make scared faces squeeze their eyes shut during the existing flinch (the same `FLINCH_WINDOW_MS` and `flinchStaggerMs`), then open them again.
+4. WHILE the Chronicler orb stares at a Citizen, THE Village SHALL NOT make that Citizen blink.
+5. WHILE Reduced_Motion is enabled, THE Village SHALL keep every Citizen's eyes open.
+6. WHILE a Citizen's eyes are closed, THE Village SHALL still turn the face up toward the orb as it passes (the existing glance up).
+
 ## Correctness Property Candidates
 
 These are candidates for property-based tests using Vitest with fast-check. Each applies to pure logic over generated Snapshots.

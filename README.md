@@ -73,9 +73,9 @@ If the village server is not running, the MCP tools report an error. They do not
 
 The project was built from a spec in [`.kiro/specs/haunted-chronicle/`](.kiro/specs/haunted-chronicle/):
 
-- `requirements.md`: 25 requirements.
+- `requirements.md`: 26 requirements.
 - `design.md`: the architecture and the numbered correctness properties.
-- `tasks.md`: 27 top-level tasks (all ticked) and 166 sub-tasks. Of the sub-tasks, 136 are ticked, 29 are optional test tasks marked with `*` and left unticked, and 1 is still open (23.20, performance).
+- `tasks.md`: 28 top-level tasks (all ticked) and 172 sub-tasks. Of the sub-tasks, 142 are ticked, 29 are optional test tasks marked with `*` and left unticked, and 1 is still open (23.20, performance).
 
 Other Kiro files, all under [`.kiro/`](.kiro/):
 
@@ -86,7 +86,7 @@ Other Kiro files, all under [`.kiro/`](.kiro/):
 - `hooks/haunted-chronicle.json`: the prompt hook described above.
 - `settings/mcp.json`: the MCP server described above.
 
-Tests: 1003 unit and property tests in 114 files (`npm test`), plus 2 end-to-end tests (`npm run test:e2e`). 16 of the files are fast-check property tests named `pNN-*.test.ts`, one design property each.
+Tests: 1016 unit and property tests in 115 files (`npm test`), plus 2 end-to-end tests (`npm run test:e2e`). 16 of the files are fast-check property tests named `pNN-*.test.ts`, one design property each.
 
 ## What you will see
 

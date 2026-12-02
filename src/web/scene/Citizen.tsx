@@ -5,8 +5,9 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { CitizenView, DistrictView, Expression, VillageViewModel } from "@core/view";
 import { FACE_SIZE } from "./sceneMath";
-import { FACE_LAYOUT, faceCap, faceMatrix, facePatchGrid } from "./faceLayout";
-import { ATLAS_CELL_UV, FACE_ATLAS_PX, FACE_CELL_PX, FACE_EXPRESSIONS, cellPixelOrigin, cellUvOffset, expressionCell } from "./faceAtlas";
+import { EYE_MARKS, FACE_LAYOUT, faceCap, faceMatrix, facePatchGrid } from "./faceLayout";
+import { ATLAS_CELL_UV, FACE_ATLAS_PX, FACE_CELLS, FACE_CELL_PX, cellPixelOrigin, cellUvOffset, closedCell, expressionCell, type FaceCell } from "./faceAtlas";
+import { NO_STRIKE_AGE, blinkMood, blinkParams, newBlinkParams } from "./blink";
 import {
   FLINCH_HOP,
   FLINCH_MS,
@@ -77,8 +78,8 @@ export const FACE_RENDER_ORDER = 10;
 const HUE_STEPS = 24;
 const INK = INK_COLOR;
 let atlasTexture: THREE.CanvasTexture | undefined;
-/** Face marks no longer depend on the body colour: four expressions, in one atlas texture (task 23.20). */
-export const FACE_TEXTURE_LIMIT = 4;
+/** Face marks no longer depend on the body colour: three open and three closed-eye cells, in one atlas texture (tasks 23.20, 28.2). */
+export const FACE_TEXTURE_LIMIT = 6;
 
 export { FACE_SIZE };
 
@@ -104,52 +105,71 @@ function oval(g: CanvasRenderingContext2D, x: number, y: number, rx: number, ry:
 }
 
 /**
- * Eyes (task 23.23). Happy: two solid dark ovals, taller than wide, each with a tiny white catch-light up and to the
- * left. Scared: wide white eyes ringed in ink with small dark pupils. Sick: droopy half-closed eyes (the lower half of
- * the oval under a slanted lid line). Praying (no longer shown, kept so the atlas stays four cells): closed arcs.
+ * Eyes (tasks 23.23, 28.1, 28.2). Happy: two solid dark ovals, taller than wide, each with a small white catch-light up and to the
+ * left. Scared: wide white eyes ringed in ink with big dark pupils and a big white highlight. Sick: droopy half-closed eyes (the lower
+ * half of the oval under a slanted lid line) with a small highlight. Closed cells: happy curved lines, scared squeezed shut (chevrons
+ * pointing in), sick fully closed (the slanted lid with a lash curve).
  */
-function eyes(g: CanvasRenderingContext2D, expression: Expression): void {
+function eyes(g: CanvasRenderingContext2D, cell: FaceCell): void {
   const { eyeX, eyeY, eyeRadius, eyeHalfHeight } = FACE_LAYOUT;
   const y = fy(eyeY);
   const rx = fl(eyeRadius);
   const ry = fl(eyeHalfHeight);
+  g.strokeStyle = INK;
+  g.lineCap = "round";
+  g.lineJoin = "round";
   for (const sx of [-eyeX, eyeX]) {
     const x = fx(sx);
-    if (expression === "sick") {
+    const outer = sx < 0 ? -1 : 1;
+    if (cell === "sick") {
       g.fillStyle = INK;
       g.beginPath();
       g.ellipse(x, y, rx, ry * 0.9, 0, 0, Math.PI);
       g.closePath();
       g.fill();
       // The lid: a thick slanted line across the top of the half eye, lower at the outer end.
-      const outer = sx < 0 ? -1 : 1;
-      g.strokeStyle = INK;
       g.lineWidth = fl(0.034);
-      g.lineCap = "round";
       g.beginPath();
       g.moveTo(x + outer * rx * 1.25, y + fl(0.022));
       g.lineTo(x - outer * rx * 1.25, y - fl(0.006));
       g.stroke();
-    } else if (expression === "praying") {
-      g.strokeStyle = INK;
+      disc(g, x - rx * 0.3, y + ry * 0.4, rx * EYE_MARKS.sickHighlight, "#ffffff");
+    } else if (cell === "sickClosed") {
+      // Fully closed: the same slanted lid, thicker, with a small drooping lash curve under it.
       g.lineWidth = fl(0.04);
-      g.lineCap = "round";
+      g.beginPath();
+      g.moveTo(x + outer * rx * 1.25, y + fl(0.022));
+      g.lineTo(x - outer * rx * 1.25, y - fl(0.006));
+      g.stroke();
+      g.lineWidth = fl(0.02);
+      g.beginPath();
+      g.arc(x, y - fl(0.02), rx * 0.95, 0.15 * Math.PI, 0.85 * Math.PI);
+      g.stroke();
+    } else if (cell === "happyClosed") {
+      g.lineWidth = fl(0.04);
       g.beginPath();
       g.arc(x, y + fl(0.03), rx * 0.9, 1.1 * Math.PI, 1.9 * Math.PI);
       g.stroke();
-    } else if (expression === "scared") {
+    } else if (cell === "scaredClosed") {
+      // Squeezed shut: a chevron pointing toward the nose (">" on the left, "<" on the right).
+      g.lineWidth = fl(0.04);
+      g.beginPath();
+      g.moveTo(x + outer * rx * 1.1, y - ry * 0.55);
+      g.lineTo(x - outer * rx * 1.1, y);
+      g.lineTo(x + outer * rx * 1.1, y + ry * 0.55);
+      g.stroke();
+    } else if (cell === "scared") {
       oval(g, x, y, rx * 1.2, ry * 1.12, "#ffffff");
-      g.strokeStyle = INK;
       g.lineWidth = fl(0.02);
       g.beginPath();
       g.ellipse(x, y, rx * 1.2, ry * 1.12, 0, 0, Math.PI * 2);
       g.stroke();
-      const pr = rx * 0.4;
+      const pr = rx * EYE_MARKS.scaredPupil;
       disc(g, x, y + fl(0.005), pr, INK);
-      disc(g, x - pr * 0.35, y - pr * 0.3, pr * 0.28, "#ffffff");
+      disc(g, x - pr * 0.35, y - pr * 0.3, rx * EYE_MARKS.scaredHighlight, "#ffffff");
     } else {
       oval(g, x, y, rx, ry, INK);
-      disc(g, x - rx * 0.32, y - ry * 0.36, rx * 0.27, "#ffffff");
+      disc(g, x - rx * 0.32, y - ry * 0.36, rx * EYE_MARKS.happyHighlight, "#ffffff");
     }
   }
 }
@@ -221,14 +241,15 @@ export function bodyColor(seed: number): { hue: number; saturation: number; ligh
 }
 
 /** Draws one expression's marks (cheeks, eyes, mouth, sweat drop) into the current cell: 0..FACE_TEX on both axes. */
-function drawFace(g: CanvasRenderingContext2D, expression: Expression): void {
-  // Cheeks: pink blush (smile and praying), a queasy green flush when sick, none when scared (pale).
+function drawFace(g: CanvasRenderingContext2D, cell: FaceCell): void {
+  const expression: Expression = cell === "scaredClosed" ? "scared" : cell === "sickClosed" ? "sick" : cell === "happyClosed" ? "happy" : cell;
+  // Cheeks: pink blush (smile), a queasy green flush when sick, none when scared (pale).
   if (expression !== "scared") {
     const cheek = expression === "sick" ? "rgba(120,170,70,0.55)" : "rgba(255,100,125,0.62)";
     disc(g, fx(-FACE_LAYOUT.cheekX), fy(FACE_LAYOUT.cheekY), fl(FACE_LAYOUT.cheekRadius), cheek);
     disc(g, fx(FACE_LAYOUT.cheekX), fy(FACE_LAYOUT.cheekY), fl(FACE_LAYOUT.cheekRadius), cheek);
   }
-  eyes(g, expression);
+  eyes(g, cell);
   mouth(g, expression);
   if (expression === "scared") {
     // Sweat drop beside the right eye.
@@ -248,14 +269,14 @@ function drawFace(g: CanvasRenderingContext2D, expression: Expression): void {
   }
 }
 
-/** The one face atlas: a 2 x 2 grid of the four expressions on a transparent background, for the curved patch. */
+/** The one face atlas: a 3 x 3 grid (six cells used: three open, three closed-eye) on a transparent background, for the curved patch. */
 function faceAtlas(): THREE.CanvasTexture {
   if (atlasTexture) return atlasTexture;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = FACE_ATLAS_PX;
   const g = canvas.getContext("2d");
   if (g) {
-    for (const expression of FACE_EXPRESSIONS) {
+    for (const expression of FACE_CELLS) {
       const o = cellPixelOrigin(expression);
       g.save();
       g.beginPath();
@@ -426,16 +447,28 @@ const FACE_GEOMETRY = faceGeometry();
  * fogged and tone mapped like the body it is never brighter than the body at night and stays bright and
  * clear in Cozy.
  */
-function faceShader(cap: { value: number }): (shader: THREE.WebGLProgramParametersWithUniforms) => void {
+function faceShader(cap: { value: number }, eyes: FaceEyeUniforms): (shader: THREE.WebGLProgramParametersWithUniforms) => void {
   return (shader) => {
     shader.uniforms.uFaceCap = cap;
+    shader.uniforms.uTime = eyes.time;
+    shader.uniforms.uStrikeAge = eyes.strikeAge;
+    shader.uniforms.uStare = eyes.stare;
+    shader.uniforms.uCalm = eyes.calm;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec2 uvOffset;\nattribute vec3 faceBody;\nattribute float faceLook;\nvarying vec3 vFaceBody;")
+      .replace("#include <common>", "#include <common>\nuniform float uTime;\nuniform float uStrikeAge;\nuniform float uStare;\nuniform float uCalm;\nattribute vec2 uvOffset;\nattribute vec3 faceClosed;\nattribute vec4 faceBlink;\nattribute vec3 faceBody;\nattribute float faceLook;\nvarying vec3 vFaceBody;")
       .replace(
         "#include <uv_vertex>",
         `#include <uv_vertex>
 #ifdef USE_MAP
-  vMapUv = vMapUv * ${ATLAS_CELL_UV.toFixed(4)} + uvOffset;
+  // Eyes shut? Mirrors eyesClosed in blink.ts: never under Reduced_Motion (uCalm) or while the orb stares at this face (uStare);
+  // otherwise its own blink (period, phase, close, second close) or, for the scared, the strike squeeze (faceClosed.z = stagger, -1: none).
+  float eyeCycle = mod( uTime + faceBlink.y, faceBlink.x );
+  bool eyeBlink = eyeCycle < faceBlink.z || ( faceBlink.w >= 0.0 && eyeCycle >= faceBlink.w && eyeCycle < faceBlink.w + faceBlink.z );
+  float eyeFlinchAge = uStrikeAge - faceClosed.z;
+  bool eyeSqueeze = faceClosed.z >= 0.0 && eyeFlinchAge > 0.0 && eyeFlinchAge < ${FLINCH_MS.toFixed(1)};
+  bool eyeAwake = uCalm > 0.5 || abs( float( gl_InstanceID ) - uStare ) < 0.5;
+  vec2 cellOffset = ( !eyeAwake && ( eyeBlink || eyeSqueeze ) ) ? faceClosed.xy : uvOffset;
+  vMapUv = vMapUv * ${ATLAS_CELL_UV.toFixed(4)} + cellOffset;
   vMapUv.y -= faceLook * ${(LOOK_UP_SHIFT * ATLAS_CELL_UV).toFixed(5)};
 #endif
   vFaceBody = faceBody;`,
@@ -473,6 +506,13 @@ function faceShader(cap: { value: number }): (shader: THREE.WebGLProgramParamete
 const BLOB_GEOMETRY = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 /** Sick bodies turn a desaturated green-grey (the red now only shows as the faint rim). */
 const SICK_BODY = new THREE.Color("#77906a");
+/** Uniforms the face shader reads for the eyes: time (ms), age of the latest strike (ms), stared instance (-1: none) and calm (1: Reduced_Motion, eyes stay open). */
+interface FaceEyeUniforms {
+  time: { value: number };
+  strikeAge: { value: number };
+  stare: { value: number };
+  calm: { value: number };
+}
 /** Hidden instances keep a tiny, invertible scale so raycasting stays well defined. */
 const HIDDEN_SCALE = 1e-4;
 
@@ -527,6 +567,7 @@ const frame: BodyFrame = { x: 0, y: 0, z: 0, radius: 1, halfHeight: 1, heading: 
 const faceSpot = newFaceSpot();
 const faceM: number[] = new Array<number>(16).fill(0);
 const uvScratch = { u: 0, v: 0 };
+const blinkScratch = newBlinkParams();
 const trem: Tremble = { x: 0, z: 0 };
 const flinch = newFlinch();
 /** A strike older than this (flinch length plus the longest stagger) moves nobody. */
@@ -582,6 +623,10 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
   const faceMesh = useRef<THREE.InstancedMesh>(null);
   const faceCap$ = useMemo(() => ({ value: faceCap(false) }), []);
   const faceAtlasMap = useMemo(faceAtlas, []);
+  const eyeUniforms = useMemo<FaceEyeUniforms>(() => ({ time: { value: 0 }, strikeAge: { value: NO_STRIKE_AGE }, stare: { value: -1 }, calm: { value: reducedMotion ? 1 : 0 } }), []);
+  useLayoutEffect(() => {
+    eyeUniforms.calm.value = reducedMotion ? 1 : 0;
+  }, [reducedMotion, eyeUniforms]);
   const faceMaterial = useMemo(() => {
     const m = new THREE.MeshToonMaterial({
         color: "#ffffff",
@@ -594,14 +639,16 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
       });
-    m.onBeforeCompile = faceShader(faceCap$);
+    m.onBeforeCompile = faceShader(faceCap$, eyeUniforms);
     m.customProgramCacheKey = () => "face-atlas-toon";
     return m;
-  }, [faceAtlasMap, faceCap$]);
+  }, [faceAtlasMap, faceCap$, eyeUniforms]);
   // The patch geometry with the two per-instance attributes (atlas cell offset, body colour), sized to the citizens.
   const faceGeometry = useMemo(() => {
     const g = FACE_GEOMETRY.clone();
     g.setAttribute("uvOffset", new THREE.InstancedBufferAttribute(new Float32Array(view.citizens.length * 2), 2));
+    g.setAttribute("faceClosed", new THREE.InstancedBufferAttribute(new Float32Array(view.citizens.length * 3), 3));
+    g.setAttribute("faceBlink", new THREE.InstancedBufferAttribute(new Float32Array(view.citizens.length * 4), 4));
     g.setAttribute("faceBody", new THREE.InstancedBufferAttribute(new Float32Array(view.citizens.length * 3), 3));
     g.setAttribute("faceLook", new THREE.InstancedBufferAttribute(new Float32Array(view.citizens.length), 1));
     return g;
@@ -761,9 +808,18 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
     const strikeAge = stormNow === null ? Infinity : latestStrikeAge(stormDirector.strikes, stormNow);
     const uvAttr = faceGeometry.getAttribute("uvOffset") as THREE.InstancedBufferAttribute;
     const lookAttr = faceGeometry.getAttribute("faceLook") as THREE.InstancedBufferAttribute;
+    const closedAttr = faceGeometry.getAttribute("faceClosed") as THREE.InstancedBufferAttribute;
+    const blinkAttr = faceGeometry.getAttribute("faceBlink") as THREE.InstancedBufferAttribute;
+    const closedArr = closedAttr.array as Float32Array;
+    const blinkArr = blinkAttr.array as Float32Array;
+    // The only per-frame eye work: three uniform numbers. A stared face keeps its eyes wide open (no blink, no squeeze).
+    eyeUniforms.time.value = t;
+    eyeUniforms.strikeAge.value = view.mode === "cursed" && strikeAge < FLINCH_WINDOW_MS ? strikeAge : NO_STRIKE_AGE;
+    eyeUniforms.stare.value = target;
     const uvArr = uvAttr.array as Float32Array;
     const lookArr = lookAttr.array as Float32Array;
     let uvDirty = false;
+    let eyesDirty = false;
     let lookDirty = false;
     const shown = selected ?? hovered;
     const faceM4 = faceMesh.current;
@@ -783,6 +839,18 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
         uvArr[i * 2] = uvScratch.u;
         uvArr[i * 2 + 1] = uvScratch.v;
         uvDirty = true;
+        // The closed-eye cell, the blink timing and the strike-squeeze stagger go with the cell, never every frame.
+        const mood = blinkMood(expression);
+        cellUvOffset(closedCell(expression), uvScratch);
+        closedArr[i * 3] = uvScratch.u;
+        closedArr[i * 3 + 1] = uvScratch.v;
+        closedArr[i * 3 + 2] = mood === "scared" ? flinchStaggerMs(i) : -1;
+        blinkParams(mood, c.seed, blinkScratch);
+        blinkArr[i * 4] = blinkScratch.periodMs;
+        blinkArr[i * 4 + 1] = blinkScratch.phaseMs;
+        blinkArr[i * 4 + 2] = blinkScratch.closeMs;
+        blinkArr[i * 4 + 3] = blinkScratch.secondMs;
+        eyesDirty = true;
       }
       const scared = expression === "scared";
       let px = reducedMotion ? pose.x : cr.x[i]!;
@@ -853,6 +921,10 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
     body.instanceMatrix.needsUpdate = true;
     blob.instanceMatrix.needsUpdate = true;
     if (uvDirty) uvAttr.needsUpdate = true;
+    if (eyesDirty) {
+      closedAttr.needsUpdate = true;
+      blinkAttr.needsUpdate = true;
+    }
     if (lookDirty) lookAttr.needsUpdate = true;
     if (faceArr && faceM4) faceM4.instanceMatrix.needsUpdate = true;
   });

@@ -2030,6 +2030,60 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796233885126
       }
+    ],
+    "28.1 Bigger catchlights": [
+      {
+        "executionId": "dd47e9cf-638b-4059-bd50-2b620c6416f2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796248995482
+      },
+      {
+        "executionId": "dd47e9cf-638b-4059-bd50-2b620c6416f2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796250443903
+      }
+    ],
+    "28.2 Closed-eye atlas cells": [
+      {
+        "executionId": "dd47e9cf-638b-4059-bd50-2b620c6416f2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796250444775
+      }
+    ],
+    "28.3 Shader blink timing by mood": [
+      {
+        "executionId": "dd47e9cf-638b-4059-bd50-2b620c6416f2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796250445784
+      }
+    ],
+    "28.4 Flinch squeeze": [
+      {
+        "executionId": "dd47e9cf-638b-4059-bd50-2b620c6416f2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796250446712
+      }
+    ],
+    "28.5 No blink under the orb's stare, and reduced motion": [
+      {
+        "executionId": "dd47e9cf-638b-4059-bd50-2b620c6416f2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796250447728
+      }
+    ],
+    "28.6 Write tests for living eyes": [
+      {
+        "executionId": "dd47e9cf-638b-4059-bd50-2b620c6416f2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796250448748
+      }
+    ],
+    "28. Living eyes": [
+      {
+        "executionId": "dd47e9cf-638b-4059-bd50-2b620c6416f2",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796250448897
+      }
     ]
   }
 }
