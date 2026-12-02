@@ -1,0 +1,25 @@
+# CI only. The hosted demo is deployed by Vercel from vercel.json.
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:e2e
+      - run: npm run build
+        env:
+          DEMO_BASE: /
+      - run: npm run check:demo
+        env:
+          DEMO_BASE: /

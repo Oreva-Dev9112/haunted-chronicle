@@ -3,7 +3,7 @@
 > **Placeholder.** `recording.json` in this folder is a one-frame placeholder
 > (project name `PLACEHOLDER - record a real session`, one fake file
 > `PLACEHOLDER.md`). It is not a real session. The hosted demo shows this
-> placeholder until the file is replaced.
+> placeholder until the file is replaced. It is hosted on Vercel at https://haunted-chronicle.vercel.app/.
 
 This placeholder does **not** satisfy requirement 19.2. That requirement stays
 open until a real recording is committed.

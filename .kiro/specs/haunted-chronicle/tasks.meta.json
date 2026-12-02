@@ -1477,7 +1477,7 @@
         "timestamp": 1796043293060
       }
     ],
-    "19. Deploy the demo to GitHub Pages": [
+    "19. Deploy the demo on Vercel": [
       {
         "executionId": "999e5606-03a9-4a00-bd05-b5cc590a9e3a",
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
@@ -1958,6 +1958,18 @@
         "executionId": "796902cb-8d4a-4b72-b83d-ce6b4a68a3d4",
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796217259731
+      }
+    ],
+    "19.7 Vercel only: replace the Pages deploy with CI": [
+      {
+        "executionId": "d4d2584c-36ba-47ae-a7f7-e8dff0c9b87b",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796220706315
+      },
+      {
+        "executionId": "d4d2584c-36ba-47ae-a7f7-e8dff0c9b87b",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796222074428
       }
     ]
   }

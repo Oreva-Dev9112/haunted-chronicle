@@ -5,8 +5,8 @@ import { join } from 'node:path';
 
 const outDir = fileURLToPath(new URL('./dist/demo', import.meta.url));
 
-// Demo-only output tweaks: an empty .nojekyll for GitHub Pages, and no stray .DS_Store from public/.
-function demoPagesOutput(): Plugin {
+// Demo-only output tweak: no stray .DS_Store from public/.
+function demoCleanOutput(): Plugin {
   const removeDsStore = (d: string): void => {
     for (const name of readdirSync(d)) {
       const p = join(d, name);
@@ -15,11 +15,8 @@ function demoPagesOutput(): Plugin {
     }
   };
   return {
-    name: 'demo-pages-output',
+    name: 'demo-clean-output',
     apply: 'build',
-    generateBundle() {
-      this.emitFile({ type: 'asset', fileName: '.nojekyll', source: '' });
-    },
     closeBundle() {
       removeDsStore(outDir);
     },
@@ -29,13 +26,13 @@ function demoPagesOutput(): Plugin {
 export default defineConfig({
   root: fileURLToPath(new URL('./src/demo', import.meta.url)),
   publicDir: fileURLToPath(new URL('./public', import.meta.url)),
-  // GitHub Pages project site: https://oreva-dev9112.github.io/haunted-chronicle/
-  base: process.env.DEMO_BASE || '/haunted-chronicle/',
+  // Hosted on Vercel at https://haunted-chronicle.vercel.app/ (site root).
+  base: process.env.DEMO_BASE || '/',
   resolve: { alias: { '@core': fileURLToPath(new URL('./src/core', import.meta.url)) } },
   // Vercel Web Analytics only on Vercel builds (Vercel sets VERCEL=1); false elsewhere, so the branch is dropped.
   // __HC_DEMO__ is true only here: it removes the localhost-only `?rain=` checking flag (state/rainOverride.ts) from the demo bundle.
   define: { __VERCEL_ANALYTICS__: JSON.stringify(process.env.VERCEL === '1'), __HC_DEMO__: 'true' },
-  plugins: [demoPagesOutput()],
+  plugins: [demoCleanOutput()],
   build: {
     outDir,
     emptyOutDir: true,

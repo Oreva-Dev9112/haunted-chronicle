@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Checks that the demo build only uses URLs under its GitHub Pages base (requirement 19.1).
-// Usage: DEMO_BASE=/haunted-chronicle/ node scripts/check-demo-base.mjs [dir]
+// Checks that the demo build only uses URLs under its base (default `/`, requirement 19.1).
+// Usage: DEMO_BASE=/ node scripts/check-demo-base.mjs [dir]
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const base = process.env.DEMO_BASE || '/haunted-chronicle/';
+const base = process.env.DEMO_BASE || '/';
 const dir = process.argv[2] || 'dist/demo';
 const problems = [];
 
@@ -19,6 +19,8 @@ function walk(d) {
 // Exception: same-origin Vercel Web Analytics, root-relative `/_vercel/insights/...` (Vercel build only).
 const vercelInsights = (url) => url.startsWith('/_vercel/insights/');
 const bad = (url) => url.startsWith('/') && !url.startsWith('//') && !url.startsWith(base) && !vercelInsights(url);
+// Cross-origin: an absolute or protocol-relative URL in an HTML/CSS reference (JS strings are skipped: libraries hold doc links).
+const crossOrigin = (url) => /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(url);
 // In JS, only quoted strings that look like asset paths, to skip regex literals, comments and "/".
 const assetLike = (url) => /^\/\w/.test(url) && /(\.\w+($|[?#])|models\/|assets\/|fonts\/|recording)/.test(url);
 
@@ -37,9 +39,12 @@ for (const file of files.filter((f) => /\.(html|js|css)$/.test(f))) {
     for (const m of text.matchAll(/(["'`])(\/[^"'`\s\\]*)\1/g)) if (assetLike(m[2])) urls.push(m[2]);
   }
   for (const url of new Set(urls)) if (bad(url)) problems.push(`${relative(dir, file)}: ${url}`);
+  if (!file.endsWith('.js')) {
+    for (const url of new Set(urls)) if (crossOrigin(url)) problems.push(`${relative(dir, file)}: cross-origin ${url}`);
+  }
 }
 
-for (const required of ['index.html', '.nojekyll', 'models/kit.glb']) {
+for (const required of ['index.html', 'models/kit.glb']) {
   if (!existsSync(join(dir, required))) problems.push(`missing file: ${required}`);
 }
 

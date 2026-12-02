@@ -2,7 +2,7 @@
 
 ## Overview
 
-The design uses TypeScript throughout, so all tasks use TypeScript. The order follows the main loop: scaffold, Scanner, pure World_Engine, a minimal server plus Village (cozy view, concealment, JINX/Reveal), a Look and feel pass (task 9), sickness and healing visuals, automatic test runs, Chronicle, HTTP API plus hook plus MCP, the `init` command, finish gate, then recording/demo, GitHub Pages deploy, Director_Mode, Reduced_Motion, intro buttons, an automated end-to-end test, steering files, and the README. Test files for each property live in their own file under `tests/` so they can be written in parallel. Sub-tasks marked `*` are optional tests.
+The design uses TypeScript throughout, so all tasks use TypeScript. The order follows the main loop: scaffold, Scanner, pure World_Engine, a minimal server plus Village (cozy view, concealment, JINX/Reveal), a Look and feel pass (task 9), sickness and healing visuals, automatic test runs, Chronicle, HTTP API plus hook plus MCP, the `init` command, finish gate, then recording/demo, Vercel demo hosting, Director_Mode, Reduced_Motion, intro buttons, an automated end-to-end test, steering files, and the README. Test files for each property live in their own file under `tests/` so they can be written in parallel. Sub-tasks marked `*` are optional tests.
 
 ## Tasks
 
@@ -591,10 +591,10 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Add a conditional block that is skipped while the recording is the placeholder (detected by the `PLACEHOLDER` project name) and, once a real recording replaces it, checks the full arc of requirement 19.2: first prompt, test failure, sickness spread, healing, a Gravestone that appears then disappears, last Task ticked, and "It is finished"
     - _Requirements: 19.1, 19.2, 19.6_
 
-- [x] 19. Deploy the demo to GitHub Pages
+- [x] 19. Deploy the demo on Vercel
   - [x] 19.1 Make the demo base-path aware
-    - Create `src/web/assets.ts` with a pure `assetUrl(path, base)` that joins a base such as `/haunted-chronicle/` and a relative path without double slashes; use it for `models/kit.glb` in the kit loader (task 9.10) and for the recording JSON in `src/demo/main.tsx`, with `base` taken from `import.meta.env.BASE_URL`
-    - In `vite.config.demo.ts` read the base from `DEMO_BASE`, defaulting to `/haunted-chronicle/` (the repository is `Oreva-Dev9112/haunted-chronicle`); the live web build keeps base `/`
+    - Create `src/web/assets.ts` with a pure `assetUrl(path, base)` that joins a base such as `/sub/` and a relative path without double slashes; use it for `models/kit.glb` in the kit loader (task 9.10) and for the recording JSON in `src/demo/main.tsx`, with `base` taken from `import.meta.env.BASE_URL`
+    - In `vite.config.demo.ts` read the base from `DEMO_BASE`, defaulting to `/` (the demo is hosted at the root of https://haunted-chronicle.vercel.app/); the live web build also uses base `/`
     - _Requirements: 19.1, 6.1_
 
   - [ ]* 19.2 Write unit tests for `assetUrl`
@@ -603,23 +603,25 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
 
   - [x] 19.3 Add the base-path check script
     - Create `scripts/check-demo-base.mjs`: scan `dist/demo` HTML, JS, and CSS for root-relative URLs that do not start with the base (for example `/models/`, `/assets/`, `/recording`), confirm `dist/demo/models/kit.glb` and the recording JSON exist, and exit non-zero with the offending file and URL
-    - Add the npm script `check:demo` and add an empty `.nojekyll` file to the demo output through `public` or the build step
+    - Add the npm script `check:demo` and remove stray `.DS_Store` files from the demo output
     - _Requirements: 19.1_
 
   - [ ]* 19.4 Write a test for the check script
-    - Create `tests/demo/base-path.test.ts`: a fixture directory with a bad `/models/kit.glb` reference fails the script; a fixture with `/haunted-chronicle/models/kit.glb` passes
+    - Create `tests/demo/base-path.test.ts`: a fixture directory with a bad `/models/kit.glb` reference fails the script; a fixture with `/models/kit.glb` passes
     - _Requirements: 19.1_
 
-  - [x] 19.5 Add the GitHub Actions workflow
-    - Create `.github/workflows/deploy-demo.yml`: triggers on push to `main` and `workflow_dispatch`; top-level `permissions` of `contents: read`, `pages: write`, `id-token: write`; `concurrency` group `pages`
-    - Build job: `actions/checkout`, `actions/setup-node` (Node 20, npm cache), `npm ci`, `npm test`, `npm run build:demo` with `DEMO_BASE=/haunted-chronicle/`, `npm run check:demo`, `actions/configure-pages`, `actions/upload-pages-artifact` with path `dist/demo`
-    - Deploy job: needs the build job, environment `github-pages` with the page URL output, step `actions/deploy-pages`
+  - [x] 19.5 Add the GitHub Actions workflow (superseded by 19.7)
+    - First version: a demo build workflow `.github/workflows/deploy-demo.yml`, replaced by the CI-only `ci.yml` in 19.7
     - _Requirements: 19.1_
 
   - [x] 19.6 Add Vercel hosting for the demo
-    - Add `vercel.json` (install `npm ci`; build `DEMO_BASE=/ npm run build:demo && DEMO_BASE=/ npm run check:demo`; output `dist/demo`; `framework: null`; long cache headers for `kit.glb` and fonts); the GitHub Pages workflow stays as a backup
+    - Add `vercel.json` (install `npm ci`; build `DEMO_BASE=/ npm run build:demo && DEMO_BASE=/ npm run check:demo`; output `dist/demo`; `framework: null`; long cache headers for `kit.glb` and fonts); Vercel is the only host
     - Add Vercel Web Analytics with `@vercel/analytics` `inject()` to the demo only, never the live village; allow same-origin `/_vercel/insights` in the demo network check
     - _Requirements: 19.1, 19.6_
+
+  - [x] 19.7 Vercel only: replace the Pages deploy with CI
+    - Replace `.github/workflows/deploy-demo.yml` with a CI-only workflow `ci.yml` named "CI" (on push and pull request: `npm ci`, `npm test`, `npm run test:e2e`, `npm run build`, `check:demo` with `DEMO_BASE=/`; no Pages permissions or steps); make the demo's default base path `/`; update the spec, design, steering and READMEs to say the demo is hosted on Vercel at `https://haunted-chronicle.vercel.app/`
+    - _Requirements: 19.1_
 
 - [x] 20. Director mode
   - [x] 20.1 Implement Director_Mode
@@ -784,7 +786,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
 - [x] 25. README
   - [x] 25.1 Write the README usage sections
     - Read the existing `README.md`, keep its licence and credits links (`LICENSE`, `CREDITS.md`), and rewrite it with: what Haunted Chronicle is; the line "For people building with AI agents who lose track of what the agent broke, what's unfinished and what's risky."; how to run it (`npx github:Oreva-Dev9112/haunted-chronicle`, `npm link`, `init`, `start`, `mcp`, `hook`, `record`); how to see the demo
-    - State the demo status truthfully: link the GitHub Pages address `https://oreva-dev9112.github.io/haunted-chronicle/` and say it plays a placeholder recording unless `src/demo/recording.json` is a real recording; include a short "Recording the demo" section with `haunted-chronicle record --out src/demo/recording.json`
+    - State the demo status truthfully: link the Vercel address `https://haunted-chronicle.vercel.app/` and say it plays a placeholder recording unless `src/demo/recording.json` is a real recording; include a short "Recording the demo" section with `haunted-chronicle record --out src/demo/recording.json`
     - Mention only commands, files, and features that exist in the repository
     - _Requirements: 1.1, 1.5, 16.8, 19.9_
 
@@ -808,7 +810,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
 - This plan covers design and planning only; start work by opening this file and choosing "Start task" on a task
 - Look and feel (task 9): pure mapper, view model, scenery, and quality controller are tested in Node; the scene is checked by builder smoke tests and by a person comparing the running Village with `tests/visual/CHECKLIST.md`
 - Requirement 19.2 stays open. Task 18.4 ships only a placeholder recording. The user will later record a real session by running the village, working with Kiro through the whole story, and running `haunted-chronicle record --out src/demo/recording.json`, then committing the file; the conditional test in task 18.6 then checks the full arc. This is a follow-up for the user, not an executable task
-- One-time GitHub setting for task 19: in the repository settings, set Pages source to "GitHub Actions"; this is not done by code
+- Task 19: the demo is deployed by Vercel from `vercel.json`; GitHub Actions only runs CI (`.github/workflows/ci.yml`)
 - Task 15.5 uses `--relative` so the committed hook and MCP entries contain no machine-specific paths
 
 ## Task Dependency Graph
@@ -874,7 +876,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 53, "tasks": ["18.4", "18.6"] },
     { "id": 54, "tasks": ["19.1"] },
     { "id": 55, "tasks": ["19.2", "19.3"] },
-    { "id": 56, "tasks": ["19.4", "19.5", "19.6"] },
+    { "id": 56, "tasks": ["19.4", "19.5", "19.6", "19.7"] },
     { "id": 57, "tasks": ["20.1"] },
     { "id": 58, "tasks": ["20.2", "21.1"] },
     { "id": 59, "tasks": ["21.2", "22.1"] },

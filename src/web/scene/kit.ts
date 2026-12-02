@@ -20,7 +20,7 @@ export function sceneKitStatus(kit: Kit): SceneKitStatus {
   return REQUIRED_SCENE_MODELS.every((index) => kit.parts(index).length > 0) ? "ready" : "error";
 }
 
-/** Follows Vite's `base`: "/" for the live Village (`/models/kit.glb`), `DEMO_BASE` for the hosted demo. */
+/** Follows Vite's `base`: "/" for the live Village (`/models/kit.glb`), `DEMO_BASE` (default "/") for the hosted demo. */
 const BASE_URL = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
 export const KIT_URL = assetUrl("models/kit.glb", BASE_URL);
 
