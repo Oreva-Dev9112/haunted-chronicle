@@ -53,7 +53,7 @@ import {
   applyTargetClamp,
   targetLimitRadius,
 } from "./camera";
-import { installArrowPan, type TargetLimit } from "./arrowPan";
+import { installArrowPan, installSwipePan, type TargetLimit } from "./arrowPan";
 import { CameraFocus } from "./CameraFocus";
 import { DirectorRig } from "./camera/DirectorMode";
 import { useReducedMotion } from "../state/reducedMotion";
@@ -248,7 +248,7 @@ export function orbitControlsProps(directing: boolean, fitDistance: number) {
   };
 }
 
-/** Arrow keys pan the camera (task 29.1); off while typing and during Director_Mode. */
+/** Arrow keys and the two-finger swipe pan the camera (tasks 29.1, 29.5); off while typing and during Director_Mode. */
 function ArrowPan({ controls, directing, limit }: { controls: React.RefObject<OrbitControlsImpl | null>; directing: boolean; limit: TargetLimit }) {
   const camera = useThree((st) => st.camera);
   const height = useThree((st) => st.size.height);
@@ -264,6 +264,19 @@ function ArrowPan({ controls, directing, limit }: { controls: React.RefObject<Or
         limit: latest.current.limit,
       })),
     [camera, controls],
+  );
+  // Two-finger swipe (task 29.5): capture phase on the canvas's parent, so it runs before OrbitControls' own wheel listener.
+  const dom = useThree((st) => st.gl.domElement);
+  useEffect(
+    () =>
+      installSwipePan(dom.parentElement ?? dom, dom, () => ({
+        controls: controls.current,
+        camera: camera as THREE.PerspectiveCamera,
+        directing: latest.current.directing,
+        viewportHeight: latest.current.height,
+        limit: latest.current.limit,
+      })),
+    [camera, controls, dom],
   );
   return null;
 }

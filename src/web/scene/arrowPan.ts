@@ -38,17 +38,21 @@ export interface TargetLimit {
   r: number;
 }
 
-/**
- * Moves camera and target together by one key step on the ground plane (req 6.11, 6.12): forward is the camera's view
- * direction flattened to y = 0, right is forward x up. The step is ARROW_PAN_PIXELS of screen travel at the target's
- * distance, so it grows with the camera distance. Camera height never changes. With `limit`, the target is then pulled
- * back inside the disc and the camera moves by the same correction. Returns false when nothing moved.
- */
 export function applyArrowPan(controls: PannableControls, camera: THREE.PerspectiveCamera, key: string, viewportHeight: number, limit?: TargetLimit): boolean {
-  if (!controls.enabled || !controls.enablePan) return false;
   const dx = key === "ArrowLeft" ? -1 : key === "ArrowRight" ? 1 : 0;
   const dz = key === "ArrowUp" ? 1 : key === "ArrowDown" ? -1 : 0;
-  if (dx === 0 && dz === 0) return false;
+  return moveOnGround(controls, camera, dx * ARROW_PAN_PIXELS, dz * ARROW_PAN_PIXELS, viewportHeight, limit);
+}
+
+/**
+ * The one ground move behind the arrow keys and the two-finger swipe (req 6.11, 6.12): moves camera and target together by
+ * `rightPx` sideways and `forwardPx` forward, in screen pixels converted to ground units at the target's distance. Forward is
+ * the camera's view direction flattened to y = 0, right is forward x up. Camera height never changes. With `limit`, the
+ * target is then pulled back inside the disc and the camera moves by the same correction. Returns false when nothing moved.
+ */
+export function moveOnGround(controls: PannableControls, camera: THREE.PerspectiveCamera, rightPx: number, forwardPx: number, viewportHeight: number, limit?: TargetLimit): boolean {
+  if (!controls.enabled || !controls.enablePan) return false;
+  if (rightPx === 0 && forwardPx === 0) return false;
   camera.getWorldDirection(forward);
   forward.y = 0;
   if (forward.lengthSq() < 1e-12) {
@@ -61,13 +65,52 @@ export function applyArrowPan(controls: PannableControls, camera: THREE.Perspect
   forward.normalize();
   side.crossVectors(forward, UP);
   const dist = camera.position.distanceTo(controls.target);
-  const stepLength = ARROW_PAN_PIXELS * ((2 * dist * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(viewportHeight, 1));
-  step.set(0, 0, 0).addScaledVector(forward, dz * stepLength).addScaledVector(side, dx * stepLength);
+  const perPixel = (2 * dist * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(viewportHeight, 1);
+  step.set(0, 0, 0).addScaledVector(forward, forwardPx * perPixel).addScaledVector(side, rightPx * perPixel);
   camera.position.add(step);
   controls.target.add(step);
   if (limit) applyTargetClamp(controls.target, camera.position, limit.cx, limit.cz, limit.r);
   controls.update();
   return true;
+}
+
+export type WheelKind = "zoom" | "pan";
+
+/**
+ * Tells a trackpad two-finger swipe from a zoom wheel event. Ctrl held (Mac trackpad pinch, or Ctrl+wheel) and line or page
+ * `deltaMode` (mouse wheels) zoom. A sideways delta, a fractional `deltaY` or a small one (under 50 px) is a swipe. A whole
+ * `deltaY` of 50 px or more is a mouse wheel notch. Zero on both axes is a (no-op) pan, so it does nothing harmful.
+ */
+export function classifyWheel(e: Pick<WheelEvent, "ctrlKey" | "deltaMode" | "deltaX" | "deltaY">): WheelKind {
+  if (e.ctrlKey || e.deltaMode !== 0) return "zoom";
+  if (e.deltaX !== 0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 50) return "pan";
+  return "zoom";
+}
+
+/**
+ * Registers the swipe handler in the capture phase on `host`, the controls' element or one of its ancestors. A swipe gets
+ * preventDefault (no page scroll) and stopImmediatePropagation (OrbitControls never sees it, so no zoom), then moves on the
+ * ground unless Director_Mode is active. Zoom events pass through untouched. Content follows the fingers: `deltaX` and `deltaY`
+ * already carry the OS scroll direction (the view moves with positive deltas), so +deltaX moves the camera right and +deltaY back.
+ * Only events that target `dom` are handled. Returns the cleanup.
+ */
+export function installSwipePan(
+  host: Pick<EventTarget, "addEventListener" | "removeEventListener">,
+  dom: EventTarget,
+  state: () => { controls: PannableControls | null; camera: THREE.PerspectiveCamera; directing: boolean; viewportHeight: number; limit?: TargetLimit },
+): () => void {
+  const onWheel = (e: Event) => {
+    if (e.target !== dom) return;
+    const ev = e as WheelEvent;
+    if (classifyWheel(ev) !== "pan") return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    const s = state();
+    if (!s.controls || s.directing) return;
+    moveOnGround(s.controls, s.camera, ev.deltaX, -ev.deltaY, s.viewportHeight, s.limit);
+  };
+  host.addEventListener("wheel", onWheel, { capture: true, passive: false });
+  return () => host.removeEventListener("wheel", onWheel, { capture: true });
 }
 
 /** Listens for arrow keys on `win`; calls preventDefault (no page scroll) only when the camera panned. Returns the cleanup. */

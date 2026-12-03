@@ -2139,6 +2139,18 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796256681633
       }
+    ],
+    "29.5 Two-finger swipe moves": [
+      {
+        "executionId": "93f4c213-de19-49f4-aeed-9a6825321cf9",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796257198088
+      },
+      {
+        "executionId": "93f4c213-de19-49f4-aeed-9a6825321cf9",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796257484256
+      }
     ]
   }
 }

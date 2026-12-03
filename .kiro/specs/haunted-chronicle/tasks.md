@@ -853,7 +853,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - _Requirements: 6.11, 6.12, 6.13_
 
   - [x] 29.2 Controls hint
-    - A small hint in the bottom-left corner in the handwritten font (text updated in 29.4); it fades after 8 s and returns while the small "?" button is hovered or focused; hidden during Director_Mode; respects Reduced_Motion (no fade animation)
+    - A small hint in the bottom-left corner in the handwritten font (text updated in 29.4 and 29.5); it fades after 8 s and returns while the small "?" button is hovered or focused; hidden during Director_Mode; respects Reduced_Motion (no fade animation)
     - _Requirements: 6.13_
 
   - [x] 29.3 Write tests for the camera controls
@@ -864,6 +864,13 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - OrbitControls with the default mouse buttons (LEFT ROTATE, MIDDLE DOLLY, RIGHT PAN) and touches (ONE ROTATE, TWO DOLLY_PAN): plain drag turns, Shift-drag or right-drag moves, scroll or pinch zooms; `screenSpacePanning` false so moving stays on the ground plane; damping off. (An earlier version used `MapControls` with drag to move; it was switched back to drag to turn.)
     - Arrow keys move on the ground plane relative to where the camera faces (Up forward, Down back, Left and Right sideways); the orbit target stays clamped to the island radius plus 2 tiles
     - Hint text: "Drag to turn · Shift-drag to move · Scroll or pinch to zoom · Arrows to move"; tests pin the mouse buttons, touches, `screenSpacePanning` false and the hint text, and cover arrow keys on the ground plane and the target clamp
+    - _Requirements: 6.10, 6.11, 6.12, 6.13_
+
+  - [x] 29.5 Two-finger swipe moves
+    - A capture-phase `wheel` listener on the controls' DOM element classifies each event before OrbitControls sees it: Ctrl held (trackpad pinch or Ctrl+wheel) or `deltaMode` not 0 means zoom, passed through; `deltaX` not 0, or a fractional or small `deltaY` (under 50 px), means a trackpad swipe, so `preventDefault`, `stopImmediatePropagation` and move on the ground plane with the arrow-key ground math scaled by `deltaX` and `deltaY`; otherwise (a whole `deltaY` step of 50 px or more) it is a mouse wheel, passed through to zoom
+    - Press-drag still turns; Shift-drag, right-drag and the arrow keys still move; the target clamp, the camera guard and Director_Mode gating (no moving while directing) still apply
+    - Hint text: "Drag to turn · Two-finger swipe or arrows to move · Pinch or scroll wheel to zoom"
+    - Tests: the classifier as a pure function (pinch, mouse notch, line mode, trackpad swipe with and without `deltaX`), pan events never reach OrbitControls, zoom events do, no moving in Director_Mode, and the new hint text
     - _Requirements: 6.10, 6.11, 6.12, 6.13_
 
 ## Notes
@@ -983,7 +990,8 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 75, "tasks": ["28.6"] },
     { "id": 76, "tasks": ["29.1", "29.2"] },
     { "id": 77, "tasks": ["29.3"] },
-    { "id": 78, "tasks": ["29.4"] }
+    { "id": 78, "tasks": ["29.4"] },
+    { "id": 79, "tasks": ["29.5"] }
   ]
 }
 ```

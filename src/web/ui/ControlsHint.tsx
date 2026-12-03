@@ -3,7 +3,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { HANDWRITTEN_FONT, INK, UI_BUTTON_CLASS, parchmentCard } from "./theme";
 
 /** The hint, word for word (middle dots U+00B7). */
-export const CONTROLS_HINT = "Drag to turn · Shift-drag to move · Scroll or pinch to zoom · Arrows to move";
+export const CONTROLS_HINT = "Drag to turn · Two-finger swipe or arrows to move · Pinch or scroll wheel to zoom";
 export const HINT_FADE_AFTER_MS = 8000;
 export const HINT_FADE_MS = 600;
 

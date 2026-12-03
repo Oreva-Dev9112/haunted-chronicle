@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import * as THREE from "three";
 import { OrbitControls } from "three-stdlib";
-import { ARROW_KEYS, arrowPanAllowed, installArrowPan, type PannableControls } from "../../src/web/scene/arrowPan";
+import { ARROW_KEYS, arrowPanAllowed, classifyWheel, installArrowPan, installSwipePan, type PannableControls } from "../../src/web/scene/arrowPan";
 import { orbitControlsProps } from "../../src/web/scene/VillageScene";
 import { MAX_POLAR_ANGLE, MIN_CAMERA_DISTANCE, TARGET_MARGIN_TILES, applyTargetClamp, clampTarget, targetLimitRadius } from "../../src/web/scene/camera";
 import { CONTROLS_HINT, ControlsHint, hintVisible } from "../../src/web/ui/ControlsHint";
@@ -149,7 +149,7 @@ describe("ControlsHint", () => {
 
   it("shows the exact text, fades after 8 s, and the ? button brings it back", () => {
     render();
-    expect(hint()!.textContent).toBe("Drag to turn · Shift-drag to move · Scroll or pinch to zoom · Arrows to move");
+    expect(hint()!.textContent).toBe("Drag to turn · Two-finger swipe or arrows to move · Pinch or scroll wheel to zoom");
     expect(CONTROLS_HINT).toBe(hint()!.textContent);
     act(() => void vi.advanceTimersByTime(7900));
     expect(hint()!.dataset.visible).toBe("true");
@@ -295,5 +295,114 @@ describe("clampTarget", () => {
       applyTargetClamp(t, c, 0, 0, 10);
     }
     expect(t.x).toBeLessThanOrEqual(10.0001);
+  });
+});
+
+describe("classifyWheel", () => {
+  const w = (o: Partial<Parameters<typeof classifyWheel>[0]>) => classifyWheel({ ctrlKey: false, deltaMode: 0, deltaX: 0, deltaY: 0, ...o });
+  it("zooms for pinch, mouse notches and line mode", () => {
+    expect(w({ ctrlKey: true, deltaY: 2.5 })).toBe("zoom");
+    expect(w({ deltaY: 100 })).toBe("zoom");
+    expect(w({ deltaY: -120 })).toBe("zoom");
+    expect(w({ deltaMode: 1, deltaY: 3 })).toBe("zoom");
+    expect(w({ deltaMode: 2, deltaY: 1 })).toBe("zoom");
+  });
+  it("pans for trackpad swipes", () => {
+    expect(w({ deltaY: 4.5 })).toBe("pan");
+    expect(w({ deltaY: 30 })).toBe("pan");
+    expect(w({ deltaX: 12 })).toBe("pan");
+    expect(w({ deltaX: 5, deltaY: 120 })).toBe("pan");
+    expect(w({ deltaY: 0 })).toBe("pan"); // no-op pan
+  });
+});
+
+describe("two-finger swipe against OrbitControls", () => {
+  let parent: HTMLDivElement;
+  let dom: HTMLCanvasElement;
+  let camera: THREE.PerspectiveCamera;
+  let orbit: OrbitControls;
+  let off: () => void;
+  let state: { directing: boolean; limit?: { cx: number; cz: number; r: number } };
+  beforeEach(() => {
+    parent = document.createElement("div");
+    dom = document.createElement("canvas");
+    parent.append(dom);
+    document.body.append(parent);
+    Object.defineProperty(dom, "clientHeight", { value: 800 });
+    camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+    camera.position.set(0, 30, 27);
+    camera.lookAt(0, 0, 0);
+    // OrbitControls first, then our listener: the order that would lose in a bubble-phase race on the same element.
+    orbit = new OrbitControls(camera, dom);
+    Object.assign(orbit, orbitControlsProps(false, 100));
+    orbit.minDistance = 1;
+    orbit.update();
+    state = { directing: false };
+    off = installSwipePan(parent, dom, () => ({ controls: orbit, camera, directing: state.directing, viewportHeight: 800, limit: state.limit }));
+  });
+  afterEach(() => {
+    off();
+    orbit.dispose();
+    parent.remove();
+  });
+  const wheel = (init: WheelEventInit) => {
+    const e = new WheelEvent("wheel", { bubbles: true, cancelable: true, ...init });
+    dom.dispatchEvent(e);
+    return e;
+  };
+  const dist = () => camera.position.distanceTo(orbit.target);
+
+  it("a swipe moves on the ground without zooming, and is not passed to OrbitControls", () => {
+    const d0 = dist();
+    const y0 = camera.position.y;
+    const e = wheel({ deltaX: 20, deltaY: 10.5 });
+    expect(e.defaultPrevented).toBe(true);
+    expect(dist()).toBeCloseTo(d0, 6);
+    expect(camera.position.y).toBeCloseTo(y0, 6);
+    expect(orbit.target.y).toBe(0);
+    expect(orbit.target.x).toBeGreaterThan(0); // +deltaX moves right
+    expect(orbit.target.z).toBeGreaterThan(0); // +deltaY moves back (toward the viewer at +z)
+  });
+  it("swiping the other way reverses the move", () => {
+    wheel({ deltaX: 20, deltaY: 10.5 });
+    wheel({ deltaX: -20, deltaY: -10.5 });
+    expect(orbit.target.length()).toBeCloseTo(0, 6);
+  });
+  it("pinch (ctrlKey) and a 100 px notch reach OrbitControls and change the distance", () => {
+    const d0 = dist();
+    const pinch = wheel({ ctrlKey: true, deltaY: -10 });
+    expect(pinch.defaultPrevented).toBe(true); // OrbitControls prevents the page zoom itself
+    const d1 = dist();
+    expect(d1).not.toBeCloseTo(d0, 3);
+    wheel({ deltaY: 100 });
+    expect(dist()).not.toBeCloseTo(d1, 3);
+    expect(orbit.target.length()).toBeCloseTo(0, 6);
+  });
+  it("does nothing in Director_Mode, but still swallows the swipe so it cannot zoom", () => {
+    state.directing = true;
+    orbit.enabled = false;
+    const d0 = dist();
+    const e = wheel({ deltaX: 20, deltaY: 10.5 });
+    expect(e.defaultPrevented).toBe(true);
+    expect(orbit.target.length()).toBe(0);
+    expect(dist()).toBeCloseTo(d0, 6);
+    wheel({ deltaY: 100 });
+    expect(dist()).toBeCloseTo(d0, 6); // zoom is off too (controls disabled)
+  });
+  it("keeps the target inside the clamp after a swipe", () => {
+    state.limit = { cx: 0, cz: 0, r: 2 };
+    wheel({ deltaX: 400, deltaY: 0 });
+    expect(orbit.target.length()).toBeCloseTo(2, 6);
+    expect(camera.position.y).toBeCloseTo(30, 6);
+  });
+  it("ignores events aimed at other elements and stops listening after cleanup", () => {
+    const other = document.createElement("div");
+    parent.append(other);
+    const e = new WheelEvent("wheel", { bubbles: true, cancelable: true, deltaX: 20 });
+    other.dispatchEvent(e);
+    expect(e.defaultPrevented).toBe(false);
+    off();
+    wheel({ deltaX: 20, deltaY: 3.5 }); // now OrbitControls zooms instead of us moving
+    expect(orbit.target.length()).toBe(0);
   });
 });
