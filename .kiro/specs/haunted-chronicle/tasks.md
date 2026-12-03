@@ -948,7 +948,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
 - The MCP_Server and hook are thin HTTP clients of the single village server
 - This plan covers design and planning only; start work by opening this file and choosing "Start task" on a task
 - Look and feel (task 9): pure mapper, view model, scenery, and quality controller are tested in Node; the scene is checked by builder smoke tests and by a person comparing the running Village with `tests/visual/CHECKLIST.md`
-- Requirement 19.2 stays open. Task 18.4 ships only a placeholder recording. The user will later record a real session by running the village, working with Kiro through the whole story, and running `haunted-chronicle record --out src/demo/recording.json`, then committing the file; the conditional test in task 18.6 then checks the full arc. This is a follow-up for the user, not an executable task
+- Requirement 19.2 is met by the committed real recording in `src/demo/recording.json`, recorded from a real session of this repo with `haunted-chronicle record` (two takes on the same running village, joined). The conditional test in task 18.6 checks the full arc
 - Task 19: the demo is deployed by Vercel from `vercel.json`; GitHub Actions only runs CI (`.github/workflows/ci.yml`)
 - Task 15.5 uses `--relative` so the committed hook and MCP entries contain no machine-specific paths
 

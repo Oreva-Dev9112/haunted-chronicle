@@ -10,7 +10,7 @@ Built with Kiro for Kiroween.
 
 https://haunted-chronicle.vercel.app/
 
-The hosted demo is meant to replay a recorded session. It currently shows a placeholder village (`src/demo/recording.json` is a one-frame placeholder), and a real session recording is still to come.
+The hosted demo replays a real recorded session of this repo: the cozy start, the curse, a failing test spreading sickness to about 170 houses, a secret found in a scratch file, the file deleted into a tombstone, healing, the last task ticked, and "It is finished".
 
 Recording the demo: run the village, work through the whole story, then record it. Record to a path outside the project, because the recorder would otherwise capture its own output file. Then copy it in:
 
