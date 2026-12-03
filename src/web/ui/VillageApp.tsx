@@ -11,6 +11,7 @@ import { screamOnJinx } from "@core/voice";
 import { setReducedMotion, useReducedMotion } from "../state/reducedMotion";
 import { useQuality } from "../state/quality";
 import { focusCamera } from "../state/cameraFocus";
+import { endGlow, startGlow } from "../state/focusGlow";
 import { dawnTarget } from "../state/dawn";
 import { useDawnDriver } from "../state/dawnStore";
 import { stormActive } from "../state/storm";
@@ -125,7 +126,11 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
       <VillageScene view={view} quality={quality.tier} degrade={quality.degrade} onDegrade={quality.degradeTo} alternate={alternate} directing={directing} onDirectorDone={stopDirector} />
       <div style={hideWhile(directing)}>
         {view && <IntroOverlay view={view} phase={phase} intro={intro} reducedMotion={reduced} />}
-        {view && <ChroniclePanel view={view} onFocus={focusCamera} />}
+        {view && <ChroniclePanel view={view} onFocus={(tile, path) => {
+          focusCamera(tile);
+          if (path !== null) startGlow(path);
+          else endGlow();
+        }} />}
       </div>
       {reveal.playing && <JinxOverlay reducedMotion={reduced} durationMs={revealTiming(reduced).endMs} />}
       <div style={hideWhile(directing)}>

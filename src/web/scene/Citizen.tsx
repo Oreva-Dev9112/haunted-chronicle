@@ -30,7 +30,9 @@ import {
   trembleAt,
   type Tremble,
 } from "./cartoon";
-import { clampFrameDelta } from "../state/visibility";
+import { clampFrameDelta, pageNow } from "../state/visibility";
+import { glowEnvelope } from "@core/glow";
+import { getGlowStart, getGlowTarget } from "../state/focusGlow";
 import { houseRises } from "../state/deathStore";
 import { getOrbWatch, stareActive } from "../state/orbWatch";
 import { stormDirector } from "../state/stormFx";
@@ -377,19 +379,31 @@ export function toonGradient(): THREE.DataTexture {
   return tex;
 }
 
+/** Uniforms of the focus glow: the glowing instance index (-1 none), the envelope value 0..1 and the colour. */
+interface GlowUniforms {
+  index: { value: number };
+  level: { value: number };
+  color: { value: THREE.Color };
+}
+const GLOW_GOLD = new THREE.Color("#ffc65a");
+const GLOW_PALE_RED = new THREE.Color("#ff8f86");
+
 /**
  * Body toon shader (on MeshToonMaterial, which keeps the scene's lights, shadows, fog and the per-instance colour):
  * adds one small soft highlight on the upper left of the lit side (its strength follows the key light, so it is faint at
  * night) and, for Sick bodies (per-instance `bodySick`), a faint red rim that pulses with `uRim`.
  */
-function bodyShader(rim: { value: number }): (shader: THREE.WebGLProgramParametersWithUniforms) => void {
+function bodyShader(rim: { value: number }, glow: GlowUniforms): (shader: THREE.WebGLProgramParametersWithUniforms) => void {
   return (shader) => {
     shader.uniforms.uRim = rim;
+    shader.uniforms.uGlowIndex = glow.index;
+    shader.uniforms.uGlowLevel = glow.level;
+    shader.uniforms.uGlowColor = glow.color;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float bodySick;\nvarying float vSick;")
-      .replace("#include <color_vertex>", "#include <color_vertex>\n  vSick = bodySick;");
+      .replace("#include <common>", "#include <common>\nattribute float bodySick;\nvarying float vSick;\nuniform float uGlowIndex;\nvarying float vGlow;")
+      .replace("#include <color_vertex>", "#include <color_vertex>\n  vSick = bodySick;\n  vGlow = float( gl_InstanceID ) == uGlowIndex ? 1.0 : 0.0;");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uRim;\nvarying float vSick;")
+      .replace("#include <common>", "#include <common>\nuniform float uRim;\nvarying float vSick;\nvarying float vGlow;\nuniform float uGlowLevel;\nuniform vec3 uGlowColor;")
       .replace(
         "#include <opaque_fragment>",
         `{
@@ -399,6 +413,9 @@ function bodyShader(rim: { value: number }): (shader: THREE.WebGLProgramParamete
   outgoingLight += vec3( 1.0, 0.98, 0.94 ) * spot * 0.32 * keyLit;
   float edge = pow( 1.0 - clamp( dot( vn, normalize( vViewPosition ) ), 0.0, 1.0 ), 2.2 );
   outgoingLight += vec3( 0.95, 0.1, 0.08 ) * edge * vSick * uRim * 0.5;
+  // Chronicle focus glow (req 29): a soft fresnel rim plus a little flat emissive, on the focused instance only.
+  float glow = vGlow * uGlowLevel;
+  outgoingLight += uGlowColor * ( edge * 0.9 + 0.12 ) * glow;
 }
 #include <opaque_fragment>`,
       );
@@ -589,12 +606,14 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
   const blobMaterial = useMemo(() => new THREE.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false }), [shadow]);
   // Toon bodies (task 23.23): a two-tone ramp lit by the scene's lights, a small soft highlight, a faint red rim when Sick.
   const rim$ = useMemo(() => ({ value: rimPulse(0, false) }), []);
+  const glow$ = useMemo<GlowUniforms>(() => ({ index: { value: -1 }, level: { value: 0 }, color: { value: new THREE.Color(GLOW_GOLD) } }), []);
+  const glowCache = useRef<{ path: string | null; map: Map<string, number> | null; index: number }>({ path: null, map: null, index: -1 });
   const bodyMaterial = useMemo(() => {
     const m = new THREE.MeshToonMaterial({ color: "#ffffff", gradientMap: toonGradient() });
-    m.onBeforeCompile = bodyShader(rim$);
+    m.onBeforeCompile = bodyShader(rim$, glow$);
     m.customProgramCacheKey = () => "toon-body";
     return m;
-  }, [rim$]);
+  }, [rim$, glow$]);
   // The ink outline: one inverted hull, unlit, unfogged and not tone mapped (dark at night too). Transparent with no depth
   // write, so the SSAO normal pass and the depth texture (post ink outline) leave it out; drawn before other transparent things.
   const outlineK$ = useMemo(() => ({ value: 0 }), []);
@@ -805,6 +824,23 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
     else stepCrowd(cr, dtMs, layout.bodyRadius, walls, poseAt);
     holdEnd(hold, cr);
     rim$.value = rimPulse(t, reducedMotion);
+    // Focus glow: the instance index is looked up once per target (or crowd rebuild), then three uniforms are set.
+    const gPath = getGlowTarget();
+    if (gPath === null) {
+      glow$.index.value = -1;
+      glow$.level.value = 0;
+    } else {
+      const gc = glowCache.current;
+      if (gc.path !== gPath || gc.map !== crowdIndex.current) {
+        gc.path = gPath;
+        gc.map = crowdIndex.current;
+        gc.index = crowdIndex.current.get(gPath) ?? -1;
+      }
+      const level = gc.index < 0 ? 0 : glowEnvelope(pageNow() - getGlowStart(), reducedMotion);
+      glow$.index.value = level > 0 ? gc.index : -1;
+      glow$.level.value = level;
+      glow$.color.value.copy(view.mode === "cursed" ? GLOW_PALE_RED : GLOW_GOLD);
+    }
     const stormNow = stormElapsedMs();
     const strikeAge = stormNow === null ? Infinity : latestStrikeAge(stormDirector.strikes, stormNow);
     const uvAttr = faceGeometry.getAttribute("uvOffset") as THREE.InstancedBufferAttribute;

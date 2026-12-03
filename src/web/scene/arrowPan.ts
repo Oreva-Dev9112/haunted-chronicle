@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { isTypingTarget } from "./director";
 import { applyTargetClamp } from "./camera";
+import { endGlow } from "../state/focusGlow";
 
 export const ARROW_KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"] as const;
 /** Screen travel per key press, converted to a ground step at the current camera distance (OrbitControls' default `keyPanSpeed`); holding the key repeats it. */
@@ -71,6 +72,7 @@ export function moveOnGround(controls: PannableControls, camera: THREE.Perspecti
   controls.target.add(step);
   if (limit) applyTargetClamp(controls.target, camera.position, limit.cx, limit.cz, limit.r);
   controls.update();
+  endGlow(); // a user pan moves the camera away (req 29.3)
   return true;
 }
 

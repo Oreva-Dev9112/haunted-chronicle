@@ -55,6 +55,7 @@ import {
 } from "./camera";
 import { installArrowPan, installSwipePan, type TargetLimit } from "./arrowPan";
 import { CameraFocus } from "./CameraFocus";
+import { endGlow } from "../state/focusGlow";
 import { DirectorRig } from "./camera/DirectorMode";
 import { useReducedMotion } from "../state/reducedMotion";
 import { degradeParticleShare, pixelRatioFor, type DegradeLevel, type QualityTier } from "../state/quality";
@@ -217,7 +218,10 @@ function Island({
         hovered={hovered}
         selected={selected}
         onHover={setHovered}
-        onSelect={(p) => setSelected((cur) => (cur === p ? null : p))}
+        onSelect={(p) => {
+          endGlow();
+          setSelected((cur) => (cur === p ? null : p));
+        }}
       />
       <ShadowDepthClasses />
       <PostFx tier={quality} degrade={degrade} ambience={view.ambience} fitDistance={fit.distance} controls={controls} />

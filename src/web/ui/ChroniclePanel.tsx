@@ -1,7 +1,7 @@
 import type { ChronicleEntry, Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { useId, useState } from "react";
-import { focusTileFor } from "../state/cameraFocus";
+import { focusCitizenPathFor, focusTileFor } from "../state/cameraFocus";
 import { HANDWRITTEN_FONT, INK, PARCHMENT_FILL, UI_BUTTON_CLASS } from "./theme";
 /** Caveat is bundled locally (see theme.ts); no web fonts are fetched from a remote service. */
 export { HANDWRITTEN_FONT };
@@ -20,8 +20,8 @@ export function newestFirst(entries: readonly ChronicleEntry[]): ChronicleEntry[
 
 export interface ChroniclePanelProps {
   view: VillageViewModel;
-  /** Called with the house or Tombstone tile of a selected entry. */
-  onFocus: (tile: Tile) => void;
+  /** Called with the house or Tombstone tile of a selected entry, and the citizen path when the focus lands on a house (starts the glow, req 29). */
+  onFocus: (tile: Tile, citizenPath: string | null) => void;
 }
 
 /**
@@ -93,7 +93,7 @@ export function ChroniclePanel({ view, onFocus }: ChroniclePanelProps) {
                   <button
                     type="button"
                     disabled={tile === null}
-                    onClick={() => tile && onFocus(tile)}
+                    onClick={() => tile && onFocus(tile, focusCitizenPathFor(e, view))}
                     title={tile ? "Show in the village" : undefined}
                     style={{
                       display: "block",

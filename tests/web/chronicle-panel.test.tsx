@@ -95,9 +95,9 @@ describe("ChroniclePanel", () => {
     render(world(entries, 2), "cursed", onFocus);
     const buttons = [...host.querySelectorAll("li button")] as HTMLButtonElement[];
     act(() => buttons[0]!.click());
-    expect(onFocus).toHaveBeenLastCalledWith({ q: -3, r: 2 });
+    expect(onFocus).toHaveBeenLastCalledWith({ q: -3, r: 2 }, null);
     act(() => buttons[1]!.click());
-    expect(onFocus).toHaveBeenLastCalledWith({ q: 2, r: 1 });
+    expect(onFocus).toHaveBeenLastCalledWith({ q: 2, r: 1 }, "src/a.ts");
   });
 });
 

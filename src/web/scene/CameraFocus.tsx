@@ -3,6 +3,7 @@ import { pageNow } from "../state/visibility";
 import { useFrame, useThree } from "@react-three/fiber";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
+import { endGlow } from "../state/focusGlow";
 import { getFocusRequest, subscribeFocus } from "../state/cameraFocus";
 import { FOCUS_MS, easeFocus, focusPose } from "./camera";
 import { tileToWorld } from "./tiles";
@@ -49,6 +50,7 @@ export function CameraFocus({ controls, reducedMotion }: { controls: React.RefOb
     if (!c) return;
     const stop = () => {
       glide.current = null;
+      endGlow(); // the user moved the camera away (req 29.3)
     };
     c.addEventListener("start", stop);
     return () => c.removeEventListener("start", stop);

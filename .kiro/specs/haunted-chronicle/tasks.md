@@ -917,6 +917,16 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
   - [x] 32.2 Write tests for the recorded rain and thunder
     - Rain gain values, the deterministic thunder playbackRate range, the fallback when not decoded, nothing plays with Sound off, ducking still applies to rain and thunder
     - _Requirements: 28.8, 28.9, 28.10_
+- [x] 33. Chronicle focus glow
+  - [x] 33.1 Pure glow envelope and focus state
+    - Pure `glowEnvelope(elapsedMs, reducedMotion)`: 3 gentle pulses then a fade to 0 by 3 s; steady then fading after 3 s under Reduced_Motion; a small store holding the focused Citizen and start time that starts only on a Chronicle focus and ends on click of that Citizen, selecting another, or a camera move away
+    - _Requirements: 29.1, 29.3, 29.4, 29.5_
+  - [x] 33.2 Rim glow in the instanced citizen shader
+    - Per-instance attribute or uniform for the focused instance and start time in the existing instanced Citizen shader; warm gold in Cozy, pale red in Cursed; no new mesh, light or material; draw calls stay 199 / 200 and `tests/web/draw-budget.test.ts` passes unchanged; nothing allocated per frame
+    - _Requirements: 29.1, 29.2, 29.6_
+  - [x] 33.3 Write tests for the Chronicle focus glow
+    - The envelope as a pure function (3 pulses, 0 by 3 s, steady under Reduced_Motion), starts only on a Chronicle focus, ends on select or camera move, draw calls unchanged
+    - _Requirements: 29.1, 29.3, 29.4, 29.5, 29.6_
 ## Notes
 
 - Tasks marked with `*` are optional tests and can be skipped for a faster MVP; implementation tasks are required
@@ -1044,7 +1054,10 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
 { "id": 85, "tasks": ["31.3", "31.4"] },
 { "id": 86, "tasks": ["31.5"] },
 { "id": 87, "tasks": ["32.1"] },
-{ "id": 88, "tasks": ["32.2"] }
+{ "id": 88, "tasks": ["32.2"] },
+{ "id": 89, "tasks": ["33.1"] },
+{ "id": 90, "tasks": ["33.2"] },
+{ "id": 91, "tasks": ["33.3"] }
   ]
 }
 ```

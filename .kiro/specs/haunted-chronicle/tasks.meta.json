@@ -2338,6 +2338,49 @@
         "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
         "timestamp": 1796315677378
       }
+    ],
+    "33.1 Pure glow envelope and focus state": [
+      {
+        "executionId": "ca8739d5-e0fc-4aa2-9753-32d99e6088b3",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796316906080
+      },
+      {
+        "executionId": "ca8739d5-e0fc-4aa2-9753-32d99e6088b3",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796317065130
+      }
+    ],
+    "33.2 Rim glow in the instanced citizen shader": [
+      {
+        "executionId": "ca8739d5-e0fc-4aa2-9753-32d99e6088b3",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796317066382
+      },
+      {
+        "executionId": "ca8739d5-e0fc-4aa2-9753-32d99e6088b3",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796317200227
+      }
+    ],
+    "33.3 Write tests for the Chronicle focus glow": [
+      {
+        "executionId": "ca8739d5-e0fc-4aa2-9753-32d99e6088b3",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796317200682
+      },
+      {
+        "executionId": "ca8739d5-e0fc-4aa2-9753-32d99e6088b3",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796317375863
+      }
+    ],
+    "33. Chronicle focus glow": [
+      {
+        "executionId": "ca8739d5-e0fc-4aa2-9753-32d99e6088b3",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796317376405
+      }
     ]
   }
 }

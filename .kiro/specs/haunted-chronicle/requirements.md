@@ -515,6 +515,19 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.hau
 10. THE Village SHALL decode `rain.mp3` and `thunder.mp3` with the other sfx when Sound is turned on, play neither WHILE Sound is off, and `check:demo` SHALL require both; Voice_Line ducking SHALL still lower the rain and thunder.
 11. THE zap gain SHALL be 0.4 and the scream gain 0.7.
 
+### Requirement 29: Chronicle focus glow
+
+**User Story:** As a developer, I want the citizen a Chronicle entry points to to glow softly when the camera flies to it, so that I can see at once which house the entry is about.
+
+#### Acceptance Criteria
+
+1. WHEN the user clicks a Chronicle entry and the camera focuses a Citizen, THE Village SHALL give that Citizen a soft rim glow for about 3 seconds: 3 gentle pulses, then a fade to nothing.
+2. THE glow SHALL be warm gold in the Cozy_View and pale red in the Cursed_View.
+3. WHEN the user clicks the glowing Citizen, selects another Citizen, or moves the camera away, THE Village SHALL end the glow early.
+4. WHILE Reduced_Motion is enabled, THE glow SHALL be steady with no pulse and SHALL fade after 3 seconds.
+5. THE glow SHALL start only on a Chronicle focus, not on a plain click, a hover or the orb's focus.
+6. THE glow SHALL be drawn inside the existing instanced Citizen shader, with no new mesh, light or material, SHALL NOT change the draw-call budget (199 draw calls for a standard village, 200 with the graveyard), and SHALL allocate nothing per frame.
+
 ## Correctness Property Candidates
 
 These are candidates for property-based tests using Vitest with fast-check. Each applies to pure logic over generated Snapshots.

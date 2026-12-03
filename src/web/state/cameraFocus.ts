@@ -25,6 +25,13 @@ export function subscribeFocus(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** The citizen a Chronicle entry's focus lands on (a house, not a Tombstone), else null. Only such a focus starts the glow (req 29.1). */
+export function focusCitizenPathFor(entry: ChronicleEntry, view: Pick<VillageViewModel, "citizens" | "tombstones">): string | null {
+  const path = entry.evidence.path;
+  if (entry.eventType === "citizen_died" && view.tombstones.some((t) => t.path === path)) return null;
+  return view.citizens.some((c) => c.path === path) ? path : null;
+}
+
 /**
  * Where the camera goes for a Chronicle entry (req 15.4): the Tombstone of a "citizen died"
  * entry when that Tombstone exists, else the house of the evidence path, else nowhere.
