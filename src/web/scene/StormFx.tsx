@@ -52,8 +52,9 @@ export function StormFx({ view, reducedMotion, radius }: { view: VillageViewMode
     prev.current = view;
   }, [view, active]);
 
-  const thunder = (s: Strike, now: number, frameMs: number) => {
-    emitThunder({ seed: stormDirector.seed, index: s.id, delaySec: Math.max(0, (s.flashAt[0]! - now) / 1000) + thunderDelayMs(s.dist) / 1000, loudness: thunderLoudness(s.dist) });
+  const thunder = (s: Strike, now: number, frameMs: number, sick: boolean) => {
+    const flashDelaySec = Math.max(0, (s.flashAt[0]! - now) / 1000);
+    emitThunder({ seed: stormDirector.seed, index: s.id, delaySec: flashDelaySec + thunderDelayMs(s.dist) / 1000, loudness: thunderLoudness(s.dist), sick, flashDelaySec });
     // The bats and the fence crows near the bolt are startled as it flashes (task 23.27).
     recordStartle(frameMs + Math.max(0, s.flashAt[0]! - now), s.x, s.z, 2 * live.current.radius);
   };
@@ -86,9 +87,9 @@ export function StormFx({ view, reducedMotion, radius }: { view: VillageViewMode
     while (queue.length > 0) queuePush(orbCommands.sick, queue.shift()!, frameMs);
     stampCommands(orbCommands, frameMs);
     const nLanded = landDueSick(orbCommands, frameMs, now, housesRef.current, stormDirector, landed);
-    for (let i = 0; i < nLanded; i++) thunder(landed[i]!, now, frameMs);
+    for (let i = 0; i < nLanded; i++) thunder(landed[i]!, now, frameMs, true);
     const s = stormDirector.tick(now, level, 2 * l.radius);
-    if (s) thunder(s, now, frameMs);
+    if (s) thunder(s, now, frameMs, false);
     stormDirector.sample(now, l.reducedMotion, frame);
   });
   return null;

@@ -894,6 +894,22 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
   - [x] 30.6 Write tests for the Chronicler's voice
     - State-to-group selection, no repeat within a group, no overlap while a line plays, gating (Cozy, Finished, Sound off are silent), the caption text for each file, all eight files exist in `public/audio/voice`, and clicks still pin the card
     - _Requirements: 27.1, 27.2, 27.3, 27.4, 27.5, 27.6, 27.10_
+- [x] 31. Sound polish
+  - [x] 31.1 Softer rain
+    - In `src/web/audio/storm.ts` only: `RAIN_LEVEL` 0.16 to 0.09, rain high-pass 900 Hz to 350 Hz, `rainTargets` low-pass from `2200 + 4800*r` to `1100 + 1500*r`; thunder, wind and bell unchanged; update tests that check these numbers
+    - _Requirements: 28.1_
+  - [x] 31.2 Sfx assets, preload and check:demo
+    - `public/audio/sfx/zap-1.mp3` and `scream.mp3` exist; decode them when Sound is turned on (like the voice preload); skip silently if not decoded; ship them in `dist/web`, `dist/demo`, the server and the npm package; require them in `scripts/check-demo-base.mjs` (any `zap-*.mp3` that exists is also served)
+    - _Requirements: 28.5, 28.6_
+  - [x] 31.3 Zap on each strike, scream at the curse
+    - Pure `zapAllowed(lastMs, nowMs)` throttle (1.5 s); on lightning landing on a newly sick house play one random `zap-*.mp3` quietly through the bed gain; play `scream.mp3` once on the real JINX at the first thunder only, never on loading a cursed village or a Preview switch; only when Sound is on; no visual change, draw calls unchanged
+    - _Requirements: 28.2, 28.3, 28.4, 28.7_
+  - [x] 31.4 README credit
+    - Credit ElevenLabs sound effects next to the voice credit
+    - _Requirements: 28.6_
+  - [x] 31.5 Write tests for the sound polish
+    - New `rainTargets` values, the zap throttle as a pure function, the scream fires only on the real JINX, nothing plays with Sound off
+    - _Requirements: 28.1, 28.2, 28.3, 28.4, 28.5_
 ## Notes
 
 - Tasks marked with `*` are optional tests and can be skipped for a faster MVP; implementation tasks are required
@@ -1016,7 +1032,10 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 80, "tasks": ["30.1", "30.2"] },
     { "id": 81, "tasks": ["30.3"] },
     { "id": 82, "tasks": ["30.4", "30.5"] },
-    { "id": 83, "tasks": ["30.6"] }
+    { "id": 83, "tasks": ["30.6"] },
+{ "id": 84, "tasks": ["31.1", "31.2"] },
+{ "id": 85, "tasks": ["31.3", "31.4"] },
+{ "id": 86, "tasks": ["31.5"] }
   ]
 }
 ```

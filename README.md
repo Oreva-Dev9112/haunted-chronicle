@@ -114,10 +114,12 @@ The "Preview: Cozy / Cursed" control in Settings only changes the presentation. 
 - The village shows at most 300 files. The rest are counted in `omittedFileCount` and not drawn.
 - Performance: about 44 fps on High quality at 1536x1152 on an Intel UHD 630. Adaptive quality steps down when the frame rate falls below 25 fps.
 - `dist/` is not in git. After cloning you must build it (`npm install` runs `prepare`, which builds the Node entries and the web app; `npm run build` also builds the demo).
-- Sound is synthesized with Web Audio (thunder, wind, rain and a bell) plus eight recorded Chronicler voice lines. It is off by default.
+- Sound is synthesized with Web Audio (thunder, wind, rain and a bell) plus eight recorded Chronicler voice lines and two recorded sound effects (a zap on each strike and a scream at the curse). It is off by default.
 
 ## Licence and credits
 
 Released under the MIT licence, see [LICENSE](LICENSE). Third-party assets and fonts are listed in [CREDITS.md](CREDITS.md).
 
 The Chronicler's voice was made with ElevenLabs (Starter plan, commercial licence).
+
+The sound effects (the zap on each strike and the scream at the curse) were also made with ElevenLabs sound effects.

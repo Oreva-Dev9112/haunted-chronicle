@@ -74,3 +74,16 @@ export function pickLine(group: VoiceGroup, lastId: VoiceLineId | null, rand: ()
 export function voiceAllowed(s: { viewMode: ViewMode; finished: boolean; soundOn: boolean }): boolean {
   return s.viewMode === "cursed" && !s.finished && s.soundOn;
 }
+
+/** Least time between two zap sounds (ms, req 28.3). */
+export const ZAP_MIN_GAP_MS = 1500;
+
+/** A zap may play if none played yet (`lastMs` null) or at least ZAP_MIN_GAP_MS passed since the last. Time is injected. */
+export function zapAllowed(lastMs: number | null, nowMs: number): boolean {
+  return lastMs === null || nowMs - lastMs >= ZAP_MIN_GAP_MS;
+}
+
+/** The scream plays once, with the first thunder of a real JINX, and only with Sound on (req 28.4, 28.7). */
+export function screamOnJinx(s: { realJinx: boolean; soundOn: boolean }): boolean {
+  return s.realJinx && s.soundOn;
+}

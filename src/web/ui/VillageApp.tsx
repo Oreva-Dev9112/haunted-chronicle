@@ -6,7 +6,8 @@ import type { VillageViewModel } from "@core/view";
 import { VillageScene } from "../scene/VillageScene";
 import { useViewMode } from "../state/viewMode";
 import { revealTiming, useJinxReveal } from "../state/jinx";
-import { beginJinxIntro } from "../state/jinxIntro";
+import { beginJinxIntro, takeJinxScream } from "../state/jinxIntro";
+import { screamOnJinx } from "@core/voice";
 import { setReducedMotion, useReducedMotion } from "../state/reducedMotion";
 import { useQuality } from "../state/quality";
 import { focusCamera } from "../state/cameraFocus";
@@ -15,10 +16,11 @@ import { useDawnDriver } from "../state/dawnStore";
 import { stormActive } from "../state/storm";
 import { getRainLevel, onThunder } from "../state/stormFx";
 import { onBell } from "../state/deathStore";
-import { installPageVisibility, onPageHidden, pageClock } from "../state/visibility";
+import { installPageVisibility, onPageHidden, pageClock, pageNow } from "../state/visibility";
 import { windAt } from "../scene/wind";
 import { createStormAudio } from "../audio/storm";
 import { createVoicePlayer } from "../audio/voice";
+import { createSfxPlayer } from "../audio/sfx";
 import { createVoiceClickHandler, setVoiceClickHandler } from "../state/voice";
 import { JinxOverlay } from "./JinxOverlay";
 import { IntroOverlay } from "./IntroOverlay";
@@ -63,9 +65,21 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
   const alternate = views && view ? (view === views.cozy ? views.cursed : views.cozy) : null;
   const audio = useMemo(() => createStormAudio(), []);
   const voice = useMemo(() => createVoicePlayer(audio), [audio]);
+  const sfx = useMemo(() => createSfxPlayer(audio), [audio]);
+  useEffect(() => () => sfx.dispose(), [sfx]);
   const [sound, setSound] = useState(false);
   // Thunder comes from the scene's strikes (a delay that grows with the bolt's distance); the sound ignores it while off.
-  useEffect(() => onThunder((e) => audio.thunder(e.seed, e.index, e.delaySec, e.loudness)), [audio]);
+  // A bolt on a newly sick house also zaps (at most one per 1.5 s); the first thunder of a real JINX also screams (req 28.2-28.4).
+  useEffect(
+    () =>
+      onThunder((e) => {
+        audio.thunder(e.seed, e.index, e.delaySec, e.loudness);
+        const realJinx = takeJinxScream();
+        if (e.sick && audio.enabled) sfx.playZap(pageNow(), e.flashDelaySec);
+        if (screamOnJinx({ realJinx, soundOn: audio.enabled })) sfx.playScream(e.delaySec);
+      }),
+    [audio, sfx],
+  );
   // A bell tolls once for each file that dies (task 23.26); the sound ignores it while off.
   useEffect(() => onBell((e) => audio.bell(e.delaySec)), [audio]);
   useEffect(() => audio.setWindActive(storm), [audio, storm]);
@@ -94,8 +108,10 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
   const onSound = (on: boolean) => {
     setSound(on);
     audio.setEnabled(on); // inside the click: the AudioContext is created or resumed on a user gesture
-    if (on) voice.preload();
-    else voice.stop();
+    if (on) {
+      voice.preload();
+      sfx.preload();
+    } else voice.stop();
   };
   // Director_Mode (req 17): while it plays only the scene, the Jinx effect and the letterbox show.
   const [directing, setDirecting] = useState(false);

@@ -10,7 +10,8 @@
   "files": [
     "dist",
     "public/models/kit.glb",
-    "public/audio/voice"
+    "public/audio/voice",
+    "public/audio/sfx"
   ],
   "engines": {
     "node": ">=20.19"

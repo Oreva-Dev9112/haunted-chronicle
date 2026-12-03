@@ -7,6 +7,15 @@ import { stormDirector } from "./stormFx";
 import { pageNow } from "./visibility";
 
 let startMs: number | null = null;
+/** Set by a real JINX, cleared by the first thunder after it: the scream belongs to that one thunder. */
+let screamPending = false;
+
+/** True once, for the first thunder after a real JINX; false for a loaded cursed village and a Preview switch. */
+export function takeJinxScream(): boolean {
+  const p = screamPending;
+  screamPending = false;
+  return p;
+}
 
 /**
  * The JINX swap happened `at` (page clock ms): the storm starts from zero now, so its first strike lands at the end of the fog
@@ -17,6 +26,7 @@ export function beginJinxIntro(at: number = pageNow()): void {
   startStormClock(at);
   stormDirector.reset();
   startMs = at;
+  screamPending = true;
 }
 
 /** Ms since the JINX swap, or null: no intro (not a real JINX, it is over, or `reduced`: everything shows in its final state). */
@@ -33,4 +43,5 @@ export function jinxIntroElapsed(reduced: boolean, at: number = pageNow()): numb
 /** Test helper. */
 export function resetJinxIntro(): void {
   startMs = null;
+  screamPending = false;
 }

@@ -28,7 +28,7 @@ const MASTER_FADE_SEC = 0.4;
 const WIND_FADE_SEC = 1.5;
 const WIND_LEVEL = 0.06;
 const NOISE_SECONDS = 4;
-const RAIN_LEVEL = 0.16;
+const RAIN_LEVEL = 0.09;
 const RAIN_FADE_SEC = 1.2;
 /** Smallest change in rain or wind that touches the audio params again. */
 const INTENSITY_EPS = 0.02;
@@ -55,6 +55,8 @@ export interface StormAudio {
   setPaused(paused: boolean): void;
   /** The shared AudioContext and the master gain (the voice connects here), or null before Sound was first turned on. */
   voiceHost(): { ctx: AudioContext; out: AudioNode } | null;
+  /** The shared AudioContext and the bed gain (rain, wind, thunder and short sfx, all ducked while the voice speaks), or null before Sound was first turned on. */
+  sfxHost(): { ctx: AudioContext; out: AudioNode } | null;
   /** Lowers rain, wind and thunder a little (true) or restores them (false). Used while a voice line plays. */
   setDucked(ducked: boolean): void;
   dispose(): void;
@@ -109,7 +111,7 @@ export function windTargets(rain: number, wind: number): { gain: number; filterH
 /** Rain hiss gain and lowpass for a rain strength: louder and brighter in heavier rain, 0 at 0. */
 export function rainTargets(rain: number): { gain: number; lowpassHz: number } {
   const r = Math.min(1, Math.max(0, rain));
-  return { gain: r > 0.005 ? RAIN_LEVEL * (0.25 + 0.75 * r) : 0, lowpassHz: 2200 + 4800 * r };
+  return { gain: r > 0.005 ? RAIN_LEVEL * (0.25 + 0.75 * r) : 0, lowpassHz: 1100 + 1500 * r };
 }
 
 function noiseBuffer(ctx: AudioContext): AudioBuffer {
@@ -216,7 +218,7 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
     source.loop = true;
     const high = ctx.createBiquadFilter();
     high.type = "highpass";
-    high.frequency.value = 900;
+    high.frequency.value = 350;
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.value = rainTargets(rainLevel).lowpassHz;
@@ -372,6 +374,9 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
     },
     voiceHost() {
       return ctx && master ? { ctx, out: master } : null;
+    },
+    sfxHost() {
+      return ctx && bed ? { ctx, out: bed } : null;
     },
     setDucked(next) {
       ducked = next;

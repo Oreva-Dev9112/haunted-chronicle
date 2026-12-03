@@ -233,6 +233,23 @@ describe("village server", () => {
   });
 });
 
+describe("static sfx", () => {
+  it("serves /audio/sfx/*.mp3 as audio/mpeg with the file bytes", async () => {
+    dir = await mkdtemp(join(tmpdir(), "hc-http-"));
+    await writeFile(join(dir, "a.ts"), "export {};\n");
+    const webRoot = join(dir, "web");
+    await mkdir(join(webRoot, "audio", "sfx"), { recursive: true });
+    await writeFile(join(webRoot, "index.html"), "<!doctype html><title>v</title>");
+    const bytes = Buffer.from([0xff, 0xfb, 0x90, 0x00, 4, 5, 6]);
+    await writeFile(join(webRoot, "audio", "sfx", "zap-1.mp3"), bytes);
+    village = await startVillage({ projectRoot: dir, port: 0, webRoot, log: () => {} });
+    const res = await fetch(`http://127.0.0.1:${village.port}/audio/sfx/zap-1.mp3`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("audio/mpeg");
+    expect(Buffer.from(await res.arrayBuffer()).equals(bytes)).toBe(true);
+  });
+});
+
 describe("static voice lines", () => {
   it("serves /audio/voice/*.mp3 as audio/mpeg with the file bytes", async () => {
     dir = await mkdtemp(join(tmpdir(), "hc-http-"));

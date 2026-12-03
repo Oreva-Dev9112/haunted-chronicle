@@ -497,6 +497,20 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.hau
 8. WHILE a Voice_Line is playing, THE Village SHALL lower the rain and thunder volume a little and restore it when the line ends.
 9. WHEN Sound is turned on, THE Village SHALL preload the eight Voice_Lines; THE Village SHALL NOT fetch them on page load while Sound is off.
 10. WHEN the user clicks a Citizen, Tombstone or Secret_Grave, THE Village SHALL still pin its card as before, whether or not a Voice_Line plays.
+### Requirement 28: Sound polish
+
+**User Story:** As a developer, I want softer rain, a crack on each strike and one scream at the curse, so that the storm sounds menacing without drowning the Chronicler's voice.
+
+#### Acceptance Criteria
+
+1. THE Village SHALL play the synthesized rain softer than before: rain level 0.09, rain high-pass 350 Hz, and a rain low-pass of `1100 + 1500 * strength` Hz; thunder, wind and bell SHALL stay unchanged.
+2. WHEN lightning lands on a newly Sick house, THE Village SHALL play one random file from `public/audio/sfx/zap-*.mp3` quietly, through the storm's bed gain so that Voice_Line ducking applies; THE Village SHALL play at most one zap sound every 1.5 seconds.
+3. WHEN the real JINX happens, THE Village SHALL play `public/audio/sfx/scream.mp3` once, at the moment of the first thunder; THE Village SHALL NOT play it when loading an already-cursed village or when the user switches the View_Mode (Preview).
+4. THE Village SHALL play the zap and the scream only WHILE Sound is on.
+5. WHEN Sound is turned on, THE Village SHALL decode the sfx files like the Voice_Lines; WHILE a file is not decoded yet, THE Village SHALL skip it silently.
+6. THE Village SHALL ship the sfx files in the local Village, the Hosted_Demo and the npm package, and `check:demo` SHALL require them.
+7. THE change SHALL add no visual change and SHALL NOT change the draw-call budget.
+
 ## Correctness Property Candidates
 
 These are candidates for property-based tests using Vitest with fast-check. Each applies to pure logic over generated Snapshots.

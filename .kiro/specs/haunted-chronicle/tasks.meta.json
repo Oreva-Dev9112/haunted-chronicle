@@ -2240,6 +2240,73 @@
         "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
         "timestamp": 1796292714662
       }
+    ],
+    "31.1 Softer rain": [
+      {
+        "executionId": "0664c51b-8190-4ac1-b31a-ce082987fc38",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796313005550
+      },
+      {
+        "executionId": "0664c51b-8190-4ac1-b31a-ce082987fc38",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796313076855
+      }
+    ],
+    "31.2 Sfx assets, preload and check:demo": [
+      {
+        "executionId": "0664c51b-8190-4ac1-b31a-ce082987fc38",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796313077273
+      },
+      {
+        "executionId": "0664c51b-8190-4ac1-b31a-ce082987fc38",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796313211960
+      }
+    ],
+    "31.3 Zap on each strike, scream at the curse": [
+      {
+        "executionId": "0664c51b-8190-4ac1-b31a-ce082987fc38",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796313212785
+      },
+      {
+        "executionId": "0664c51b-8190-4ac1-b31a-ce082987fc38",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796313341061
+      }
+    ],
+    "31.4 README credit": [
+      {
+        "executionId": "0664c51b-8190-4ac1-b31a-ce082987fc38",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796313342107
+      },
+      {
+        "executionId": "0664c51b-8190-4ac1-b31a-ce082987fc38",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796313358554
+      }
+    ],
+    "31.5 Write tests for the sound polish": [
+      {
+        "executionId": "0664c51b-8190-4ac1-b31a-ce082987fc38",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796313359116
+      },
+      {
+        "executionId": "0664c51b-8190-4ac1-b31a-ce082987fc38",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796313456859
+      }
+    ],
+    "31. Sound polish": [
+      {
+        "executionId": "0664c51b-8190-4ac1-b31a-ce082987fc38",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796313458858
+      }
     ]
   }
 }

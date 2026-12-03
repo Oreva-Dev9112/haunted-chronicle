@@ -23,6 +23,10 @@ export interface ThunderEvent {
   delaySec: number;
   /** 0..1, falling with distance. */
   loudness: number;
+  /** True when the bolt lands on a newly sick house (the sound plays a zap with the flash). */
+  sick: boolean;
+  /** Seconds from now until the flash (no distance delay): when the zap sounds. */
+  flashDelaySec: number;
 }
 type ThunderListener = (e: ThunderEvent) => void;
 const listeners = new Set<ThunderListener>();
