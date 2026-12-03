@@ -7,7 +7,7 @@ const BASE_URL = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL 
 /** The browser cannot list a directory, so these zap files are tried; the ones that 404 are skipped. */
 export const ZAP_CANDIDATES: readonly string[] = Array.from({ length: 8 }, (_, i) => `zap-${i + 1}`);
 export const SCREAM_NAME = "scream";
-export const ZAP_GAIN = 0.3;
+export const ZAP_GAIN = 0.9;
 export const SCREAM_GAIN = 0.7;
 
 export const sfxUrl = (name: string, base: string = BASE_URL): string => assetUrl(`audio/sfx/${name}.mp3`, base);
