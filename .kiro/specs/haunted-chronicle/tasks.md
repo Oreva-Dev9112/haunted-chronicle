@@ -860,10 +860,10 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - The exact hint text, the fade after 8 s and the "?" button bringing it back; arrow-key gating (no pan in a text field or during Director_Mode); the mouse wheel still zooms and nothing else in the controls changed (same OrbitControls settings and guard limits)
     - _Requirements: 6.10, 6.11, 6.12, 6.13_
 
-  - [x] 29.4 Drag to move
-    - Switch to drei's `MapControls` (the same OrbitControls class, so the controls ref, CameraFocus, Director_Mode, the camera guard and the zoom buttons keep working): plain drag moves across the ground, Shift-drag or right-drag turns, scroll or pinch zooms; touch: one finger moves, two fingers zoom and turn; `screenSpacePanning` false so moving stays on the ground plane
-    - Arrow keys move on the ground plane relative to where the camera faces (Up forward, Down back, Left and Right sideways); clamp the orbit target to the island radius plus a small margin
-    - Hint text: "Drag to move · Shift-drag to turn · Scroll or pinch to zoom · Arrows to move"; update the tests on purpose: the pinned mouse and touch mappings, `screenSpacePanning`, the hint text, arrow keys on the ground plane, and the target clamp
+  - [x] 29.4 Drag to turn, moving on the ground
+    - OrbitControls with the default mouse buttons (LEFT ROTATE, MIDDLE DOLLY, RIGHT PAN) and touches (ONE ROTATE, TWO DOLLY_PAN): plain drag turns, Shift-drag or right-drag moves, scroll or pinch zooms; `screenSpacePanning` false so moving stays on the ground plane; damping off. (An earlier version used `MapControls` with drag to move; it was switched back to drag to turn.)
+    - Arrow keys move on the ground plane relative to where the camera faces (Up forward, Down back, Left and Right sideways); the orbit target stays clamped to the island radius plus 2 tiles
+    - Hint text: "Drag to turn · Shift-drag to move · Scroll or pinch to zoom · Arrows to move"; tests pin the mouse buttons, touches, `screenSpacePanning` false and the hint text, and cover arrow keys on the ground plane and the target clamp
     - _Requirements: 6.10, 6.11, 6.12, 6.13_
 
 ## Notes

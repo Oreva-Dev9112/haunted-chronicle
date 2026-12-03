@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import * as THREE from "three";
-import { MapControls, OrbitControls } from "three-stdlib";
+import { OrbitControls } from "three-stdlib";
 import { ARROW_KEYS, arrowPanAllowed, installArrowPan, type PannableControls } from "../../src/web/scene/arrowPan";
 import { orbitControlsProps } from "../../src/web/scene/VillageScene";
 import { MAX_POLAR_ANGLE, MIN_CAMERA_DISTANCE, TARGET_MARGIN_TILES, applyTargetClamp, clampTarget, targetLimitRadius } from "../../src/web/scene/camera";
@@ -149,7 +149,7 @@ describe("ControlsHint", () => {
 
   it("shows the exact text, fades after 8 s, and the ? button brings it back", () => {
     render();
-    expect(hint()!.textContent).toBe("Drag to move · Shift-drag to turn · Scroll or pinch to zoom · Arrows to move");
+    expect(hint()!.textContent).toBe("Drag to turn · Shift-drag to move · Scroll or pinch to zoom · Arrows to move");
     expect(CONTROLS_HINT).toBe(hint()!.textContent);
     act(() => void vi.advanceTimersByTime(7900));
     expect(hint()!.dataset.visible).toBe("true");
@@ -195,8 +195,8 @@ describe("OrbitControls base settings stay as they were", () => {
   });
 });
 
-describe("MapControls settings", () => {
-  it("pins the props VillageScene passes (old: OrbitControls rotate-on-left, screen-space panning)", () => {
+describe("OrbitControls settings", () => {
+  it("pins the props VillageScene passes (drag turns, Shift-drag or right-drag moves on the ground)", () => {
     expect(orbitControlsProps(false, 50)).toEqual({
       enabled: true,
       minDistance: MIN_CAMERA_DISTANCE,
@@ -204,24 +204,30 @@ describe("MapControls settings", () => {
       maxPolarAngle: MAX_POLAR_ANGLE,
       enableDamping: false,
       screenSpacePanning: false,
-      mouseButtons: { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
-      touches: { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE },
+      mouseButtons: { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN },
+      touches: { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN },
     });
     expect(orbitControlsProps(true, 50).enabled).toBe(false);
   });
-  it("MapControls defaults match the props and keep zoom, rotate and pan speeds", () => {
-    const c = new MapControls(new THREE.PerspectiveCamera(), document.createElement("div"));
-    expect(c).toMatchObject({ screenSpacePanning: false, enableZoom: true, zoomSpeed: 1, rotateSpeed: 1, panSpeed: 1, minPolarAngle: 0 });
+  it("OrbitControls defaults match the props except screen-space panning, and keep the speeds", () => {
+    const c = new OrbitControls(new THREE.PerspectiveCamera(), document.createElement("div"));
+    expect(c.screenSpacePanning).toBe(true); // library default; our props set false
+    expect(orbitControlsProps(false, 50).screenSpacePanning).toBe(false);
+    expect(orbitControlsProps(false, 50).enableDamping).toBe(false);
+    expect(c).toMatchObject({ enableZoom: true, zoomSpeed: 1, rotateSpeed: 1, panSpeed: 1, minPolarAngle: 0 });
     expect(c.mouseButtons).toEqual(orbitControlsProps(false, 50).mouseButtons);
     expect(c.touches).toEqual(orbitControlsProps(false, 50).touches);
     c.dispose();
   });
-  it("Shift-drag (and Ctrl or Meta) on the PAN button turns, plain drag moves, right-drag turns", () => {
+  it("Shift-drag moves on the ground (target moves, camera y unchanged), plain drag turns (target unchanged)", () => {
     const dom = document.createElement("div");
     document.body.append(dom);
     Object.defineProperty(dom, "setPointerCapture", { value: () => {} });
     Object.defineProperty(dom, "releasePointerCapture", { value: () => {} });
-    const c = new MapControls(new THREE.PerspectiveCamera(), dom);
+    Object.defineProperty(dom, "clientHeight", { value: 800 }); // jsdom has no layout; panning divides by it
+    Object.defineProperty(dom, "clientWidth", { value: 800 });
+    const c = new OrbitControls(new THREE.PerspectiveCamera(), dom);
+    Object.assign(c, orbitControlsProps(false, 50));
     c.target.set(0, 0, 0);
     c.object.position.set(0, 10, 10);
     c.update();
@@ -232,10 +238,18 @@ describe("MapControls settings", () => {
       dom.ownerDocument.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1, ...init }));
     };
     const targetBefore = c.target.clone();
-    drag({ button: 0, buttons: 1, shiftKey: true });
+    drag({ button: 0, buttons: 1 });
     c.update();
     expect(c.target.distanceTo(targetBefore)).toBeCloseTo(0, 6); // turned: target stays
     expect(c.getAzimuthalAngle()).not.toBeCloseTo(0, 3);
+    const turnedAzimuth = c.getAzimuthalAngle();
+    const y0 = c.object.position.y;
+    drag({ button: 0, buttons: 1, shiftKey: true });
+    c.update();
+    expect(c.target.distanceTo(targetBefore)).toBeGreaterThan(0.1); // moved
+    expect(c.target.y).toBeCloseTo(0, 6);
+    expect(c.object.position.y).toBeCloseTo(y0, 6);
+    expect(c.getAzimuthalAngle()).toBeCloseTo(turnedAzimuth, 6);
     c.dispose();
     dom.remove();
   });

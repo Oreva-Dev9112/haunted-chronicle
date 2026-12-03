@@ -1,7 +1,7 @@
 import { ShadowDepthClasses } from "./ShadowDepthClasses";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { MapControls } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import { CASTLE_TILE, hexDistance } from "@core/layout";
@@ -221,7 +221,7 @@ function Island({
       />
       <ShadowDepthClasses />
       <PostFx tier={quality} degrade={degrade} ambience={view.ambience} fitDistance={fit.distance} controls={controls} />
-      <MapControls ref={controls} {...orbitControlsProps(directing, fit.distance)} />
+      <OrbitControls ref={controls} {...orbitControlsProps(directing, fit.distance)} />
       <ArrowPan controls={controls} directing={directing} limit={limit} />
       <CameraFocus controls={controls} reducedMotion={reducedMotion} />
       <DirectorRig active={directing} view={view} fitDistance={fit.distance} controls={controls} reducedMotion={reducedMotion} onDone={onDirectorDone} />
@@ -231,10 +231,9 @@ function Island({
 }
 
 /**
- * Props for drei's MapControls (an OrbitControls with map defaults, set out here so tests can pin them): drag moves
- * on the ground plane, Shift-drag or right-drag turns (OrbitControls swaps PAN for ROTATE while Shift/Ctrl/Meta is
- * held), the wheel and pinch zoom. Everything else is the library default (zoom speed 1, rotate speed 1, pan speed 1).
- * drei's MapControls turns damping on by default; it is switched off here as before. Pinned by tests/web/camera-controls.test.tsx.
+ * Props for drei's OrbitControls, set out here so tests can pin them: drag turns, Shift-drag (or Ctrl/Meta, which
+ * OrbitControls swaps ROTATE for PAN on) or right-drag moves on the ground plane (`screenSpacePanning` false), the
+ * wheel and pinch zoom. Damping is off. Everything else is the library default. Pinned by tests/web/camera-controls.test.tsx.
  */
 export function orbitControlsProps(directing: boolean, fitDistance: number) {
   return {
@@ -244,8 +243,8 @@ export function orbitControlsProps(directing: boolean, fitDistance: number) {
     maxPolarAngle: MAX_POLAR_ANGLE,
     enableDamping: false,
     screenSpacePanning: false,
-    mouseButtons: { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
-    touches: { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE },
+    mouseButtons: { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN },
+    touches: { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN },
   };
 }
 
