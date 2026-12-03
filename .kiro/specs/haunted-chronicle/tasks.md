@@ -910,6 +910,13 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
   - [x] 31.5 Write tests for the sound polish
     - New `rainTargets` values, the zap throttle as a pure function, the scream fires only on the real JINX, nothing plays with Sound off
     - _Requirements: 28.1, 28.2, 28.3, 28.4, 28.5_
+- [x] 32. Recorded rain and thunder
+  - [x] 32.1 Recorded rain, thunder and zap level
+    - Replace the synthesized rain hiss in `src/web/audio/storm.ts` with `rain.mp3` as a looping `AudioBufferSourceNode` through the bed gain (loopStart 0.05 s, loopEnd duration minus 0.05 s), gain `0.35 * (0.25 + 0.75 * r)` from `rainTargets`, 0 when the rain stops, existing fade times, no rain low-pass, wind unchanged; each strike plays `thunder.mp3` with gain `0.6 * loudness` and a playbackRate in 0.88 to 1.08 chosen deterministically from the strike seed and index, falling back to the synthesized thunder if not decoded; zap gain 0.9 to 0.4; decode both files with the other sfx when Sound is turned on; require both in `scripts/check-demo-base.mjs`; no visual change, draw calls unchanged
+    - _Requirements: 28.7, 28.8, 28.9, 28.10, 28.11_
+  - [x] 32.2 Write tests for the recorded rain and thunder
+    - Rain gain values, the deterministic thunder playbackRate range, the fallback when not decoded, nothing plays with Sound off, ducking still applies to rain and thunder
+    - _Requirements: 28.8, 28.9, 28.10_
 ## Notes
 
 - Tasks marked with `*` are optional tests and can be skipped for a faster MVP; implementation tasks are required
@@ -1035,7 +1042,9 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 83, "tasks": ["30.6"] },
 { "id": 84, "tasks": ["31.1", "31.2"] },
 { "id": 85, "tasks": ["31.3", "31.4"] },
-{ "id": 86, "tasks": ["31.5"] }
+{ "id": 86, "tasks": ["31.5"] },
+{ "id": 87, "tasks": ["32.1"] },
+{ "id": 88, "tasks": ["32.2"] }
   ]
 }
 ```

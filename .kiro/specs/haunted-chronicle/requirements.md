@@ -510,6 +510,10 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.hau
 5. WHEN Sound is turned on, THE Village SHALL decode the sfx files like the Voice_Lines; WHILE a file is not decoded yet, THE Village SHALL skip it silently.
 6. THE Village SHALL ship the sfx files in the local Village, the Hosted_Demo and the npm package, and `check:demo` SHALL require them.
 7. THE change SHALL add no visual change and SHALL NOT change the draw-call budget.
+8. THE Village SHALL play the rain from `public/audio/sfx/rain.mp3` as a looping source (loop start 0.05 s, loop end the duration minus 0.05 s) through the storm's bed gain, with gain `0.35 * (0.25 + 0.75 * r)` for rain strength `r` and 0 when the rain stops, using the existing fade times; the synthesized rain hiss and its low-pass are removed and the wind stays as it is.
+9. WHEN lightning strikes, THE Village SHALL play `public/audio/sfx/thunder.mp3` with gain `0.6 * loudness` and a playback rate between 0.88 and 1.08 chosen deterministically from the strike seed and index; WHILE the file is not decoded yet, THE Village SHALL play the synthesized thunder instead.
+10. THE Village SHALL decode `rain.mp3` and `thunder.mp3` with the other sfx when Sound is turned on, play neither WHILE Sound is off, and `check:demo` SHALL require both; Voice_Line ducking SHALL still lower the rain and thunder.
+11. THE zap gain SHALL be 0.4 and the scream gain 0.7.
 
 ## Correctness Property Candidates
 

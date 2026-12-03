@@ -44,47 +44,42 @@ class FakeContext {
 
 const flush = () => new Promise<void>((r) => { setTimeout(r, 0); vi.advanceTimersByTime(1); });
 
-describe("softer rain (28.1)", () => {
-  // Feature: haunted-chronicle, Property 28: The rain low-pass is 1100 + 1500 * r Hz for a rain strength r in [0, 1]
-  it("low-pass follows 1100 + 1500 * r and the gain never exceeds 0.09 (>= 100 runs)", () => {
-    // **Validates: Requirements 28.1**
+describe("recorded rain gain (28.8)", () => {
+  // Feature: haunted-chronicle, Property 28: The rain gain is 0.35 * (0.25 + 0.75 * r) for a rain strength r in (0, 1]
+  it("gain follows 0.35 * (0.25 + 0.75 * r) (>= 100 runs)", () => {
+    // **Validates: Requirements 28.8**
     fc.assert(
-      fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (r) => {
-        const t = rainTargets(r);
-        expect(t.lowpassHz).toBeCloseTo(1100 + 1500 * r, 6);
-        expect(t.gain).toBeLessThanOrEqual(0.09 + 1e-12);
-        expect(t.gain).toBeGreaterThanOrEqual(0);
+      fc.property(fc.double({ min: 0.01, max: 1, noNaN: true }), (r) => {
+        expect(rainTargets(r).gain).toBeCloseTo(0.35 * (0.25 + 0.75 * r), 9);
       }),
       { numRuns: 150 },
     );
   });
-
-  it("peaks at RAIN_LEVEL 0.09 in full rain and is silent at 0", () => {
-    expect(rainTargets(1).gain).toBeCloseTo(0.09, 9); // RAIN_LEVEL is not exported
-    expect(rainTargets(1).lowpassHz).toBe(2600);
+  it("peaks at 0.35 in full rain and is silent at 0", () => {
+    expect(rainTargets(1).gain).toBeCloseTo(0.35, 9);
     expect(rainTargets(0).gain).toBe(0);
   });
-
-  describe("rain filters on the audio graph", () => {
+  describe("rain loop on the audio graph", () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
-
-    it("high-passes the rain at 350 Hz and low-passes it from the new formula", () => {
+    it("loops the recorded rain between 0.05 s and duration - 0.05 s with no filters of its own", () => {
       const ctx = new FakeContext();
       const audio = createStormAudio(() => ctx as unknown as AudioContext);
+      const buf = { duration: 24 } as unknown as AudioBuffer;
       audio.setEnabled(true);
       audio.setWindActive(true);
       audio.setStormIntensity(0.5, 0.8);
-      const filters = ctx.nodes.filter((n): n is FakeFilter => n.kind === "filter");
-      const high = filters.find((f) => f.type === "highpass")!;
-      const low = filters.find((f) => f.type === "lowpass" && f.frequency.value === rainTargets(0.5).lowpassHz);
-      expect(high.frequency.value).toBe(350);
-      expect(low).toBeDefined();
-      expect(rainTargets(0.5).lowpassHz).toBe(1850);
+      const before = ctx.nodes.filter((n) => n.kind === "source" && (n as FakeSource).loop).length;
+      audio.setRecorded("rain", buf);
+      const rain = ctx.nodes.filter((n): n is FakeSource => n.kind === "source" && (n as FakeSource).buffer === buf);
+      expect(before).toBe(1); // wind only until the file is decoded
+      expect(rain).toHaveLength(1);
+      expect(rain[0]!.loop).toBe(true);
+      expect((rain[0] as unknown as { loopStart: number }).loopStart).toBe(0.05);
+      expect((rain[0] as unknown as { loopEnd: number }).loopEnd).toBeCloseTo(23.95, 9);
     });
   });
 });
-
 describe("the scream belongs to the real JINX (28.4)", () => {
   beforeEach(() => resetJinxIntro());
   afterEach(() => resetJinxIntro());

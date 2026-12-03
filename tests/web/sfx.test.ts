@@ -10,7 +10,7 @@ function fakeAudio(enabled: boolean) {
     createBufferSource: () => ({ buffer: null, connect: (n: unknown) => n, disconnect() {}, start: () => started.push(1), onended: null }),
     createGain: () => ({ gain: { value: 1 }, connect: (n: unknown) => n, disconnect() {} }),
   };
-  const audio = { enabled, sfxHost: () => ({ ctx, out: {} }) } as unknown as StormAudio;
+  const audio = { enabled, sfxHost: () => ({ ctx, out: {} }), setRecorded() {} } as unknown as StormAudio;
   return { audio, started };
 }
 
@@ -39,7 +39,7 @@ describe("sfx player (28.5, 28.6)", () => {
     player.preload();
     player.preload();
     await flush();
-    expect(requested).toHaveLength(ZAP_CANDIDATES.length + 1);
+    expect(requested).toHaveLength(ZAP_CANDIDATES.length + 3);
     expect(player.playZap()).toBe(true);
     expect(player.playScream()).toBe(true);
     expect(on.started).toHaveLength(2);

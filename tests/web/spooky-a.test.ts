@@ -521,9 +521,11 @@ class FakeContext {
   suspend() { this.state = "suspended"; return Promise.resolve(); }
   close() { this.state = "closed"; return Promise.resolve(); }
 }
-/** The loop sources that are not the wind (rain is the loop whose chain has a highpass). */
+/** The loop sources that are not the wind (rain is the loop playing the recorded rain buffer). */
 const loops = (ctx: FakeContext) => ctx.nodes.filter((n): n is FakeSource => n.kind === "source" && (n as FakeSource).loop);
-const highpasses = (ctx: FakeContext) => ctx.nodes.filter((n): n is FakeFilter => n.kind === "filter" && (n as FakeFilter).type === "highpass");
+const RAIN_BUF = { duration: 24 } as unknown as AudioBuffer;
+/** The rain loop sources (the loop playing the recorded rain buffer). */
+const rainLoops = (ctx: FakeContext) => loops(ctx).filter((s) => s.buffer === RAIN_BUF);
 
 describe("storm audio: rain, wind and deep thunder", () => {
   let ctx: FakeContext;
@@ -538,7 +540,6 @@ describe("storm audio: rain, wind and deep thunder", () => {
   it("targets rise with the rain and the wind, and the rain is silent at 0", () => {
     expect(rainTargets(0).gain).toBe(0);
     expect(rainTargets(0.2).gain).toBeLessThan(rainTargets(0.9).gain);
-    expect(rainTargets(0.2).lowpassHz).toBeLessThan(rainTargets(0.9).lowpassHz);
     expect(windTargets(0.2, 1).gain).toBeLessThan(windTargets(0.9, 1).gain);
     expect(windTargets(0.9, 0.6).gain).toBeLessThan(windTargets(0.9, 1).gain);
     expect(windTargets(0.9, 1).filterHz).toBeGreaterThan(windTargets(0, 1).filterHz);
@@ -546,6 +547,7 @@ describe("storm audio: rain, wind and deep thunder", () => {
 
   it("creates nothing before the toggle, even with rain and storm set", () => {
     const audio = createStormAudio(factory);
+    audio.setRecorded("rain", RAIN_BUF);
     audio.setWindActive(true);
     audio.setStormIntensity(1, 1);
     audio.thunder(STORM_SEED, 1, 1, 1);
@@ -553,17 +555,18 @@ describe("storm audio: rain, wind and deep thunder", () => {
     expect(ctx.nodes).toHaveLength(0);
     audio.setEnabled(true);
     expect(factory).toHaveBeenCalledTimes(1);
-    expect(highpasses(ctx)).toHaveLength(1); // the rain that was waiting starts with the gesture
+    expect(rainLoops(ctx)).toHaveLength(1); // the rain that was waiting starts with the gesture
   });
 
   it("makes a rain hiss that follows the strength and stops when the rain stops", () => {
     const audio = createStormAudio(factory);
     audio.setEnabled(true);
+    audio.setRecorded("rain", RAIN_BUF);
     audio.setWindActive(true);
-    expect(highpasses(ctx)).toHaveLength(0); // no rain yet
+    expect(rainLoops(ctx)).toHaveLength(0); // no rain yet
     audio.setStormIntensity(0.3, 0.8);
     const [rain] = loops(ctx).filter((s) => s.loop).slice(1); // first loop is the wind
-    expect(highpasses(ctx)).toHaveLength(1);
+    expect(rainLoops(ctx)).toHaveLength(1);
     const gain = ctx.nodes.filter((n): n is FakeGain => n.kind === "gain").at(-1)!;
     const light = gain.gain.target;
     expect(light).toBeCloseTo(rainTargets(0.3).gain, 6);
@@ -580,6 +583,7 @@ describe("storm audio: rain, wind and deep thunder", () => {
   it("ignores tiny changes, raises the wind with the rain and stops rain with the storm and the toggle", () => {
     const audio = createStormAudio(factory);
     audio.setEnabled(true);
+    audio.setRecorded("rain", RAIN_BUF);
     audio.setWindActive(true);
     audio.setStormIntensity(0.2, 0.8);
     const wind = loops(ctx)[0]!;

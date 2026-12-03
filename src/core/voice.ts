@@ -87,3 +87,19 @@ export function zapAllowed(lastMs: number | null, nowMs: number): boolean {
 export function screamOnJinx(s: { realJinx: boolean; soundOn: boolean }): boolean {
   return s.realJinx && s.soundOn;
 }
+
+/** Playback rate range of the recorded thunder (req 28.9). */
+export const THUNDER_RATE_MIN = 0.88;
+export const THUNDER_RATE_MAX = 1.08;
+
+/** Deterministic playbackRate in [THUNDER_RATE_MIN, THUNDER_RATE_MAX] for one strike (no Math.random). */
+export function thunderRate(seed: number, index: number): number {
+  let h = ((seed | 0) ^ Math.imul((index | 0) + 1, 0x9e3779b1) ^ Math.imul(0x7e, 0x85ebca6b)) >>> 0;
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  const u = (h >>> 0) / 4294967296;
+  return THUNDER_RATE_MIN + u * (THUNDER_RATE_MAX - THUNDER_RATE_MIN);
+}
