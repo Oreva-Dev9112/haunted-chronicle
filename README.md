@@ -75,7 +75,7 @@ The project was built from a spec in [`.kiro/specs/haunted-chronicle/`](.kiro/sp
 
 - `requirements.md`: 26 requirements.
 - `design.md`: the architecture and the numbered correctness properties.
-- `tasks.md`: 29 top-level tasks (all ticked) and 175 sub-tasks. Of the sub-tasks, 145 are ticked, 29 are optional test tasks marked with `*` and left unticked, and 1 is still open (23.20, performance).
+- `tasks.md`: 29 top-level tasks (all ticked) and 176 sub-tasks. Of the sub-tasks, 146 are ticked, 29 are optional test tasks marked with `*` and left unticked, and 1 is still open (23.20, performance).
 
 Other Kiro files, all under [`.kiro/`](.kiro/):
 
@@ -86,7 +86,7 @@ Other Kiro files, all under [`.kiro/`](.kiro/):
 - `hooks/haunted-chronicle.json`: the prompt hook described above.
 - `settings/mcp.json`: the MCP server described above.
 
-Tests: 1033 unit and property tests in 116 files (`npm test`), plus 2 end-to-end tests (`npm run test:e2e`). 16 of the files are fast-check property tests named `pNN-*.test.ts`, one design property each.
+Tests: 1042 unit and property tests in 116 files (`npm test`), plus 2 end-to-end tests (`npm run test:e2e`). 16 of the files are fast-check property tests named `pNN-*.test.ts`, one design property each.
 
 ## What you will see
 

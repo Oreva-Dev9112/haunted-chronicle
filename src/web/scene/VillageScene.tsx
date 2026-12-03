@@ -1,11 +1,11 @@
 import { ShadowDepthClasses } from "./ShadowDepthClasses";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { MapControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import { CASTLE_TILE, hexDistance } from "@core/layout";
-import { WATER_RING_WIDTH } from "@core/scenery";
+import { WATER_RING_WIDTH, tileWorld } from "@core/scenery";
 import type { Tile } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { loadKit, sceneKitStatus, useKit, type SceneKitStatus } from "./kit";
@@ -50,8 +50,10 @@ import {
   orbKeepOutAt,
   type CameraObstacle,
   type OrbKeepOut,
+  applyTargetClamp,
+  targetLimitRadius,
 } from "./camera";
-import { installArrowPan } from "./arrowPan";
+import { installArrowPan, type TargetLimit } from "./arrowPan";
 import { CameraFocus } from "./CameraFocus";
 import { DirectorRig } from "./camera/DirectorMode";
 import { useReducedMotion } from "../state/reducedMotion";
@@ -171,6 +173,10 @@ function Island({
     camera.lookAt(...fit.target);
     c.update();
   }, [radius, camera, controls, fit.position, fit.target]);
+  const limit = useMemo<TargetLimit>(() => {
+    const [cx, cz] = tileWorld(CASTLE_TILE);
+    return { cx, cz, r: targetLimitRadius(radius) };
+  }, [radius]);
   const obstacles = useMemo(() => cameraObstacles(view.citizens), [view.citizens]);
   // The orb's keep-out applies in both views and phases (the orb is drawn only when `chronicler` is set),
   // so the camera limits never jump when the curse falls or the preview changes.
@@ -215,29 +221,40 @@ function Island({
       />
       <ShadowDepthClasses />
       <PostFx tier={quality} degrade={degrade} ambience={view.ambience} fitDistance={fit.distance} controls={controls} />
-      <OrbitControls ref={controls} {...orbitControlsProps(directing, fit.distance)} />
-      <ArrowPan controls={controls} directing={directing} />
+      <MapControls ref={controls} {...orbitControlsProps(directing, fit.distance)} />
+      <ArrowPan controls={controls} directing={directing} limit={limit} />
       <CameraFocus controls={controls} reducedMotion={reducedMotion} />
       <DirectorRig active={directing} view={view} fitDistance={fit.distance} controls={controls} reducedMotion={reducedMotion} onDone={onDirectorDone} />
-      <CameraGuard controls={controls} obstacles={obstacles} orb={orb} />
+      <CameraGuard controls={controls} obstacles={obstacles} orb={orb} limit={limit} />
     </group>
   );
 }
 
 /**
- * The props given to OrbitControls; everything else is the library default (zoom speed 1, wheel and pinch zoom,
- * left-drag rotates, Shift-drag pans, screen-space panning, no damping). Pinned by tests/web/camera-controls.test.tsx.
+ * Props for drei's MapControls (an OrbitControls with map defaults, set out here so tests can pin them): drag moves
+ * on the ground plane, Shift-drag or right-drag turns (OrbitControls swaps PAN for ROTATE while Shift/Ctrl/Meta is
+ * held), the wheel and pinch zoom. Everything else is the library default (zoom speed 1, rotate speed 1, pan speed 1).
+ * drei's MapControls turns damping on by default; it is switched off here as before. Pinned by tests/web/camera-controls.test.tsx.
  */
 export function orbitControlsProps(directing: boolean, fitDistance: number) {
-  return { enabled: !directing, minDistance: MIN_CAMERA_DISTANCE, maxDistance: fitDistance * 2, maxPolarAngle: MAX_POLAR_ANGLE };
+  return {
+    enabled: !directing,
+    minDistance: MIN_CAMERA_DISTANCE,
+    maxDistance: fitDistance * 2,
+    maxPolarAngle: MAX_POLAR_ANGLE,
+    enableDamping: false,
+    screenSpacePanning: false,
+    mouseButtons: { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
+    touches: { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE },
+  };
 }
 
 /** Arrow keys pan the camera (task 29.1); off while typing and during Director_Mode. */
-function ArrowPan({ controls, directing }: { controls: React.RefObject<OrbitControlsImpl | null>; directing: boolean }) {
+function ArrowPan({ controls, directing, limit }: { controls: React.RefObject<OrbitControlsImpl | null>; directing: boolean; limit: TargetLimit }) {
   const camera = useThree((st) => st.camera);
   const height = useThree((st) => st.size.height);
-  const latest = useRef({ directing, height });
-  latest.current = { directing, height };
+  const latest = useRef({ directing, height, limit });
+  latest.current = { directing, height, limit };
   useEffect(
     () =>
       installArrowPan(window, () => ({
@@ -245,6 +262,7 @@ function ArrowPan({ controls, directing }: { controls: React.RefObject<OrbitCont
         camera: camera as THREE.PerspectiveCamera,
         directing: latest.current.directing,
         viewportHeight: latest.current.height,
+        limit: latest.current.limit,
       })),
     [camera, controls],
   );
@@ -256,7 +274,7 @@ function ArrowPan({ controls, directing }: { controls: React.RefObject<OrbitCont
  * the ground plane (panning cannot sink it), lifts the camera out of any model and above the grass, and keeps it outside
  * the keep-out sphere of the orb wherever the orb is now.
  */
-function CameraGuard({ controls, obstacles, orb }: { controls: React.RefObject<OrbitControlsImpl | null>; obstacles: CameraObstacle[]; orb: OrbKeepOut }) {
+function CameraGuard({ controls, obstacles, orb, limit }: { controls: React.RefObject<OrbitControlsImpl | null>; obstacles: CameraObstacle[]; orb: OrbKeepOut; limit: TargetLimit }) {
   const camera = useThree((st) => st.camera);
   // The keep-out sphere follows the orb (task 23.24): one object, rewritten from the shared orb position every frame.
   const live = useMemo<OrbKeepOut>(() => ({ x: orb.x, y: orb.y, z: orb.z, r: orb.r }), [orb]);
@@ -268,6 +286,8 @@ function CameraGuard({ controls, obstacles, orb }: { controls: React.RefObject<O
       camera.position.y -= c.target.y;
       c.target.y = 0;
     }
+    // Dragging cannot carry the orbit target off the island: pull it back and move the camera by the same vector.
+    if (c) applyTargetClamp(c.target, camera.position, limit.cx, limit.cz, limit.r);
     const p = camera.position;
     const [x, y, z] = guardCamera([p.x, p.y, p.z], obstacles, live);
     if (x !== p.x || y !== p.y || z !== p.z) {

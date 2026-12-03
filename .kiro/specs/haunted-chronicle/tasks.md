@@ -850,14 +850,20 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
 - [x] 29. Camera controls for trackpads
   - [x] 29.1 Arrow keys pan the camera
     - Use OrbitControls key events on the window so arrow keys pan; ignore them while focus is in a text field, select or editable element, and while Director_Mode is active; the camera guard limits still apply
-    - _Requirements: 6.10, 6.13_
+    - _Requirements: 6.11, 6.12, 6.13_
 
   - [x] 29.2 Controls hint
-    - A small hint in the bottom-left corner in the handwritten font: "Drag to turn · Shift-drag to move · Scroll or pinch to zoom · Arrows to move"; it fades after 8 s and returns while the small "?" button is hovered or focused; hidden during Director_Mode; respects Reduced_Motion (no fade animation)
-    - _Requirements: 6.11, 6.12_
+    - A small hint in the bottom-left corner in the handwritten font (text updated in 29.4); it fades after 8 s and returns while the small "?" button is hovered or focused; hidden during Director_Mode; respects Reduced_Motion (no fade animation)
+    - _Requirements: 6.13_
 
   - [x] 29.3 Write tests for the camera controls
     - The exact hint text, the fade after 8 s and the "?" button bringing it back; arrow-key gating (no pan in a text field or during Director_Mode); the mouse wheel still zooms and nothing else in the controls changed (same OrbitControls settings and guard limits)
+    - _Requirements: 6.10, 6.11, 6.12, 6.13_
+
+  - [x] 29.4 Drag to move
+    - Switch to drei's `MapControls` (the same OrbitControls class, so the controls ref, CameraFocus, Director_Mode, the camera guard and the zoom buttons keep working): plain drag moves across the ground, Shift-drag or right-drag turns, scroll or pinch zooms; touch: one finger moves, two fingers zoom and turn; `screenSpacePanning` false so moving stays on the ground plane
+    - Arrow keys move on the ground plane relative to where the camera faces (Up forward, Down back, Left and Right sideways); clamp the orbit target to the island radius plus a small margin
+    - Hint text: "Drag to move · Shift-drag to turn · Scroll or pinch to zoom · Arrows to move"; update the tests on purpose: the pinned mouse and touch mappings, `screenSpacePanning`, the hint text, arrow keys on the ground plane, and the target clamp
     - _Requirements: 6.10, 6.11, 6.12, 6.13_
 
 ## Notes
@@ -976,7 +982,8 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 74, "tasks": ["28.4", "28.5"] },
     { "id": 75, "tasks": ["28.6"] },
     { "id": 76, "tasks": ["29.1", "29.2"] },
-    { "id": 77, "tasks": ["29.3"] }
+    { "id": 77, "tasks": ["29.3"] },
+    { "id": 78, "tasks": ["29.4"] }
   ]
 }
 ```

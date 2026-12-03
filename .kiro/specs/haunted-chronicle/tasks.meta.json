@@ -2117,6 +2117,18 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796251753572
       }
+    ],
+    "29.4 Drag to move": [
+      {
+        "executionId": "81f83beb-069a-4c21-aef7-a9fed9179398",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796254995094
+      },
+      {
+        "executionId": "89a3ef67-3717-44cf-aaf8-6fc0e1415c46",
+        "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
+        "timestamp": 1796255899123
+      }
     ]
   }
 }

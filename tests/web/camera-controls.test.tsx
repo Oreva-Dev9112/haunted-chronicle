@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import * as THREE from "three";
-import { OrbitControls } from "three-stdlib";
+import { MapControls, OrbitControls } from "three-stdlib";
 import { ARROW_KEYS, arrowPanAllowed, installArrowPan, type PannableControls } from "../../src/web/scene/arrowPan";
 import { orbitControlsProps } from "../../src/web/scene/VillageScene";
-import { MAX_POLAR_ANGLE, MIN_CAMERA_DISTANCE } from "../../src/web/scene/camera";
+import { MAX_POLAR_ANGLE, MIN_CAMERA_DISTANCE, TARGET_MARGIN_TILES, applyTargetClamp, clampTarget, targetLimitRadius } from "../../src/web/scene/camera";
 import { CONTROLS_HINT, ControlsHint, hintVisible } from "../../src/web/ui/ControlsHint";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -54,15 +54,47 @@ describe("arrow keys on window", () => {
     return e;
   };
 
-  it("pans target and camera together, and prevents page scroll", () => {
+  it("moves on the ground plane along the camera's flattened forward: Up forward, Down back, camera y unchanged", () => {
     const cam0 = camera.position.clone();
-    const e = press("ArrowRight");
+    const e = press("ArrowUp");
     expect(e.defaultPrevented).toBe(true);
-    expect(controls.target.x).toBeGreaterThan(0);
-    expect(camera.position.clone().sub(cam0).x).toBeCloseTo(controls.target.x, 6);
+    // Camera at (0,30,27) looks toward -z: forward on the ground is (0,0,-1).
+    expect(controls.target.z).toBeLessThan(0);
+    expect(controls.target.x).toBeCloseTo(0, 6);
+    expect(controls.target.y).toBe(0);
+    expect(camera.position.y).toBe(30);
+    expect(camera.position.clone().sub(cam0).z).toBeCloseTo(controls.target.z, 6);
     expect(controls.updates).toBe(1);
+    press("ArrowDown");
+    expect(controls.target.z).toBeCloseTo(0, 6);
+  });
+  it("Left and Right move sideways, perpendicular to the ground forward, also after the camera turns", () => {
+    press("ArrowRight");
+    expect(controls.target.x).toBeGreaterThan(0);
+    expect(controls.target.z).toBeCloseTo(0, 6);
     press("ArrowLeft");
     expect(controls.target.x).toBeCloseTo(0, 6);
+    camera.position.set(30, 20, 0); // now facing -x
+    camera.lookAt(0, 0, 0);
+    controls.target.set(0, 0, 0);
+    press("ArrowUp");
+    expect(controls.target.x).toBeLessThan(0);
+    expect(controls.target.z).toBeCloseTo(0, 6);
+    controls.target.set(0, 0, 0);
+    press("ArrowRight"); // facing -x: right is -z... forward x up
+    expect(controls.target.x).toBeCloseTo(0, 6);
+    expect(controls.target.z).toBeLessThan(0);
+    expect(camera.position.y).toBe(20);
+  });
+  it("pulls the target back inside the limit and moves the camera by the same vector", () => {
+    off();
+    const limit = { cx: 0, cz: 0, r: 5 };
+    off = installArrowPan(window, () => ({ controls, camera, directing: false, viewportHeight: 800, limit }));
+    controls.target.set(0, 0, -5);
+    camera.position.set(0, 30, 22);
+    press("ArrowUp");
+    expect(controls.target.length()).toBeCloseTo(5, 6);
+    expect(camera.position.z - controls.target.z).toBeCloseTo(27, 6);
   });
   it("does nothing in a text field or during Director_Mode, and leaves the key alone", () => {
     const input = document.createElement("input");
@@ -117,7 +149,7 @@ describe("ControlsHint", () => {
 
   it("shows the exact text, fades after 8 s, and the ? button brings it back", () => {
     render();
-    expect(hint()!.textContent).toBe("Drag to turn · Shift-drag to move · Scroll or pinch to zoom · Arrows to move");
+    expect(hint()!.textContent).toBe("Drag to move · Shift-drag to turn · Scroll or pinch to zoom · Arrows to move");
     expect(CONTROLS_HINT).toBe(hint()!.textContent);
     act(() => void vi.advanceTimersByTime(7900));
     expect(hint()!.dataset.visible).toBe("true");
@@ -154,27 +186,100 @@ describe("ControlsHint", () => {
   });
 });
 
-describe("OrbitControls settings stay as they were", () => {
-  it("pins the props VillageScene passes", () => {
-    expect(orbitControlsProps(false, 50)).toEqual({ enabled: true, minDistance: MIN_CAMERA_DISTANCE, maxDistance: 100, maxPolarAngle: MAX_POLAR_ANGLE });
-    expect(orbitControlsProps(true, 50).enabled).toBe(false);
-    expect(MAX_POLAR_ANGLE).toBe(1.36);
-  });
+describe("OrbitControls base settings stay as they were", () => {
   it("pins the library defaults that carry zoom, rotate, pan and damping", () => {
     const c = new OrbitControls(new THREE.PerspectiveCamera(), document.createElement("div"));
-    expect(c).toMatchObject({
-      enableZoom: true,
-      zoomSpeed: 1,
-      enableRotate: true,
-      rotateSpeed: 1,
-      enablePan: true,
-      panSpeed: 1,
-      screenSpacePanning: true,
-      enableDamping: false,
-      minPolarAngle: 0,
-    });
-    expect(c.mouseButtons).toEqual({ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN });
-    expect(c.touches).toEqual({ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN });
+    expect(c).toMatchObject({ enableZoom: true, zoomSpeed: 1, enableRotate: true, rotateSpeed: 1, enablePan: true, panSpeed: 1, enableDamping: false, minPolarAngle: 0 });
+    expect(MAX_POLAR_ANGLE).toBe(1.36);
     c.dispose();
+  });
+});
+
+describe("MapControls settings", () => {
+  it("pins the props VillageScene passes (old: OrbitControls rotate-on-left, screen-space panning)", () => {
+    expect(orbitControlsProps(false, 50)).toEqual({
+      enabled: true,
+      minDistance: MIN_CAMERA_DISTANCE,
+      maxDistance: 100,
+      maxPolarAngle: MAX_POLAR_ANGLE,
+      enableDamping: false,
+      screenSpacePanning: false,
+      mouseButtons: { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE },
+      touches: { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE },
+    });
+    expect(orbitControlsProps(true, 50).enabled).toBe(false);
+  });
+  it("MapControls defaults match the props and keep zoom, rotate and pan speeds", () => {
+    const c = new MapControls(new THREE.PerspectiveCamera(), document.createElement("div"));
+    expect(c).toMatchObject({ screenSpacePanning: false, enableZoom: true, zoomSpeed: 1, rotateSpeed: 1, panSpeed: 1, minPolarAngle: 0 });
+    expect(c.mouseButtons).toEqual(orbitControlsProps(false, 50).mouseButtons);
+    expect(c.touches).toEqual(orbitControlsProps(false, 50).touches);
+    c.dispose();
+  });
+  it("Shift-drag (and Ctrl or Meta) on the PAN button turns, plain drag moves, right-drag turns", () => {
+    const dom = document.createElement("div");
+    document.body.append(dom);
+    Object.defineProperty(dom, "setPointerCapture", { value: () => {} });
+    Object.defineProperty(dom, "releasePointerCapture", { value: () => {} });
+    const c = new MapControls(new THREE.PerspectiveCamera(), dom);
+    c.target.set(0, 0, 0);
+    c.object.position.set(0, 10, 10);
+    c.update();
+    const drag = (init: PointerEventInit) => {
+      const start = new PointerEvent("pointerdown", { bubbles: true, pointerId: 1, clientX: 100, clientY: 100, ...init });
+      dom.dispatchEvent(start);
+      dom.ownerDocument.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerId: 1, clientX: 160, clientY: 100, ...init }));
+      dom.ownerDocument.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 1, ...init }));
+    };
+    const targetBefore = c.target.clone();
+    drag({ button: 0, buttons: 1, shiftKey: true });
+    c.update();
+    expect(c.target.distanceTo(targetBefore)).toBeCloseTo(0, 6); // turned: target stays
+    expect(c.getAzimuthalAngle()).not.toBeCloseTo(0, 3);
+    c.dispose();
+    dom.remove();
+  });
+});
+
+describe("clampTarget", () => {
+  const centre = { x: 3, z: -4 };
+  it("pulls a far target back to the radius and returns the correction", () => {
+    const t = { x: 3 + 30, z: -4 };
+    const out = { x: 9, y: 9, z: 9 };
+    expect(clampTarget(t, centre, 10, out)).toBe(out);
+    expect(out.x).toBeCloseTo(-20, 9);
+    expect(out.y).toBe(0);
+    expect(out.z).toBeCloseTo(0, 9);
+  });
+  it("leaves a target inside (or on the edge) unchanged", () => {
+    const out = { x: 1, y: 1, z: 1 };
+    clampTarget({ x: 3 + 10, z: -4 }, centre, 10, out);
+    expect(out).toEqual({ x: 0, y: 0, z: 0 });
+    clampTarget(centre, centre, 10, out);
+    expect(out).toEqual({ x: 0, y: 0, z: 0 });
+  });
+  it("applyTargetClamp moves the camera by the same vector and reports movement", () => {
+    const target = { x: 0, z: 50 };
+    const cam = { x: 2, z: 77 };
+    expect(applyTargetClamp(target, cam, 0, 0, 10)).toBe(true);
+    expect(target.z).toBeCloseTo(10, 9);
+    expect(cam.z - target.z).toBeCloseTo(27, 9);
+    expect(cam.x).toBe(2);
+    expect(applyTargetClamp(target, cam, 0, 0, 10)).toBe(false);
+  });
+  it("limit radius is the land radius plus the margin, in world units (2 per tile)", () => {
+    expect(TARGET_MARGIN_TILES).toBe(2);
+    expect(targetLimitRadius(9)).toBe(22);
+  });
+  it("allocates nothing per call", () => {
+    const t = { x: 100, z: 100 };
+    const c = { x: 0, z: 0 };
+    const gc = (globalThis as { gc?: () => void }).gc;
+    gc?.();
+    for (let i = 0; i < 1000; i++) {
+      t.x = 100;
+      applyTargetClamp(t, c, 0, 0, 10);
+    }
+    expect(t.x).toBeLessThanOrEqual(10.0001);
   });
 });

@@ -47,6 +47,60 @@ export function fitCamera(islandRadius: number, fovDeg = REFERENCE_FOV, aspect =
   return { position: [x * k, y * k, z * k], distance: hyp(x, y, z) * k, scale };
 }
 
+// ---- Orbit target limit ---------------------------------------------------------------------
+/** World units per tile (neighbouring tiles are 2 apart, see tileWorld). */
+const TILE_WORLD = 2;
+/** The orbit target may leave the island by this many tiles. */
+export const TARGET_MARGIN_TILES = 2;
+/** Largest ground distance of the orbit target from the island centre, for an island of `islandRadius` tiles. */
+export const targetLimitRadius = (islandRadius: number): number => (islandRadius + TARGET_MARGIN_TILES) * TILE_WORLD;
+
+/**
+ * How far to move the orbit target so it lies within `maxRadius` of `centre` on the ground (x and z only).
+ * Writes the correction into `out` (all zero when already inside) and returns it. Allocation-free.
+ */
+export function clampTarget(
+  target: { x: number; z: number },
+  centre: { x: number; z: number },
+  maxRadius: number,
+  out: { x: number; y: number; z: number },
+): { x: number; y: number; z: number } {
+  const dx = target.x - centre.x;
+  const dz = target.z - centre.z;
+  const d = Math.sqrt(dx * dx + dz * dz);
+  out.y = 0;
+  if (d <= maxRadius || d === 0) {
+    out.x = 0;
+    out.z = 0;
+  } else {
+    const k = maxRadius / d - 1;
+    out.x = dx * k;
+    out.z = dz * k;
+  }
+  return out;
+}
+
+const clampCentre = { x: 0, z: 0 };
+const clampDelta = { x: 0, y: 0, z: 0 };
+/** Pulls `target` back inside the limit and moves `camera` by the same vector, so the view does not turn. Returns true when it moved. */
+export function applyTargetClamp(
+  target: { x: number; z: number },
+  camera: { x: number; z: number },
+  cx: number,
+  cz: number,
+  maxRadius: number,
+): boolean {
+  clampCentre.x = cx;
+  clampCentre.z = cz;
+  clampTarget(target, clampCentre, maxRadius, clampDelta);
+  if (clampDelta.x === 0 && clampDelta.z === 0) return false;
+  target.x += clampDelta.x;
+  target.z += clampDelta.z;
+  camera.x += clampDelta.x;
+  camera.z += clampDelta.z;
+  return true;
+}
+
 // ---- Near limits ----------------------------------------------------------------------------
 
 /** Camera near plane (the Canvas camera). */
