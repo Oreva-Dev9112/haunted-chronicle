@@ -528,6 +528,21 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.hau
 5. THE glow SHALL start only on a Chronicle focus, not on a plain click, a hover or the orb's focus.
 6. THE glow SHALL be drawn inside the existing instanced Citizen shader, with no new mesh, light or material, SHALL NOT change the draw-call budget (199 draw calls for a standard village, 200 with the graveyard), and SHALL allocate nothing per frame.
 
+### Requirement 30: Castle focus, dark scroll Chronicle and haunted buttons
+
+**User Story:** As a developer, I want story entries to point at the Castle and the panels and buttons to look like part of a haunted village, so that the interface matches the world it describes.
+
+#### Acceptance Criteria
+
+1. WHEN the user clicks a Chronicle_Entry of type `first_prompt` that names no changed file of its own, or of type `finished`, THE Village SHALL focus the camera on the Castle tile and SHALL NOT start the focus glow; the entry text and Evidence_Line SHALL stay unchanged.
+2. WHEN the user clicks a `first_prompt` entry that names a real changed file (a first-change JINX), THE Village SHALL focus that file's house and start the focus glow as before.
+3. THE Chronicle panel SHALL look like a dark scroll: collapsed, a rolled-up dark scroll with a red wax seal and the label "The Chronicle"; open, near-black aged vellum with subtly burnt edges, a wooden roller (CSS gradients, no images) at the top and bottom, and entries in warm candle-gold ink in Caveat, with the body scrolling on its own.
+4. WHEN the panel opens, THE Village SHALL animate the scroll unrolling downward over about 600 ms with the bottom roller travelling down, and "Hide" SHALL roll it back up the same way; WHILE Reduced_Motion is enabled, opening and closing SHALL be instant.
+5. THE restyle SHALL keep the button texts "The Chronicle" and "Hide", `aria-expanded`, `aria-controls`, the hidden body when closed, the keyboard behaviour, the open and close logic, the content and the first-entry auto-open exactly as before.
+6. THE `.hc-btn` buttons SHALL look haunted: dark weathered wood with a thin iron or bronze edge, parchment-gold Caveat text, a faint ember glow that breathes on hover (none under Reduced_Motion), a pressed state like a lit candle (warm amber fill, dark text), and a clearly visible focus ring; the stats card and hover cards SHALL match the dark scroll.
+7. ALL text in these panels, cards and buttons SHALL have a contrast ratio of at least 4.5:1 against its background.
+8. THE change SHALL NOT change the 3D scene or the draw-call budget.
+
 ## Correctness Property Candidates
 
 These are candidates for property-based tests using Vitest with fast-check. Each applies to pure logic over generated Snapshots.

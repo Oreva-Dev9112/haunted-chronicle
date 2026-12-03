@@ -2381,6 +2381,61 @@
         "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
         "timestamp": 1796317376405
       }
+    ],
+    "34.1 Castle focus for story entries": [
+      {
+        "executionId": "a93042ce-8e2f-4a6c-b9d4-0113b0f65580",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796318695331
+      },
+      {
+        "executionId": "a93042ce-8e2f-4a6c-b9d4-0113b0f65580",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796318802628
+      }
+    ],
+    "34.2 Chronicle panel as a dark scroll": [
+      {
+        "executionId": "a93042ce-8e2f-4a6c-b9d4-0113b0f65580",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796318803216
+      },
+      {
+        "executionId": "a93042ce-8e2f-4a6c-b9d4-0113b0f65580",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796318974163
+      }
+    ],
+    "34.3 Haunted buttons, stats card and hover cards": [
+      {
+        "executionId": "a93042ce-8e2f-4a6c-b9d4-0113b0f65580",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796318975005
+      },
+      {
+        "executionId": "a93042ce-8e2f-4a6c-b9d4-0113b0f65580",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796319208174
+      }
+    ],
+    "34.4 Contrast and regression checks": [
+      {
+        "executionId": "a93042ce-8e2f-4a6c-b9d4-0113b0f65580",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796319208990
+      },
+      {
+        "executionId": "a93042ce-8e2f-4a6c-b9d4-0113b0f65580",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796319412339
+      }
+    ],
+    "34. Castle focus, dark scroll Chronicle and haunted buttons": [
+      {
+        "executionId": "a93042ce-8e2f-4a6c-b9d4-0113b0f65580",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796319413137
+      }
     ]
   }
 }

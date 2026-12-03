@@ -1,9 +1,7 @@
 import { citizenCardLines, type CardCitizen, type CitizenDetail } from "@core/details";
 import type { ViewMode } from "@core/view";
 import { Caption } from "./GraveCards";
-import { HANDWRITTEN_FONT, parchmentCard } from "./theme";
-
-const SICK_INK = "#8b1a1a";
+import { HANDWRITTEN_FONT, SCROLL_RULE, SCROLL_SICK_INK, parchmentCard } from "./theme";
 
 /**
  * Hover card of a citizen: a parchment card with the citizen's name as its heading, then the file path, the state and
@@ -17,10 +15,10 @@ export function CitizenCard({ mode, citizen, details, caption = null }: { mode: 
       role="tooltip"
       style={{ ...parchmentCard, padding: "6px 12px", maxWidth: 280, font: `17px/1.25 ${HANDWRITTEN_FONT}`, textAlign: "left", pointerEvents: "none", width: "max-content", transform: "translateY(-50%)" }}
     >
-      <h3 style={{ margin: 0, fontSize: 21, fontWeight: 700, borderBottom: "1px solid rgba(107,74,43,0.5)", wordBreak: "break-word" }}>{heading}</h3>
+      <h3 style={{ margin: 0, fontSize: 21, fontWeight: 700, borderBottom: `1px solid ${SCROLL_RULE}`, wordBreak: "break-word" }}>{heading}</h3>
       <div style={{ fontSize: 14, opacity: 0.8, wordBreak: "break-all" }}>{path}</div>
       {rest.map((line, i) => (
-        <div key={i} style={line.startsWith("Sick") ? { color: SICK_INK, fontWeight: 700 } : undefined}>
+        <div key={i} style={line.startsWith("Sick") ? { color: SCROLL_SICK_INK, fontWeight: 700 } : undefined}>
           {line}
         </div>
       ))}

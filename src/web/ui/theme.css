@@ -1,48 +1,72 @@
 /*
- * Shared UI button look (class `hc-btn`, see theme.ts UI_BUTTON_CLASS): parchment fill, thin gold
- * border, Caveat. Ink #3b2414 on the darkest parchment stop #dcbf86 is about 8:1 (WCAG AA).
+ * Shared haunted UI button (class `hc-btn`, see theme.ts UI_BUTTON_CLASS): dark weathered wood from CSS
+ * gradients, a thin bronze edge, parchment-gold Caveat. Colours mirror the BUTTON_* constants in theme.ts:
+ * text #f0d9a0 on the lightest wood stop #3a2616 is about 10:1; pressed text #2a1606 on #f0b050 about 8:1.
  */
 .hc-btn {
   font: 700 19px/1.1 "Caveat", "Bradley Hand", "Segoe Print", "Chalkboard SE", cursive !important;
-  color: #3b2414 !important;
-  background: linear-gradient(160deg, #f6e9c8 0%, #ead3a2 55%, #dcbf86 100%) !important;
-  border: 1px solid #b8893a !important;
+  color: #f0d9a0 !important;
+  background:
+    repeating-linear-gradient(92deg, rgba(0, 0, 0, 0.16) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, #3a2616 0%, #2b1a0d 55%, #1f1209 100%) !important;
+  border: 1px solid #8a6a3a !important;
   border-radius: 6px !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 0 10px rgba(120, 80, 30, 0.25);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), inset 0 0 8px rgba(0, 0, 0, 0.6), 0 0 0 rgba(255, 140, 40, 0);
   cursor: pointer;
   transition: filter 120ms ease, box-shadow 120ms ease;
 }
 .hc-btn {
   padding: 4px 14px;
 }
+/* Faint ember glow that breathes while hovered. Reduced_Motion keeps a steady glow (see the end of this block). */
 .hc-btn:hover:not(:disabled) {
-  filter: brightness(1.06);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4), 0 0 10px rgba(217, 179, 108, 0.6), inset 0 0 10px rgba(120, 80, 30, 0.25);
+  filter: brightness(1.12);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6), 0 0 10px rgba(255, 140, 40, 0.45), inset 0 0 8px rgba(0, 0, 0, 0.6);
+  animation: hc-ember 2200ms ease-in-out infinite;
 }
-/* Pressed toggles: dark ink fill, parchment text (about 13:1). */
-.hc-btn[aria-pressed="true"] {
-  color: #f6e9c8 !important;
-  background: #3b2414 !important;
-  border-color: #d9b36c !important;
+@keyframes hc-ember {
+  0%,
+  100% {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6), 0 0 5px rgba(255, 140, 40, 0.25), inset 0 0 8px rgba(0, 0, 0, 0.6);
+  }
+  50% {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6), 0 0 14px rgba(255, 140, 40, 0.6), inset 0 0 8px rgba(0, 0, 0, 0.6);
+  }
 }
-/* Dark inner ring plus a gold outer ring stays visible over both the cozy daylight and the cursed night. */
+:root[data-reduced-motion="true"] .hc-btn:hover:not(:disabled) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hc-btn:hover:not(:disabled) {
+    animation: none;
+  }
+}
+/* Pressed toggles and :active look like a lit candle: warm amber fill, dark text. */
+.hc-btn[aria-pressed="true"],
+.hc-btn:active:not(:disabled) {
+  color: #2a1606 !important;
+  background: linear-gradient(180deg, #ffd27a 0%, #f0b050 55%, #d98f2e 100%) !important;
+  border-color: #ffd98a !important;
+  box-shadow: 0 0 12px rgba(255, 170, 60, 0.55), inset 0 0 6px rgba(120, 60, 10, 0.4);
+}
+/* A bright gold ring on a dark offset gap is visible over both the cozy daylight and the cursed night. */
 .hc-btn:focus-visible {
-  outline: 2px solid #3b2414;
-  outline-offset: 1px;
-  box-shadow: 0 0 0 5px #f2d58a, 0 2px 8px rgba(0, 0, 0, 0.35);
+  outline: 2px solid #ffd75e;
+  outline-offset: 2px;
 }
 select.hc-btn {
   appearance: none;
   padding: 2px 26px 2px 10px;
   background:
-    linear-gradient(45deg, transparent 50%, #3b2414 50%) right 13px center / 5px 5px no-repeat,
-    linear-gradient(135deg, #3b2414 50%, transparent 50%) right 8px center / 5px 5px no-repeat,
-    linear-gradient(160deg, #f6e9c8 0%, #ead3a2 55%, #dcbf86 100%) !important;
+    linear-gradient(45deg, transparent 50%, #f0d9a0 50%) right 13px center / 5px 5px no-repeat,
+    linear-gradient(135deg, #f0d9a0 50%, transparent 50%) right 8px center / 5px 5px no-repeat,
+    repeating-linear-gradient(92deg, rgba(0, 0, 0, 0.16) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, #3a2616 0%, #2b1a0d 55%, #1f1209 100%) !important;
 }
 select.hc-btn option {
   font-family: system-ui, sans-serif;
-  color: #3b2414;
-  background: #f6e9c8;
+  color: #f0d9a0;
+  background: #2b1a0d;
 }
 /*
  * Title box (IntroOverlay). Centred on the top row while it clears the top-right button bar;
@@ -62,5 +86,134 @@ select.hc-btn option {
   }
   to {
     opacity: 1;
+  }
+}
+
+/*
+ * Chronicle dark scroll (ChroniclePanel, req 30.3 to 30.5). Colours mirror the SCROLL_* constants in
+ * theme.ts: vellum #1c140d to #2a1d12, ink #e8c98a (about 10:1), evidence #c9a96a (about 7:1).
+ */
+.hc-scroll-sheet {
+  --hc-scroll-ms: 600ms;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 34px 16px 34px;
+  box-sizing: border-box;
+  color: #e8c98a;
+  background:
+    radial-gradient(ellipse at 50% 50%, transparent 52%, rgba(0, 0, 0, 0.6) 100%),
+    radial-gradient(circle at 0% 0%, rgba(110, 40, 10, 0.35), transparent 28%),
+    radial-gradient(circle at 100% 100%, rgba(110, 40, 10, 0.35), transparent 28%),
+    linear-gradient(180deg, #1c140d 0%, #2a1d12 100%);
+  border-radius: 3px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6), inset 0 0 28px rgba(0, 0, 0, 0.75), inset 0 0 4px rgba(150, 60, 20, 0.5);
+}
+.hc-scroll-sheet[data-anim="down"] {
+  animation: hc-scroll-sheet var(--hc-scroll-ms) ease-in-out both;
+}
+.hc-scroll-sheet[data-anim="up"] {
+  animation: hc-scroll-sheet var(--hc-scroll-ms) ease-in-out reverse both;
+}
+.hc-scroll-roller {
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  height: 22px;
+  z-index: 2;
+  border-radius: 11px;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.5), transparent 8%, transparent 92%, rgba(0, 0, 0, 0.5)),
+    linear-gradient(180deg, #24120a 0%, #7a4e28 28%, #9a6a3a 42%, #5c3a1c 66%, #1f0f08 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.6);
+}
+.hc-scroll-roller::before,
+.hc-scroll-roller::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  width: 12px;
+  height: 28px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #2a160a, #8a5a2e 40%, #3a2010);
+}
+.hc-scroll-roller::before {
+  left: -4px;
+}
+.hc-scroll-roller::after {
+  right: -4px;
+}
+.hc-scroll-roller[data-edge="top"] {
+  top: 0;
+}
+.hc-scroll-roller[data-edge="bottom"] {
+  top: calc(100% - 22px);
+}
+.hc-scroll-roller[data-edge="bottom"][data-anim="down"] {
+  animation: hc-scroll-roller 600ms ease-in-out both;
+}
+.hc-scroll-roller[data-edge="bottom"][data-anim="up"] {
+  animation: hc-scroll-roller 600ms ease-in-out reverse both;
+}
+/* The sheet is revealed from the top down; the bottom roller travels with the reveal edge. */
+@keyframes hc-scroll-sheet {
+  from {
+    clip-path: inset(0 0 calc(100% - 22px) 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes hc-scroll-roller {
+  from {
+    top: 0;
+  }
+  to {
+    top: calc(100% - 22px);
+  }
+}
+/* Collapsed: a rolled-up scroll with a red wax seal. The extra attribute beats `.hc-btn`. */
+.hc-btn[data-part="toggle"][data-scroll] {
+  position: relative;
+  color: #e8c98a !important;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.55), transparent 10%, transparent 90%, rgba(0, 0, 0, 0.55)),
+    linear-gradient(180deg, #120c07 0%, #3a2815 28%, #2a1d12 55%, #120c07 100%) !important;
+  border: 1px solid #5c3a1c !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), inset 0 0 8px rgba(0, 0, 0, 0.7);
+}
+.hc-btn[data-part="toggle"][data-scroll="closed"] {
+  padding: 6px 16px 6px 40px;
+  border-radius: 14px !important;
+}
+.hc-btn[data-part="toggle"][data-scroll="closed"]::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #e0584a 0%, #a3231a 45%, #5a0f0a 100%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.8), inset 0 0 0 2px rgba(60, 5, 3, 0.55);
+}
+.hc-btn[data-part="toggle"][data-scroll="open"] {
+  z-index: 3;
+}
+.hc-btn[data-part="toggle"][data-scroll]:hover:not(:disabled) {
+  animation: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6), 0 0 10px rgba(232, 201, 138, 0.35), inset 0 0 8px rgba(0, 0, 0, 0.7);
+}
+.hc-scroll-body ol button:focus-visible {
+  outline: 2px solid #e8c98a;
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hc-scroll-sheet[data-anim],
+  .hc-scroll-roller[data-anim] {
+    animation: none !important;
   }
 }

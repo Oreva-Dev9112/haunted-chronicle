@@ -1,6 +1,6 @@
 // Camera controls hint (req 6.11, 6.12): bottom-left, shown on load, fades after 8 s, comes back with the "?" button.
 import { useEffect, useState, type CSSProperties } from "react";
-import { HANDWRITTEN_FONT, INK, UI_BUTTON_CLASS, parchmentCard } from "./theme";
+import { HANDWRITTEN_FONT, UI_BUTTON_CLASS, parchmentCard } from "./theme";
 
 /** The hint, word for word (middle dots U+00B7). */
 export const CONTROLS_HINT = "Drag to turn · Two-finger swipe or arrows to move · Pinch or scroll wheel to zoom";
@@ -38,7 +38,6 @@ export function ControlsHint({ directing, reducedMotion, lifted }: { directing: 
     ...parchmentCard,
     padding: "4px 12px",
     font: `700 19px/1.2 ${HANDWRITTEN_FONT}`,
-    color: INK,
     maxWidth: "min(640px, calc(100vw - 120px))",
     opacity: visible ? 1 : 0,
     transition: reducedMotion ? "none" : `opacity ${HINT_FADE_MS}ms ease`,

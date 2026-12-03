@@ -48,6 +48,10 @@ const hideWhile = (hidden: boolean) => ({ display: hidden ? "none" : "contents" 
 export function VillageApp({ views, phase, jinxSeq, finished, children }: VillageAppProps) {
   const { mode, setMode } = useViewMode(phase);
   const reduced = useReducedMotion();
+  // CSS cannot see the stored Reduced_Motion choice, so mirror the effective value on the root (theme.css reads it).
+  useEffect(() => {
+    document.documentElement.dataset.reducedMotion = reduced ? "true" : "false";
+  }, [reduced]);
   const quality = useQuality(views?.cursed.citizens.length ?? 0);
   // The tab being hidden freezes the page clock (storm, dawn, glides) and the scene pauses itself (task 23.20).
   useEffect(() => installPageVisibility(), []);

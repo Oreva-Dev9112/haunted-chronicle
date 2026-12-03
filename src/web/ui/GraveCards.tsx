@@ -1,6 +1,6 @@
 import { secretGraveCardLines, tombstoneCardLines } from "@core/details";
 import type { Tombstone } from "@core/types";
-import { HANDWRITTEN_FONT, parchmentCard } from "./theme";
+import { HANDWRITTEN_FONT, SCROLL_RULE, parchmentCard } from "./theme";
 
 /** Local, short time of a death: "today at 14:32", "yesterday at 09:05", or "on 4 Mar at 14:32". */
 export function formatDeathTime(atMs: number, nowMs: number): string {
@@ -27,7 +27,7 @@ function Card({ lines, last, caption = null }: { lines: readonly string[]; last?
       role="tooltip"
       style={{ ...parchmentCard, padding: "6px 12px", maxWidth: 280, font: `17px/1.25 ${HANDWRITTEN_FONT}`, textAlign: "left", pointerEvents: "none", width: "max-content", transform: "translateY(-50%)" }}
     >
-      <h3 style={{ margin: 0, fontSize: 21, fontWeight: 700, borderBottom: "1px solid rgba(107,74,43,0.5)", wordBreak: "break-word" }}>{heading}</h3>
+      <h3 style={{ margin: 0, fontSize: 21, fontWeight: 700, borderBottom: `1px solid ${SCROLL_RULE}`, wordBreak: "break-word" }}>{heading}</h3>
       {rest.map((line, i) => (
         <div key={i} style={last && i === rest.length - 1 ? { fontStyle: "italic", marginTop: 2 } : i === 0 && !last ? { fontSize: 14, opacity: 0.8, wordBreak: "break-all" } : undefined}>
           {line}

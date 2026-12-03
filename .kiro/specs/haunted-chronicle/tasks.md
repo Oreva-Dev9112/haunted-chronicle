@@ -927,6 +927,19 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
   - [x] 33.3 Write tests for the Chronicle focus glow
     - The envelope as a pure function (3 pulses, 0 by 3 s, steady under Reduced_Motion), starts only on a Chronicle focus, ends on select or camera move, draw calls unchanged
     - _Requirements: 29.1, 29.3, 29.4, 29.5, 29.6_
+- [x] 34. Castle focus, dark scroll Chronicle and haunted buttons
+  - [x] 34.1 Castle focus for story entries
+    - Clicking a `first_prompt` entry with no changed file of its own, or a `finished` entry, focuses the camera on the Castle tile and starts no glow; entry text and Evidence_Line unchanged; a first-change `first_prompt` still focuses and glows its file's house; tests for both cases
+    - _Requirements: 30.1, 30.2_
+  - [x] 34.2 Chronicle panel as a dark scroll
+    - Visual restyle only: rolled-up dark scroll with a red wax seal when collapsed; near-black vellum (#1c140d to #2a1d12), burnt edges, CSS-gradient wooden rollers and candle-gold Caveat ink when open; body scrolls on its own; unrolls downward in about 600 ms and "Hide" rolls it back up, instant under Reduced_Motion; labels, aria attributes, keyboard, open and close logic, content and the first-entry auto-open unchanged
+    - _Requirements: 30.3, 30.4, 30.5_
+  - [x] 34.3 Haunted buttons, stats card and hover cards
+    - Restyle `.hc-btn` in `theme.css` (dark weathered wood, iron or bronze edge, parchment-gold Caveat, breathing ember hover glow except under Reduced_Motion, lit-candle pressed state, visible focus ring); restyle the stats card and hover cards to match
+    - _Requirements: 30.6_
+  - [x] 34.4 Contrast and regression checks
+    - All text at least 4.5:1; update `theme.ts` constants and contrast tests deliberately with the measured ratios in comments; existing chronicle-panel, toggles, intro, settings-menu and director-keys tests pass with only colour assertions changed; no 3D scene change, draw calls unchanged
+    - _Requirements: 30.5, 30.7, 30.8_
 ## Notes
 
 - Tasks marked with `*` are optional tests and can be skipped for a faster MVP; implementation tasks are required
@@ -1057,7 +1070,11 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
 { "id": 88, "tasks": ["32.2"] },
 { "id": 89, "tasks": ["33.1"] },
 { "id": 90, "tasks": ["33.2"] },
-{ "id": 91, "tasks": ["33.3"] }
+{ "id": 91, "tasks": ["33.3"] },
+{ "id": 92, "tasks": ["34.1"] },
+{ "id": 93, "tasks": ["34.2"] },
+{ "id": 94, "tasks": ["34.3"] },
+{ "id": 95, "tasks": ["34.4"] }
   ]
 }
 ```
