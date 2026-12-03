@@ -181,7 +181,7 @@ describe("storm audio", () => {
     const all = sources(ctx);
     expect(all).toHaveLength(150); // a main roll and two sub-rumbles per strike
     all.forEach((s) => s.onended!());
-    const voiceNodes = ctx.nodes.slice(1); // everything but the master gain
+    const voiceNodes = ctx.nodes.slice(2); // everything but the master and bed gains
     expect(voiceNodes.every((n) => n.disconnects === 1)).toBe(true);
   });
 

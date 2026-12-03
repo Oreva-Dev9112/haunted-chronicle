@@ -510,6 +510,12 @@ Spiders and bats over Sick houses are presentation only, driven by the Cursed_Vi
 - The per-instance attributes are written only when a Citizen's expression cell changes (the existing `cellOf` branch), never every frame. A per-instance "awake" flag covers the orb's stare and Reduced_Motion, which keep the eyes open. During a strike flinch (`FLINCH_WINDOW_MS`, `flinchStaggerMs`) scared faces show the squeezed cell.
 - Still one face `InstancedMesh`: no extra draw calls and no new per-frame allocations. The glance up toward the orb (`faceLook`) moves the face patch, so it works with closed eyes too.
 
+### The Chronicler's voice (req 27)
+- Assets: eight MP3 files in `public/audio/voice/` (mono, 44.1 kHz, 96 kbps, silence trimmed, about -16 LUFS). Vite copies `public/` into `dist/web` and `dist/demo`, so the local Village and the Hosted_Demo serve them from their own origin; `check:demo` requires them.
+- Pure logic (`src/web/audio/voice.ts`): `VOICE_LINES` maps each id to its group and caption; `voiceGroupFor(target)` maps a clicked Citizen (Sick or not), Tombstone or Secret_Grave to a group; `pickLine(group, lastId, random)` never returns the last id of that group; `voiceAllowed({ viewMode, finished, soundOn })` is true only for Cursed, not finished, Sound on.
+- Player: a small controller on the existing storm `AudioContext` decodes the files once when Sound is turned on (never on page load), plays one line at a time through its own gain node, ignores requests while a line plays, and ducks the rain and thunder gains a little for the line's duration.
+- UI: the speaking state (line id or none) is a tiny store. The pinned card shows the italic caption while it is set; the orb reads it to flare its red ring (no flare under Reduced_Motion). Clicking still pins the card through the existing path; the voice call sits beside it.
+- No per-frame allocation: the orb reads a preallocated flag; no new draw calls.
 ## Concealment: Cozy_View vs. Cursed_View, and the Reveal
 
 `view.ts` exports two pure projections from `WorldState` to a `VillageViewModel` (the only shape the `scene/` components read):

@@ -10,7 +10,7 @@ Concealment applies to presentation only. The World_State, the MCP tools, and th
 
 Out of scope: picture-in-picture, AI-written Chronicle lines, accounts, any cloud backend.
 
-Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.haunted/state.json` (path, tile, time) and restored on start, and cleared when the file is re-created or the Tool starts with `--fresh` or without a valid saved state. In the Cozy_View the stats card shows only the Project name, File_Node count, and District count. Tombstones, Lanterns, and the Chronicle panel are hidden in the Cozy_View. The Chronicle panel lists only entries that occur at or after the JINX_Sequence; entries generated earlier are stored but not shown. Choosing the Cursed View_Mode before the curse previews the real state without changing the Phase. Sound is limited to synthesized thunder and wind (Web Audio, no audio files), off by default, and toggled by the user.
+Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.haunted/state.json` (path, tile, time) and restored on start, and cleared when the file is re-created or the Tool starts with `--fresh` or without a valid saved state. In the Cozy_View the stats card shows only the Project name, File_Node count, and District count. Tombstones, Lanterns, and the Chronicle panel are hidden in the Cozy_View. The Chronicle panel lists only entries that occur at or after the JINX_Sequence; entries generated earlier are stored but not shown. Choosing the Cursed View_Mode before the curse previews the real state without changing the Phase. Sound is synthesized thunder, wind, rain and bell (Web Audio), plus eight recorded Chronicler voice lines (Requirement 27); it is off by default and toggled by the user.
 
 ## Glossary
 
@@ -25,6 +25,7 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.hau
 - **Citizen**: The resident of one house, representing one File_Node.
 - **Citizen_Seed**: A 32-bit hash of the File_Node's project-relative path.
 - **District**: A group of houses representing one folder.
+- **Voice_Line**: One of eight recorded Chronicler lines (MP3), each with a fixed caption of its exact spoken words.
 - **Castle**: The central building that owns tasks mentioning no folder or file.
 - **Village**: The 3D browser scene rendered from World_State.
 - **Phase**: One of `cozy` (happy), `cursed`. The Phase is part of World_State and changes only by the first Prompt_Signal or the first change to a tracked File_Node after start.
@@ -483,6 +484,19 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.hau
 5. WHILE Reduced_Motion is enabled, THE Village SHALL keep every Citizen's eyes open.
 6. WHILE a Citizen's eyes are closed, THE Village SHALL still turn the face up toward the orb as it passes (the existing glance up).
 
+### Requirement 27: The Chronicler's voice
+**User Story:** As a developer, I want the Chronicler to speak a short line when I click a citizen or a grave in the Cursed_View, so that the village answers me and the story feels alive.
+#### Acceptance Criteria
+1. THE Village SHALL ship eight recorded Voice_Lines as MP3 files in `public/audio/voice/`: `sick-1`, `sick-2`, `sick-3`, `scared-1`, `scared-2`, `scared-3`, `tombstone` and `secret`, served from the Village's own origin in the local Village and in the Hosted_Demo.
+2. WHEN the user clicks a Sick Citizen, THE Village SHALL play one Voice_Line chosen at random from the sick group (`sick-1` to `sick-3`); WHEN the user clicks a Citizen that is not Sick, THE Village SHALL play one chosen at random from the scared group (`scared-1` to `scared-3`); WHEN the user clicks a Tombstone, THE Village SHALL play `tombstone`; WHEN the user clicks a Secret_Grave, THE Village SHALL play `secret`.
+3. THE Village SHALL NOT pick the same Voice_Line twice in a row within a group.
+4. WHILE a Voice_Line is playing, THE Village SHALL ignore further clicks for voice purposes, so that only one Voice_Line plays at a time.
+5. THE Village SHALL play Voice_Lines only WHILE the View_Mode is Cursed, the finished flag is not set, and Sound is on; otherwise a click SHALL be silent.
+6. WHILE a Voice_Line is playing, THE Village SHALL show in the pinned card an italic caption `The Chronicler: "<words>"` with the exact spoken words: `sick-1` "This one is mine.", `sick-2` "Mine… already mine.", `sick-3` "Listen… it burns.", `scared-1` "Soon…", `scared-2` "Not yet. Soon.", `scared-3` "I can wait.", `tombstone` "Dead… but not forgotten.", `secret` "I never say their names."
+7. WHILE a Voice_Line is playing and Reduced_Motion is not enabled, THE Village SHALL make the Chronicler orb's red ring flare; WHILE Reduced_Motion is enabled, the ring SHALL NOT flare.
+8. WHILE a Voice_Line is playing, THE Village SHALL lower the rain and thunder volume a little and restore it when the line ends.
+9. WHEN Sound is turned on, THE Village SHALL preload the eight Voice_Lines; THE Village SHALL NOT fetch them on page load while Sound is off.
+10. WHEN the user clicks a Citizen, Tombstone or Secret_Grave, THE Village SHALL still pin its card as before, whether or not a Voice_Line plays.
 ## Correctness Property Candidates
 
 These are candidates for property-based tests using Vitest with fast-check. Each applies to pure logic over generated Snapshots.

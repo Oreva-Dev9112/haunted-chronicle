@@ -5,6 +5,7 @@ import * as THREE from "three";
 import type { Tombstone } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { SecretGraveCard, TombstoneCard } from "../ui/GraveCards";
+import { captionFor, speakOnClick, usePlayingVoice } from "../state/voice";
 import { toonGradient } from "./Citizen";
 import {
   DEATH,
@@ -445,8 +446,13 @@ export function Graveyard({ view, leaving, seqs, reducedMotion, fitDistance = 0 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     const p = pickOf(e.instanceId);
-    if (p) setSelected((cur) => (cur && cur.kind === p.kind && cur.path === p.path ? null : p));
+    if (!p) return;
+    const pinned = selected !== null && selected.kind === p.kind && selected.path === p.path;
+    setSelected(pinned ? null : p);
+    if (!pinned) speakOnClick(p.kind === "tomb" ? { kind: "tombstone" } : { kind: "secretGrave" });
   };
+  const playing = usePlayingVoice();
+  const caption = shown && selected && shown.kind === selected.kind && shown.path === selected.path ? captionFor(playing, shown.kind === "tomb" ? { kind: "tombstone" } : { kind: "secretGrave" }, true) : null;
   const spotOf = shown ? (shown.kind === "tomb" ? spots.find((s) => s.path === shown.path) : graves.find((g) => g.path === shown.path)) : undefined;
   const tombstone = shown?.kind === "tomb" ? byPath.get(shown.path) : undefined;
   const cardHeight = (shown?.kind === "tomb" ? 1.7 : 1.3) * boost;
@@ -472,8 +478,8 @@ export function Graveyard({ view, leaving, seqs, reducedMotion, fitDistance = 0 
       {shown && spotOf && (
         <group position={[spotOf.x, spotOf.y + cardHeight, spotOf.z]}>
           <Html center style={{ pointerEvents: "none" }}>
-            {shown.kind === "tomb" && tombstone && <TombstoneCard tombstone={tombstone} nowMs={nowMs} />}
-            {shown.kind === "grave" && <SecretGraveCard path={shown.path} lines={view.details[shown.path]?.secretLines ?? []} />}
+            {shown.kind === "tomb" && tombstone && <TombstoneCard tombstone={tombstone} nowMs={nowMs} caption={caption} />}
+            {shown.kind === "grave" && <SecretGraveCard path={shown.path} lines={view.details[shown.path]?.secretLines ?? []} caption={caption} />}
           </Html>
         </group>
       )}

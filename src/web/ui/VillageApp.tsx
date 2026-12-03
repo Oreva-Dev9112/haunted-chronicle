@@ -1,6 +1,6 @@
 // Shared presentational Village: the scene and UI driven by one world projection.
 // The live page feeds it from the SSE stream, the hosted demo from its Recording player.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Phase } from "@core/types";
 import type { VillageViewModel } from "@core/view";
 import { VillageScene } from "../scene/VillageScene";
@@ -18,6 +18,8 @@ import { onBell } from "../state/deathStore";
 import { installPageVisibility, onPageHidden, pageClock } from "../state/visibility";
 import { windAt } from "../scene/wind";
 import { createStormAudio } from "../audio/storm";
+import { createVoicePlayer } from "../audio/voice";
+import { createVoiceClickHandler, setVoiceClickHandler } from "../state/voice";
 import { JinxOverlay } from "./JinxOverlay";
 import { IntroOverlay } from "./IntroOverlay";
 import { useIntro } from "../state/intro";
@@ -60,6 +62,7 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
   // The other projection, built once under the loading overlay to pre-compile its materials.
   const alternate = views && view ? (view === views.cozy ? views.cursed : views.cozy) : null;
   const audio = useMemo(() => createStormAudio(), []);
+  const voice = useMemo(() => createVoicePlayer(audio), [audio]);
   const [sound, setSound] = useState(false);
   // Thunder comes from the scene's strikes (a delay that grows with the bolt's distance); the sound ignores it while off.
   useEffect(() => onThunder((e) => audio.thunder(e.seed, e.index, e.delaySec, e.loudness)), [audio]);
@@ -77,12 +80,22 @@ export function VillageApp({ views, phase, jinxSeq, finished, children }: Villag
     const id = setInterval(sync, 300);
     return () => clearInterval(id);
   }, [audio, storm]);
+  // Clicks on a citizen, tombstone or secret grave speak a line, only in the Cursed view, unfinished, with Sound on.
+  const gate = useRef({ viewMode: "cozy" as "cozy" | "cursed", finished, soundOn: sound });
+  gate.current = { viewMode: view !== null && view === views?.cursed ? "cursed" : "cozy", finished, soundOn: sound };
+  useEffect(() => {
+    setVoiceClickHandler(createVoiceClickHandler(voice, () => gate.current, Math.random));
+    return () => setVoiceClickHandler(null);
+  }, [voice]);
+  useEffect(() => () => voice.dispose(), [voice]);
   useEffect(() => () => audio.dispose(), [audio]);
   // Hidden tab: the sound fades to silence and the context suspends; it comes back only if the user had it on.
   useEffect(() => onPageHidden((hidden) => audio.setPaused(hidden)), [audio]);
   const onSound = (on: boolean) => {
     setSound(on);
     audio.setEnabled(on); // inside the click: the AudioContext is created or resumed on a user gesture
+    if (on) voice.preload();
+    else voice.stop();
   };
   // Director_Mode (req 17): while it plays only the scene, the Jinx effect and the letterbox show.
   const [directing, setDirecting] = useState(false);

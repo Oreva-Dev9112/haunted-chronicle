@@ -1,5 +1,6 @@
 import { citizenCardLines, type CardCitizen, type CitizenDetail } from "@core/details";
 import type { ViewMode } from "@core/view";
+import { Caption } from "./GraveCards";
 import { HANDWRITTEN_FONT, parchmentCard } from "./theme";
 
 const SICK_INK = "#8b1a1a";
@@ -9,7 +10,7 @@ const SICK_INK = "#8b1a1a";
  * the import counts. The text comes from `citizenCardLines`; the Cozy_View always reads "Healthy". Mounted by the
  * scene only while a citizen is hovered or selected, so it adds no per-frame work.
  */
-export function CitizenCard({ mode, citizen, details }: { mode: ViewMode; citizen: CardCitizen; details: CitizenDetail | undefined }) {
+export function CitizenCard({ mode, citizen, details, caption = null }: { mode: ViewMode; citizen: CardCitizen; details: CitizenDetail | undefined; caption?: string | null }) {
   const [heading, path, ...rest] = citizenCardLines(mode, citizen, details);
   return (
     <div
@@ -23,6 +24,7 @@ export function CitizenCard({ mode, citizen, details }: { mode: ViewMode; citize
           {line}
         </div>
       ))}
+      {caption !== null && <Caption words={caption} />}
     </div>
   );
 }

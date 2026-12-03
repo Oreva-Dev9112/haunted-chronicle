@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Html } from "@react-three/drei";
 import { CitizenCard } from "../ui/CitizenCard";
+import { captionFor, speakOnClick, usePlayingVoice } from "../state/voice";
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import type { CitizenView, DistrictView, Expression, VillageViewModel } from "@core/view";
@@ -934,6 +935,13 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
     if (e.instanceId !== undefined && citizens[e.instanceId]) onHover(citizens[e.instanceId]!.path);
   };
   const shown = citizens.find((c) => c.path === (selected ?? hovered));
+  // A click pins the card (or unpins it) and, when pinning, the Chronicler may speak the line for this citizen's state.
+  const selectAndSpeak = (c: { path: string; redTint: boolean }) => {
+    onSelect(c.path);
+    if (c.path !== selected) speakOnClick({ kind: "citizen", sick: c.redTint });
+  };
+  const playing = usePlayingVoice();
+  const caption = shown && selected === shown.path ? captionFor(playing, { kind: "citizen", sick: shown.redTint }, true) : null;
   if (citizens.length === 0) return null;
   return (
     <group name="villagers">
@@ -950,7 +958,7 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
         onPointerOut={() => onHover(null)}
         onClick={(e) => {
           e.stopPropagation();
-          if (e.instanceId !== undefined && citizens[e.instanceId]) onSelect(citizens[e.instanceId]!.path);
+          if (e.instanceId !== undefined && citizens[e.instanceId]) selectAndSpeak(citizens[e.instanceId]!);
         }}
       />
       <instancedMesh
@@ -979,13 +987,13 @@ export function Villagers({ view, fitDistance, reducedMotion, hovered, selected,
         onPointerOut={() => onHover(null)}
         onClick={(e) => {
           e.stopPropagation();
-          if (e.instanceId !== undefined && citizens[e.instanceId]) onSelect(citizens[e.instanceId]!.path);
+          if (e.instanceId !== undefined && citizens[e.instanceId]) selectAndSpeak(citizens[e.instanceId]!);
         }}
       />
       {shown && (
         <group ref={tip}>
           <Html center style={{ pointerEvents: "none" }}>
-            <CitizenCard mode={view.mode} citizen={shown} details={view.details[shown.path]} />
+            <CitizenCard mode={view.mode} citizen={shown} details={view.details[shown.path]} caption={caption} />
           </Html>
         </group>
       )}

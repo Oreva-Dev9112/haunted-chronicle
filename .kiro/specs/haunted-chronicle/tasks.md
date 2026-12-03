@@ -737,6 +737,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
 
   - [ ] 23.20 Performance - draw calls, pixel ratio, adaptive quality
     - Cap the pixel ratio at 1.5 on High and 1 on Medium and Low; draw all Citizen faces in one instanced mesh with one expression atlas, and fog, rain, and splashes as one instanced draw each, staying under 200 draw calls for a 250-file village; adaptive quality steps one tier down when fps stays under 45 for 3 s (SSAO first, then tilt-shift, then half the fog and rain), never steps back up in a session, and shows the active tier in Settings; pre-compile materials at load and allocate nothing inside `useFrame`; pause rendering while the tab is hidden; no visual redesign
+    - Done in 23.22: pixel ratio caps, instanced faces, adaptive quality (threshold now 25 fps), warm-up and hidden-tab pause; see 23.22 for the measured results.
     - _Requirements: 6.5_
 
   - [x] 23.21 Save Tombstones across restarts
@@ -873,6 +874,26 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Tests: the classifier as a pure function (pinch, mouse notch, line mode, trackpad swipe with and without `deltaX`), pan events never reach OrbitControls, zoom events do, no moving in Director_Mode, and the new hint text
     - _Requirements: 6.10, 6.11, 6.12, 6.13_
 
+- [x] 30. The Chronicler's voice
+  - [x] 30.1 Voice line assets
+    - Download the eight takes (sick-1..3, scared-1..3, tombstone, secret) from the links given by the user into a temporary folder outside the repo; with ffmpeg, trim leading and trailing silence (about -50 dB) with a 30 ms fade in and out, normalise to about -16 LUFS, mono, 44.1 kHz, 96 kbps MP3, and write only the final files to `public/audio/voice/<id>.mp3`; never commit the raw downloads
+    - Make sure the files reach `dist/web` and `dist/demo`, are served by the village server, ship in the npm package, and are required by `check:demo`
+    - _Requirements: 27.1_
+  - [x] 30.2 Pure voice selection and gating
+    - `VOICE_LINES` (id, group, caption), `voiceGroupFor`, `pickLine` with no repeat within a group, `voiceAllowed` (Cursed, not finished, Sound on)
+    - _Requirements: 27.2, 27.3, 27.5, 27.6_
+  - [x] 30.3 Voice player with preload, one voice at a time and ducking
+    - Decode the eight files when Sound is turned on (not on page load), play one line at a time and ignore requests while one plays, duck rain and thunder a little while it plays; works in the local Village and the Hosted_Demo
+    - _Requirements: 27.4, 27.8, 27.9_
+  - [x] 30.4 Clicks speak, caption and ring flare
+    - Clicking a Citizen, Tombstone or Secret_Grave still pins its card and, when allowed, plays the line for its group; the pinned card shows the italic caption `The Chronicler: "<words>"` while it plays; the orb's red ring flares while it plays, not under Reduced_Motion; nothing in Cozy or once Finished
+    - _Requirements: 27.2, 27.5, 27.6, 27.7, 27.10_
+  - [x] 30.5 README credit
+    - Under credits add "The Chronicler's voice was made with ElevenLabs (Starter plan, commercial licence)."; update the sound notes that say "no audio files"
+    - _Requirements: 27.1_
+  - [x] 30.6 Write tests for the Chronicler's voice
+    - State-to-group selection, no repeat within a group, no overlap while a line plays, gating (Cozy, Finished, Sound off are silent), the caption text for each file, all eight files exist in `public/audio/voice`, and clicks still pin the card
+    - _Requirements: 27.1, 27.2, 27.3, 27.4, 27.5, 27.6, 27.10_
 ## Notes
 
 - Tasks marked with `*` are optional tests and can be skipped for a faster MVP; implementation tasks are required
@@ -991,7 +1012,11 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     { "id": 76, "tasks": ["29.1", "29.2"] },
     { "id": 77, "tasks": ["29.3"] },
     { "id": 78, "tasks": ["29.4"] },
-    { "id": 79, "tasks": ["29.5"] }
+    { "id": 79, "tasks": ["29.5"] },
+    { "id": 80, "tasks": ["30.1", "30.2"] },
+    { "id": 81, "tasks": ["30.3"] },
+    { "id": 82, "tasks": ["30.4", "30.5"] },
+    { "id": 83, "tasks": ["30.6"] }
   ]
 }
 ```

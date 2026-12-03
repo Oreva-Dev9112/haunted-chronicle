@@ -42,6 +42,7 @@ declare global {
 import { CASTLE_HEIGHT_FALLBACK, ORB_BOB, ORB_RADIUS, ORB_RING_RADIUS, ORB_RING_TUBE, orbHeightFor } from "./sceneMath";
 import { ringColors } from "../state/dawn";
 import { getDawn } from "../state/dawnStore";
+import { getPlayingVoice } from "../state/voice";
 
 /** Orb height when the kit is not loaded: two castle heights of the measured castle model. */
 export const ORB_HEIGHT = orbHeightFor(CASTLE_HEIGHT_FALLBACK);
@@ -66,8 +67,10 @@ export function eyeOpenness(t: number, reducedMotion: boolean): number {
 }
 
 /** Ring emissive intensity at time t. Constant under reduced motion; otherwise pulses. */
-export function ringIntensity(t: number, reducedMotion: boolean): number {
+export function ringIntensity(t: number, reducedMotion: boolean, speaking = false): number {
   if (reducedMotion) return 1.4;
+  // While a voice line plays the red ring flares: brighter and pulsing faster.
+  if (speaking) return 3.6 + Math.sin(t * 9) * 1.2;
   return 1.4 + Math.sin(t * 2.4) * 0.8;
 }
 
@@ -327,7 +330,7 @@ export function ChroniclerOrb({ view, reducedMotion, quality = "high" }: { view:
     if (eyeL.current) eyeL.current.scale.y = open;
     if (eyeR.current) eyeR.current.scale.y = open;
     if (ring.current) {
-      ring.current.emissiveIntensity = ringIntensity(t, reduced);
+      ring.current.emissiveIntensity = ringIntensity(t, reduced, getPlayingVoice() !== null);
       // The ring turns from red to gold at the finish.
       const c = ringColors(getDawn());
       ring.current.color.set(c.color);

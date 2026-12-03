@@ -15,7 +15,12 @@ export function formatDeathTime(atMs: number, nowMs: number): string {
   return `on ${at.toLocaleDateString([], { day: "numeric", month: "short" })} at ${time}`;
 }
 
-function Card({ lines, last }: { lines: readonly string[]; last?: boolean }) {
+/** The Chronicler's words while a voice line plays, shown on the pinned card. */
+export function Caption({ words }: { words: string }) {
+  return <div style={{ fontStyle: "italic", marginTop: 4 }}>{`The Chronicler: "${words}"`}</div>;
+}
+
+function Card({ lines, last, caption = null }: { lines: readonly string[]; last?: boolean; caption?: string | null }) {
   const [heading, ...rest] = lines;
   return (
     <div
@@ -28,6 +33,7 @@ function Card({ lines, last }: { lines: readonly string[]; last?: boolean }) {
           {line}
         </div>
       ))}
+      {caption !== null && <Caption words={caption} />}
     </div>
   );
 }
@@ -37,11 +43,11 @@ function Card({ lines, last }: { lines: readonly string[]; last?: boolean }) {
  * imported it (lines whose data is missing are left out), ending "Dead, but not forgotten." Mounted by the scene only
  * while the stone is hovered or selected.
  */
-export function TombstoneCard({ tombstone, nowMs, formatTime = formatDeathTime }: { tombstone: Tombstone; nowMs: number; formatTime?: (atMs: number, nowMs: number) => string }) {
-  return <Card lines={tombstoneCardLines(tombstone, nowMs, formatTime)} last />;
+export function TombstoneCard({ tombstone, nowMs, formatTime = formatDeathTime, caption = null }: { tombstone: Tombstone; nowMs: number; formatTime?: (atMs: number, nowMs: number) => string; caption?: string | null }) {
+  return <Card lines={tombstoneCardLines(tombstone, nowMs, formatTime)} last caption={caption} />;
 }
 
 /** Hover card of a secret grave: the place only (the file and the lines), never the secret or its pattern. */
-export function SecretGraveCard({ path, lines }: { path: string; lines: readonly number[] }) {
-  return <Card lines={secretGraveCardLines(path, lines)} />;
+export function SecretGraveCard({ path, lines, caption = null }: { path: string; lines: readonly number[]; caption?: string | null }) {
+  return <Card lines={secretGraveCardLines(path, lines)} caption={caption} />;
 }

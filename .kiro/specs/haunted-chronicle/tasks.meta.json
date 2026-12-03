@@ -2151,6 +2151,95 @@
         "chatSessionId": "sess_3255a826-a031-4b28-ab3c-f333dfa11bfa",
         "timestamp": 1796257484256
       }
+    ],
+    "30.2 Pure voice selection and gating": [
+      {
+        "executionId": "abd22fb7-63bf-4a55-891e-0ff6f0aeae58",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796263171066
+      },
+      {
+        "executionId": "abd22fb7-63bf-4a55-891e-0ff6f0aeae58",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796263273842
+      }
+    ],
+    "30.1 Voice line assets": [
+      {
+        "executionId": "31b30ff1-dd77-4007-b6c3-c61ac9bb7a1c",
+        "chatSessionId": "sess_fff4b71d-f826-40db-8e04-83d06ce257e5",
+        "timestamp": 1796291845402
+      },
+      {
+        "executionId": "31b30ff1-dd77-4007-b6c3-c61ac9bb7a1c",
+        "chatSessionId": "sess_fff4b71d-f826-40db-8e04-83d06ce257e5",
+        "timestamp": 1796292036238
+      },
+      {
+        "executionId": "44283a51-fb03-4126-8b7d-494513b497c9",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796292068892
+      },
+      {
+        "executionId": "44283a51-fb03-4126-8b7d-494513b497c9",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796292194525
+      }
+    ],
+    "30.3 Voice player with preload, one voice at a time and ducking": [
+      {
+        "executionId": "44283a51-fb03-4126-8b7d-494513b497c9",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796292194948
+      },
+      {
+        "executionId": "44283a51-fb03-4126-8b7d-494513b497c9",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796292393776
+      }
+    ],
+    "30.4 Clicks speak, caption and ring flare": [
+      {
+        "executionId": "44283a51-fb03-4126-8b7d-494513b497c9",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796292395797
+      },
+      {
+        "executionId": "44283a51-fb03-4126-8b7d-494513b497c9",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796292522764
+      }
+    ],
+    "30.5 README credit": [
+      {
+        "executionId": "44283a51-fb03-4126-8b7d-494513b497c9",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796292523121
+      },
+      {
+        "executionId": "44283a51-fb03-4126-8b7d-494513b497c9",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796292572774
+      }
+    ],
+    "30.6 Write tests for the Chronicler's voice": [
+      {
+        "executionId": "44283a51-fb03-4126-8b7d-494513b497c9",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796292572331
+      },
+      {
+        "executionId": "44283a51-fb03-4126-8b7d-494513b497c9",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796292714466
+      }
+    ],
+    "30. The Chronicler's voice": [
+      {
+        "executionId": "44283a51-fb03-4126-8b7d-494513b497c9",
+        "chatSessionId": "sess_bf891ffe-1b7f-47f1-ab9d-b5226465b5db",
+        "timestamp": 1796292714662
+      }
     ]
   }
 }

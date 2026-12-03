@@ -44,7 +44,8 @@ for (const file of files.filter((f) => /\.(html|js|css)$/.test(f))) {
   }
 }
 
-for (const required of ['index.html', 'models/kit.glb']) {
+const voiceIds = ['sick-1', 'sick-2', 'sick-3', 'scared-1', 'scared-2', 'scared-3', 'tombstone', 'secret'];
+for (const required of ['index.html', 'models/kit.glb', ...voiceIds.map((id) => `audio/voice/${id}.mp3`)]) {
   if (!existsSync(join(dir, required))) problems.push(`missing file: ${required}`);
 }
 

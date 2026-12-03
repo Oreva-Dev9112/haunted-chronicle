@@ -53,8 +53,16 @@ export interface StormAudio {
   bell(delaySec?: number): void;
   /** The tab is hidden (true): fade to silence and suspend the context; false: resume, only if the user has it on. */
   setPaused(paused: boolean): void;
+  /** The shared AudioContext and the master gain (the voice connects here), or null before Sound was first turned on. */
+  voiceHost(): { ctx: AudioContext; out: AudioNode } | null;
+  /** Lowers rain, wind and thunder a little (true) or restores them (false). Used while a voice line plays. */
+  setDucked(ducked: boolean): void;
   dispose(): void;
 }
+
+/** Gain of the rain, wind and thunder bed while the Chronicler speaks. */
+export const DUCK_LEVEL = 0.45;
+const DUCK_FADE_SEC = 0.15;
 
 /**
  * One bell toll: a few inharmonic sine partials (a hum below the strike note, then the minor-third and the higher
@@ -121,6 +129,8 @@ function noiseBuffer(ctx: AudioContext): AudioBuffer {
 export function createStormAudio(factory: AudioContextFactory = defaultAudioContextFactory): StormAudio {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
+  let bed: GainNode | null = null;
+  let ducked = false;
   let noise: AudioBuffer | null = null;
   let white: AudioBuffer | null = null;
   let enabled = false;
@@ -141,6 +151,9 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
       master = ctx.createGain();
       master.gain.value = 0;
       master.connect(ctx.destination);
+      bed = ctx.createGain();
+      bed.gain.value = ducked ? DUCK_LEVEL : 1;
+      bed.connect(master);
       noise = noiseBuffer(ctx);
       white = whiteBuffer(ctx);
     }
@@ -149,7 +162,7 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
   };
 
   const startWind = () => {
-    if (!ctx || !master || !noise || wind) return;
+    if (!ctx || !bed || !noise || wind) return;
     const now = ctx.currentTime;
     const source = ctx.createBufferSource();
     source.buffer = noise;
@@ -173,7 +186,7 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
     swell.gain.value = 1;
     gustLfo.connect(gustDepth).connect(swell.gain);
     sweepLfo.connect(sweepDepth).connect(filter.frequency);
-    source.connect(filter).connect(swell).connect(gain).connect(master);
+    source.connect(filter).connect(swell).connect(gain).connect(bed);
     source.start(now);
     gustLfo.start(now);
     sweepLfo.start(now);
@@ -196,7 +209,7 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
   };
 
   const startRain = () => {
-    if (!ctx || !master || !white || rain) return;
+    if (!ctx || !bed || !white || rain) return;
     const now = ctx.currentTime;
     const source = ctx.createBufferSource();
     source.buffer = white;
@@ -209,7 +222,7 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
     filter.frequency.value = rainTargets(rainLevel).lowpassHz;
     const gain = ctx.createGain();
     gain.gain.value = 0;
-    source.connect(high).connect(filter).connect(gain).connect(master);
+    source.connect(high).connect(filter).connect(gain).connect(bed);
     source.start(now);
     ramp(gain.gain, rainTargets(rainLevel).gain, now, RAIN_FADE_SEC);
     rain = { source, gain, filter, nodes: [source, high, filter, gain] };
@@ -299,9 +312,9 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
       syncRain();
     },
     thunder(seed, index, delaySec, loudness = 1) {
-      if (!enabled || !ctx || !master || !noise) return;
+      if (!enabled || !ctx || !bed || !noise) return;
       const c = ctx;
-      const out = master;
+      const out = bed;
       const buffer = noise;
       const p = deepThunder(seed, index, loudness);
       const start = c.currentTime + Math.max(0, delaySec);
@@ -357,6 +370,13 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
         osc.stop(start + decay + 0.05);
       }
     },
+    voiceHost() {
+      return ctx && master ? { ctx, out: master } : null;
+    },
+    setDucked(next) {
+      ducked = next;
+      if (ctx && bed) ramp(bed.gain, next ? DUCK_LEVEL : 1, ctx.currentTime, DUCK_FADE_SEC);
+    },
     dispose() {
       clearTimeout(stopTimer);
       voices.forEach((nodes) => nodes.forEach((n) => n.disconnect()));
@@ -369,6 +389,7 @@ export function createStormAudio(factory: AudioContextFactory = defaultAudioCont
       if (ctx) void ctx.close().catch(() => undefined);
       ctx = null;
       master = null;
+      bed = null;
     },
   };
 }

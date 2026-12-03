@@ -614,7 +614,7 @@ describe("storm audio: rain, wind and deep thunder", () => {
     expect(far.stopAt! - far.startAt!).toBeGreaterThan(3.5);
     const gains = ctx.nodes.filter((n): n is FakeGain => n.kind === "gain");
     const peak = (g: FakeGain) => g.gain.events.find((e) => e[0] === "linear")![1];
-    expect(peak(gains[4]!)).toBeLessThan(peak(gains[1]!)); // far main roll vs near main roll (gains[0] is the master)
+    expect(peak(gains[5]!)).toBeLessThan(peak(gains[2]!)); // far main roll vs near main roll (gains[0] is the master, gains[1] the bed)
     sources.forEach((s) => s.onended!());
     expect(sources.every((s) => s.disconnects === 1)).toBe(true);
   });
