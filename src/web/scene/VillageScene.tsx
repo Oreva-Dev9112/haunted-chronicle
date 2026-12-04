@@ -33,7 +33,7 @@ import { AmbientLife } from "./AmbientLife";
 import { particleBudget } from "./lifeMath";
 import { PostFx } from "./PostFx";
 import { StatsProbe } from "./StatsProbe";
-import { dawnTint, quantiseDawn } from "../state/dawn";
+import { dawnGround, quantiseDawn } from "../state/dawn";
 import { useDawnSelector } from "../state/dawnStore";
 import { DistrictGlow } from "./DistrictGlow";
 import { HealEffect } from "./HealEffect";
@@ -139,7 +139,6 @@ function Island({
     const byKey = new Map<string, Item>();
     const districts = new Map(view.districts.map((d) => [d.id, d]));
     const day = view.ambience === "day";
-    const free = new THREE.Color(dawnTint(NIGHT_GROUND, dawn));
     for (const c of view.citizens) {
       let color: THREE.Color;
       if (day) {
@@ -147,7 +146,7 @@ function Island({
       } else {
         const district = districts.get(c.districtId);
         const base = district?.redGlow ? NIGHT_GROUND_SICK : district?.dark ? NIGHT_GROUND_DARK : district?.decor !== null ? NIGHT_GROUND_FREED : NIGHT_GROUND;
-        color = new THREE.Color(dawnTint(base, dawn));
+        color = new THREE.Color(dawnGround(base, cozyGrassColor(c.tile, districtIndex.get(c.districtId) ?? 0), dawn));
       }
       byKey.set(key(c.tile), { tile: c.tile, color });
     }
@@ -156,7 +155,7 @@ function Island({
       for (let r = -radius; r <= radius; r++) {
         const t = { q, r };
         if (hexDistance(CASTLE_TILE, t) > radius) continue;
-        tiles.push(byKey.get(key(t)) ?? { tile: t, color: day ? new THREE.Color(cozyGrassColor(t)) : free });
+        tiles.push(byKey.get(key(t)) ?? { tile: t, color: day ? new THREE.Color(cozyGrassColor(t)) : new THREE.Color(dawnGround(NIGHT_GROUND, cozyGrassColor(t), dawn)) });
       }
     }
     return tiles;

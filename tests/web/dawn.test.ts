@@ -12,6 +12,7 @@ import {
   castleEyeOpenness,
   cloudDawnColor,
   dawnFogRange,
+  dawnGround,
   dawnLook,
   dawnSky,
   dawnTarget,
@@ -157,5 +158,15 @@ describe("in between", () => {
       }),
       { numRuns: 100 },
     );
+  });
+});
+
+describe("dawnGround", () => {
+  it("eases from the night colour to the cozy grass and ends on the grass, never white", () => {
+    const night = "#34483f";
+    const grass = "#5fa04a";
+    expect(dawnGround(night, grass, 0)).toBe(night);
+    expect(dawnGround(night, grass, 1)).toBe(grass);
+    for (let i = 0; i <= 20; i++) expect(dawnGround(night, grass, i / 20)).not.toBe("#ffffff");
   });
 });

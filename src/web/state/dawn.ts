@@ -148,6 +148,12 @@ export const quantiseDawn = (d: number): number => Math.round(clamp01(d) * 20) /
 /** A night tint fading to white (no tint) as the sun rises. */
 export const dawnTint = (hex: string, dawn: number): string => lerpHex(hex, "#ffffff", easeDawn(dawn));
 
+/**
+ * Ground colour (a vertex colour, not a multiplying tint) between the night colour and the cozy grass.
+ * Exactly `night` at dawn 0 and exactly `grass` at dawn 1, so the finished village ends on the cozy green.
+ */
+export const dawnGround = (night: string, grass: string, dawn: number): string => lerpHex(night, grass, easeDawn(dawn));
+
 // ---- Clouds -------------------------------------------------------------------------------
 
 /** Must match CLOUD_LOOK.dark in scene/sceneMath.ts, so the dawn starts from the cursed clouds. */
