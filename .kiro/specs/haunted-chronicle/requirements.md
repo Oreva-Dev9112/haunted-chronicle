@@ -373,7 +373,7 @@ Assumptions: the Test_Runner only supports Vitest. Tombstones are saved in `.hau
 6. THE Demo SHALL contain only file paths, tasks, and test results that are in the Recording.
 7. THE Demo SHALL show Skip intro, Replay intro, Director_Mode, and Reduced_Motion controls, and SHALL show the intro line "For people building with AI agents who lose track of what the agent broke, what's unfinished and what's risky."
 8. THE Recording SHALL be a JSON file, and THE Recording writer and reader SHALL round-trip a Recording to an equal Recording. A Recording MAY store frames as diffs (format version 2: a full Snapshot every 100 frames, a diff from the previous frame otherwise); THE reader SHALL accept versions 1 and 2, reject an invalid diff naming its frame, and expand both to full Snapshots.
-   The Demo SHALL play any gap longer than 2 s between consecutive frames in 2 s, while still passing each frame's recorded `atMs` to the World_Engine.
+   The Demo SHALL play any gap longer than 8 s between consecutive frames in 8 s, while still passing each frame's recorded `atMs` to the World_Engine.
 9. THE Tool SHALL provide a command that records a live session into a Recording file.
 
 ### Requirement 20: Snapshot serialization

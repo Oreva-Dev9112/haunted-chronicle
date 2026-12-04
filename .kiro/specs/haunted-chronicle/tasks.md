@@ -680,11 +680,11 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - _Requirements: 8.1, 19.7_
 
   - [x] 23.7 Replay long sessions in a few minutes
-    - The Demo player compresses idle gaps longer than 2 s down to 2 s; if a Recording of a long session (about 220 files, 1-2 hours) would exceed about 2 MB, store frames as diffs
+    - The Demo player compresses idle gaps longer than 8 s down to 8 s (2 s until task 35); if a Recording of a long session (about 220 files, 1-2 hours) would exceed about 2 MB, store frames as diffs
     - _Requirements: 19.3, 19.5, 19.8, 19.9_
 
   - [x] 23.8 Fit the replay to about 3 minutes
-    - `record` merges frames less than 1 s apart; the Demo player caps idle gaps at 2 s, then scales the whole replay to about 3 minutes while showing no frame for less than 0.3 s; show elapsed / total next to Play, Pause, and Restart
+    - `record` merges frames less than 1 s apart; the Demo player caps idle gaps at 8 s (2 s until task 35), then scales the whole replay to about 3 minutes while showing no frame for less than 0.3 s; show elapsed / total next to Play, Pause, and Restart
     - _Requirements: 19.3, 19.4, 19.8, 19.9_
 
   - [x] 23.9 Curse on the first sign of work
@@ -940,6 +940,12 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
   - [x] 34.4 Contrast and regression checks
     - All text at least 4.5:1; update `theme.ts` constants and contrast tests deliberately with the measured ratios in comments; existing chronicle-panel, toggles, intro, settings-menu and director-keys tests pass with only colour assertions changed; no 3D scene change, draw calls unchanged
     - _Requirements: 30.5, 30.7, 30.8_
+- [x] 35. Demo pacing
+  - [x] 35.1 Give each story beat time to play
+    - Raise `MAX_GAP_MS` in `src/demo/recordingPlayer.ts` from 2000 to 8000 so the real recording (10 frames) no longer replays in about 18 s and the curse fog, first lightning, fever spread, tombstone and dawn have time to play; `fitTimeline` is otherwise unchanged (`targetMs` 180 s, `minFrameMs` 300, never slow motion); `src/demo/recording.json` is not changed
+    - Update the text that said 2 s (requirement 19.8, design, `src/demo/README.md`, tasks 23.7 and 23.8) and the tests that pin 2 s, deliberately
+    - Add a test that the committed `recording.json` plays between 60 s and 180 s with the shipped `FIT` options
+    - _Requirements: 19.3, 19.8, 19.9_
 ## Notes
 
 - Tasks marked with `*` are optional tests and can be skipped for a faster MVP; implementation tasks are required
@@ -1074,7 +1080,8 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
 { "id": 92, "tasks": ["34.1"] },
 { "id": 93, "tasks": ["34.2"] },
 { "id": 94, "tasks": ["34.3"] },
-{ "id": 95, "tasks": ["34.4"] }
+{ "id": 95, "tasks": ["34.4"] },
+{ "id": 96, "tasks": ["35.1"] }
   ]
 }
 ```

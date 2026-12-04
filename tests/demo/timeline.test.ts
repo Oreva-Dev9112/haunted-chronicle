@@ -32,15 +32,15 @@ function replay(rec: Recording, compressed: boolean, tickMs = 100): PlayerState 
 }
 
 describe("compressTimeline", () => {
-  it("plays gaps over 2 s in 2 s and shorter gaps at real speed", () => {
+  it("plays gaps over 8 s in 8 s and shorter gaps at real speed", () => {
     const t = compressTimeline([{ atMs: 500 }, { atMs: 2500 }, { atMs: 2600 }, { atMs: 62_600 }, { atMs: 62_600 }, { atMs: 65_000 }]);
-    expect(t.playMs).toEqual([0, 500, 2500, 2600, 4600, 4600, 6600]);
+    expect(t.playMs).toEqual([0, 500, 2500, 2600, 10_600, 10_600, 13_000]);
     expect(t.atMs).toEqual([0, 500, 2500, 2600, 62_600, 62_600, 65_000]);
-    expect(t.durationMs).toBe(6600);
+    expect(t.durationMs).toBe(13_000);
     expect(toRecordedTime(t, 2550)).toBe(2550);
-    expect(toRecordedTime(t, 3600)).toBe(32_600);
-    expect(toRecordedTime(t, 4600)).toBe(62_600);
-    expect(toRecordedTime(t, 6600)).toBe(65_000);
+    expect(toRecordedTime(t, 3600)).toBe(10_100);
+    expect(toRecordedTime(t, 10_600)).toBe(62_600);
+    expect(toRecordedTime(t, 13_000)).toBe(65_000);
   });
 
   it("is monotonic, hits every frame's atMs at its playback time, and bounds a 90-minute session", () => {
@@ -59,7 +59,7 @@ describe("compressTimeline", () => {
     }
     expect(rec.frames.at(-1)!.atMs).toBeGreaterThan(85 * 60_000);
     expect(t.durationMs).toBeLessThanOrEqual(599 * MAX_GAP_MS);
-    expect(t.durationMs).toBeLessThanOrEqual(15 * 60_000);
+    expect(t.durationMs).toBeLessThanOrEqual(32 * 60_000);
     console.log(`synthetic 90 min, 600 frames: replay ${(t.durationMs / 60_000).toFixed(1)} min`);
   });
 });
@@ -84,9 +84,9 @@ describe("compressed replay", () => {
       ],
     };
     const t = compressTimeline(rec.frames);
-    expect(t.durationMs).toBe(3000);
+    expect(t.durationMs).toBe(9000);
     let s = advancePlayer(rec, startPlayer(), 0);
-    for (let p = 0; p < 2900; p += 100) s = advancePlayer(rec, s, toRecordedTime(t, p));
+    for (let p = 0; p < 8900; p += 100) s = advancePlayer(rec, s, toRecordedTime(t, p));
     expect(s.applied).toBe(2);
     const born = s.world!.chronicle.filter((e) => e.evidence.path === "src/b.ts");
     expect(born).toHaveLength(1);

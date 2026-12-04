@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Recording } from "@core/recording";
 import {
   FIT,
+  MAX_GAP_MS,
   advancePlayer,
   compressTimeline,
   fitTimeline,
@@ -36,11 +37,11 @@ describe("fitTimeline", () => {
     const t = fitTimeline(rec.frames);
     expect(Math.abs(t.durationMs - FIT.targetMs)).toBeLessThan(1000);
     for (const g of frameGaps(t)) expect(g).toBeGreaterThanOrEqual(FIT.minFrameMs - 1e-9);
-    // The 2 s cap applies before scaling: equal capped gaps get equal playback gaps.
+    // The 8 s cap applies before scaling: equal capped gaps get equal playback gaps.
     const cappedGaps = frameGaps(capped);
-    expect(Math.max(...cappedGaps)).toBe(2000);
-    const at2000 = frameGaps(t).filter((_, i) => cappedGaps[i] === 2000);
-    expect(new Set(at2000.map((g) => g.toFixed(6))).size).toBe(1);
+    expect(Math.max(...cappedGaps)).toBe(MAX_GAP_MS);
+    const atCap = frameGaps(t).filter((_, i) => cappedGaps[i] === MAX_GAP_MS);
+    expect(new Set(atCap.map((g) => g.toFixed(6))).size).toBe(1);
     // Monotonic, hits every frame, and the inverse mapping round-trips.
     rec.frames.forEach((f, i) => expect(toRecordedTime(t, t.playMs[i + 1]!)).toBe(f.atMs));
     let prev = -1;
@@ -58,7 +59,7 @@ describe("fitTimeline", () => {
     const t = fitTimeline(many);
     expect(t.durationMs).toBeCloseTo(1000 * 300, 6);
     const short = [{ atMs: 0 }, { atMs: 100 }, { atMs: 5000 }, { atMs: 6000 }];
-    expect(fitTimeline(short).playMs).toEqual([0, 0, 300, 2300, 3300]);
+    expect(fitTimeline(short).playMs).toEqual([0, 0, 300, 5200, 6200]);
   });
 
   it("formats m:ss", () => {

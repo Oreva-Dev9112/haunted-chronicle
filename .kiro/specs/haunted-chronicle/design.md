@@ -423,7 +423,7 @@ interface Recording {
 // File format version 2 (`version: 2`): frame 0 and every 100th frame hold `snapshot`, the others
 // `diff` (per-field { at, remove, insert } splices from the previous frame); parseRecording expands it.
 ```
-Gap compression: the demo plays a gap over 2 s between frames in 2 s (`compressTimeline`, `toRecordedTime`); core still gets the recorded `atMs`, and quiet Chronicle groups close before each frame is applied.
+Gap compression: the demo plays a gap over 8 s between frames in 8 s (`compressTimeline`, `toRecordedTime`); core still gets the recorded `atMs`, and quiet Chronicle groups close before each frame is applied.
 
 `WorldState` is the only thing the Village renders; `Snapshot` and `Event` never reach the browser in the live Tool. Both travel inside a `Recording` for the Demo (events are re-derived there). The demo player calls `deriveWorldState` and `applyPromptSignal` with `ctx.nowMs = frame.atMs`, so a replay is deterministic and independent of the viewer's clock. The `record` command writes `atMs` as the server clock minus the recording start; core does not read a clock.
 

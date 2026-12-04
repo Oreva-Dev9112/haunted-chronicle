@@ -39,7 +39,7 @@ export function DemoApp({ input = bundled as unknown }: { input?: unknown }) {
 }
 
 function DemoPlayer({ recording }: { recording: Recording }) {
-  // Playback runs on the fitted timeline (idle gaps capped at 2 s, then sped up to about 3 minutes,
+  // Playback runs on the fitted timeline (idle gaps capped at 8 s, then sped up to about 3 minutes,
   // each frame on screen for at least 0.3 s); the player and core still see each frame's recorded atMs.
   const timeline = useMemo(() => fitTimeline(recording.frames), [recording]);
   const durationMs = timeline.durationMs;

@@ -55,7 +55,7 @@ export function recordingDurationMs(recording: Recording): number {
 // --- Idle-gap compression ---------------------------------------------------------------------
 
 /** Longest quiet stretch the replay shows; longer gaps between frames play in this time. */
-export const MAX_GAP_MS = 2000;
+export const MAX_GAP_MS = 8000;
 
 /**
  * Playback time of each frame. `atMs[i]` is frame i's recorded time, `playMs[i]` its playback
