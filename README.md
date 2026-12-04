@@ -8,7 +8,7 @@ Built with Kiro for Kiroween.
 
 ## Live demo
 
-Demo video (1:54): https://youtu.be/NoM5qRSKA-s
+Demo video (2:13): https://youtu.be/NoM5qRSKA-s
 
 The opening scene (the boats and the title) is AI-generated from frames of the real app. Everything after it is real screen recording.
 
