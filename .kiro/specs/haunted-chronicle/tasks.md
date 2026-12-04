@@ -735,7 +735,7 @@ The design uses TypeScript throughout, so all tasks use TypeScript. The order fo
     - Cursed view only: rain streaks stay about 2 px wide at most and fade out near the camera; the ground fog tops out near 0.5, fades near the camera and has soft edges so Citizen faces stay readable at default zoom; splash rings are half the size, about 40% as bright and fade faster
     - _Requirements: 7.10, 18.1_
 
-  - [ ] 23.20 Performance - draw calls, pixel ratio, adaptive quality
+  - [x] 23.20 Performance - draw calls, pixel ratio, adaptive quality
     - Cap the pixel ratio at 1.5 on High and 1 on Medium and Low; draw all Citizen faces in one instanced mesh with one expression atlas, and fog, rain, and splashes as one instanced draw each, staying under 200 draw calls for a 250-file village; adaptive quality steps one tier down when fps stays under 45 for 3 s (SSAO first, then tilt-shift, then half the fog and rain), never steps back up in a session, and shows the active tier in Settings; pre-compile materials at load and allocate nothing inside `useFrame`; pause rendering while the tab is hidden; no visual redesign
     - Done in 23.22: pixel ratio caps, instanced faces, adaptive quality (threshold now 25 fps), warm-up and hidden-tab pause; see 23.22 for the measured results.
     - _Requirements: 6.5_
