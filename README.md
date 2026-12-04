@@ -8,6 +8,10 @@ Built with Kiro for Kiroween.
 
 ## Live demo
 
+Demo video (1:54): <YOUTUBE_URL>
+
+The opening scene (the boats and the title) is AI-generated from frames of the real app. Everything after it is real screen recording.
+
 https://haunted-chronicle.vercel.app/
 
 The hosted demo replays a real recorded session of this repo: the cozy start, the curse, a failing test spreading sickness to about 170 houses, a secret found in a scratch file, the file deleted into a tombstone, healing, the last task ticked, and "It is finished".
@@ -73,9 +77,9 @@ If the village server is not running, the MCP tools report an error. They do not
 
 The project was built from a spec in [`.kiro/specs/haunted-chronicle/`](.kiro/specs/haunted-chronicle/):
 
-- `requirements.md`: 26 requirements.
+- `requirements.md`: 30 requirements.
 - `design.md`: the architecture and the numbered correctness properties.
-- `tasks.md`: 29 top-level tasks (all ticked) and 177 sub-tasks. Of the sub-tasks, 147 are ticked, 29 are optional test tasks marked with `*` and left unticked, and 1 is still open (23.20, performance).
+- `tasks.md`: 35 top-level tasks (all ticked) and 198 sub-tasks. Of the sub-tasks, 169 are ticked, 29 are optional test tasks marked with `*` and left unticked, and none are still open.
 
 Other Kiro files, all under [`.kiro/`](.kiro/):
 
@@ -86,7 +90,7 @@ Other Kiro files, all under [`.kiro/`](.kiro/):
 - `hooks/haunted-chronicle.json`: the prompt hook described above.
 - `settings/mcp.json`: the MCP server described above.
 
-Tests: 1050 unit and property tests in 116 files (`npm test`), plus 2 end-to-end tests (`npm run test:e2e`). 16 of the files are fast-check property tests named `pNN-*.test.ts`, one design property each.
+Tests: 1144 unit and property tests in 127 files (`npm test`), plus 2 end-to-end tests (`npm run test:e2e`). 16 of the files are fast-check property tests named `pNN-*.test.ts`, one design property each.
 
 ## What you will see
 
@@ -114,7 +118,7 @@ The "Preview: Cozy / Cursed" control in Settings only changes the presentation. 
 - The village shows at most 300 files. The rest are counted in `omittedFileCount` and not drawn.
 - Performance: about 44 fps on High quality at 1536x1152 on an Intel UHD 630. Adaptive quality steps down when the frame rate falls below 25 fps.
 - `dist/` is not in git. After cloning you must build it (`npm install` runs `prepare`, which builds the Node entries and the web app; `npm run build` also builds the demo).
-- Sound is synthesized with Web Audio (thunder, wind, rain and a bell) plus eight recorded Chronicler voice lines and two recorded sound effects (a zap on each strike and a scream at the curse). It is off by default.
+- Sound is mostly recorded files: the rain loop, the thunder, a zap on each strike, a scream at the curse and eight Chronicler voice lines. Only the wind and the bell are synthesized with Web Audio, plus a synthesized thunder that plays until the recorded thunder has loaded. It is off by default.
 
 ## Licence and credits
 
